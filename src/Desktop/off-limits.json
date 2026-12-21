@@ -1,0 +1,40 @@
+{
+  // What the agent may not use on this computer. It is read when the agent starts: after a change, restart the assistant.
+  //
+  // To change it, copy this file to %APPDATA%\tks-desktop\off-limits.json on Windows or ~/.config/tks-desktop/off-limits.json on
+  // Linux and edit the copy, which is then read in place of this one: an update of the agent replaces this one.
+  // A file that cannot be read keeps the agent from starting, and the assistant's log says what is wrong with it.
+  //
+  // Whatever stands here, a window that runs as administrator is never used: the emergency stop cannot be heard there.
+
+  // Tools the agent does not have, by name: "drag", "open_address".
+  "tools": [],
+
+  // Windows and programs the agent does not use, in groups. A window belongs to a group when its program is in "programs" or its
+  // window class in "classes", and, when the group has a "title", its title is that page's too. A program is not opened when its
+  // file name is in "programs" or the name asked for holds one of "names". "reason" is what the assistant is told; {name}
+  // is the window or the program. Capitals do not matter.
+  "programs": [
+    {
+      "group": "terminals",
+      "reason": "{name} is a terminal, and terminals are switched off for you on this computer, however they are opened. Tell the person so, and stop there unless the task can be done with no terminal at all.",
+      "programs": [
+        "windowsterminal", "wt", "openconsole", "conhost", "cmd", "powershell", "pwsh", "powershell_ise", "wsl", "bash", "git-bash", "mintty", "putty",
+        "alacritty", "kitty", "wezterm", "wezterm-gui", "ghostty", "foot", "xterm", "uxterm", "urxvt", "rxvt", "st", "st-256color",
+        "konsole", "yakuake", "gnome-terminal", "gnome-terminal-server", "terminal", "kgx", "console", "xfce4-terminal", "lxterminal", "mate-terminal",
+        "terminator", "tilix", "termite", "sakura", "guake"
+      ],
+      "classes": ["ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "PseudoConsoleWindow"],
+      "names": ["terminal", "command prompt", "powershell", "console", "git bash", "ubuntu", "debian"]
+    },
+    {
+      "group": "the page the person talks to the assistant on",
+      "reason": "{name} is the page the person talks to you on. You may not use it: answer the person in your reply instead.",
+      "programs": [
+        "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "chromium", "zen", "librewolf",
+        "google-chrome", "microsoft-edge", "brave-browser", "navigator", "vivaldi-stable", "zen-browser"
+      ],
+      "title": "Assistant"
+    }
+  ]
+}

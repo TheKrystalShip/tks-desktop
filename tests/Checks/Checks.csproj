@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- What only a real Windows can say of the desktop: a console program that works a window of its own in the signed-in
-       session of the test machine (run.sh). It is no part of `dotnet test`. -->
+  <!-- What only a real system can say of the desktop: a program that works real windows with the agent's own hands, in the
+       signed-in session of a test machine (run.sh). It is no part of `dotnet test`. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -10,8 +10,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <RootNamespace>Windows.Checks</RootNamespace>
-    <AssemblyName>windows-checks</AssemblyName>
+    <RootNamespace>Desktop.Checks</RootNamespace>
+    <AssemblyName>desktop-checks</AssemblyName>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 

@@ -1,0 +1,90 @@
+using TheKrystalShip.Desktop.Screen;
+
+namespace Desktop.Checks;
+
+/// <summary>A text editor, a file manager and a terminal on X11 with i3, on the two workspaces a person would spread them over.</summary>
+internal static class LinuxChecks
+{
+    public static async Task RunAsync(Bench b)
+    {
+        await Bench.RunAsync("pkill", "-x", "mousepad|pcmanfm|alacritty|gnome-calculato");
+        // Killed, the editor offers its unsaved text again the next time.
+        await Bench.RunAsync("rm", "-rf", "/home/tester/.local/share/Mousepad");
+        await Task.Delay(500);
+
+        await b.Check("the screen", async () =>
+        {
+            foreach (var m in b.Desktop.Monitors())
+                b.Note($"monitor {m.Number}: {m.Bounds} primary {m.Primary} scale {m.Scale}");
+            b.Say(b.Stop.Heard, "the emergency stop is listened for");
+            b.Say((await b.See("monitor", b.Hands.LookAtMonitorAsync(b.Ask(), 1, default))).Pictures.Count == 1, "a monitor is shown");
+        });
+
+        await b.Check("the editor", async () =>
+        {
+            var call = b.Ask();
+            await b.See("first-workspace", b.Hands.PressAsync(call, "Win+1", default));
+            await b.See("open", b.Hands.OpenAsync(call, "Mousepad", default));
+            b.Say(b.Desktop.Focused()?.Program == "mousepad", $"Mousepad is in front (it is {b.Desktop.Focused()})");
+            const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b ~^`'\"";
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, default));
+            b.Say(typed.Pictures.Count == 1, "typing changed the screen");
+            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
+            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
+            var clipboard = await Bench.RunAsync("xclip", "-selection", "clipboard", "-o");
+            b.Say(clipboard.TrimEnd('\n') == text, $"the text arrived as it was typed: {clipboard}");
+            var nothing = await b.See("nothing", b.Hands.PressAsync(call, "Shift", default));
+            b.Say(nothing.Pictures.Count == 0, "a key without effect says so, past the blinking caret");
+            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", default));
+            b.Say(menu.Pictures.Count == 1 && b.Desktop.Popups(b.Desktop.Focused()!).Count > 0, "an open menu is seen");
+            await b.See("escape", b.Hands.PressAsync(call, "Escape", default));
+            b.Say(!(await b.See("escape-again", b.Hands.PressAsync(call, "Escape", default))).Terminate, "the agent's own Escapes do not pull the stop");
+        });
+
+        await b.Check("workspaces and switching", async () =>
+        {
+            var call = b.Ask();
+            await b.See("workspace", b.Hands.PressAsync(call, "Win+2", default));
+            b.Say(b.Desktop.Focused() is null, "an empty workspace has no window in front");
+            await b.See("files", b.Hands.OpenAsync(call, "File Manager", default));
+            b.Say(b.Desktop.Focused()?.Program == "pcmanfm", $"the file manager is in front (it is {b.Desktop.Focused()})");
+            var listed = await b.See("windows", b.Hands.WindowsAsync(call, default));
+            b.Say(listed.Content.Contains("(mousepad), out of sight"), "a window of another workspace is listed as out of sight");
+            await b.See("switch", b.Hands.SwitchAsync(call, "mousepad", default));
+            b.Say(b.Desktop.Focused()?.Program == "mousepad", "switching goes to its workspace");
+            await b.See("switch-back", b.Hands.SwitchAsync(call, "pcmanfm", default));
+        });
+
+        await b.Check("the pointer", async () =>
+        {
+            var folder = Path.Combine(b.Folder, "files");
+            Directory.CreateDirectory(Path.Combine(folder, "open me"));
+            var call = b.Ask();
+            await b.See("address", b.Hands.PressAsync(call, "Ctrl+L", default));
+            await b.See("go", b.Hands.TypeAsync(call, folder + "\n", default));
+            await b.See("look", b.Hands.LookAsync(call, default));
+            // The only thing in the folder is the first in the list, below the bars and right of the side pane.
+            var window = b.Desktop.Focused()!.Bounds;
+            var (x, y) = ((int)(1000.0 * 204 / window.Width), (int)(1000.0 * 130 / window.Height));
+            await b.See("open-item", b.Hands.ClickAsync(call, "open me", x, y, MouseButton.Left, 2, "Double-clicked.", default));
+            b.Say(b.Desktop.Focused()?.Title.Contains("open me") == true, $"a double click opens a folder (in front: {b.Desktop.Focused()?.Title})");
+            b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", 600, 600, MouseButton.Right, 1, "Right-clicked.", default))).Pictures.Count == 1, "a right click opens a menu");
+            await b.See("close-menu", b.Hands.PressAsync(call, "Escape", default));
+        });
+
+        await b.Check("off limits", async () =>
+        {
+            var call = b.Ask();
+            await Bench.RunAsync("sh", "-c", "setsid alacritty >/dev/null 2>&1 &");
+            await Task.Delay(2500);
+            var typed = await b.See("type-terminal", b.Hands.TypeAsync(call, "echo no", default));
+            b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
+            b.Say((await b.Hands.OpenAsync(call, "Alacritty", default)).Content.Contains("is a terminal"), "and is not opened");
+            await Bench.RunAsync("pkill", "-x", "alacritty");
+        });
+
+        await b.BubbleAsync();
+        await b.StopAsync(call => b.See("switch-editor", b.Hands.SwitchAsync(call, "mousepad", default)));
+        await Bench.RunAsync("pkill", "-x", "mousepad|pcmanfm");
+    }
+}

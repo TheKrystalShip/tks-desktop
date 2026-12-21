@@ -1,0 +1,141 @@
+using System.Diagnostics;
+
+using TheKrystalShip.Desktop.Screen;
+
+namespace TheKrystalShip.Desktop.Bubble;
+
+/// <summary>Where a system shows the bubble: a window over every other that takes no focus and no click. Used from one thread.</summary>
+public interface IBubbleSurface : IDisposable
+{
+    /// <summary>Makes the window, not yet shown. Throws when the system has no way to show it.</summary>
+    void Open();
+
+    /// <summary>Shows a square picture (premultiplied; blue, green, red, alpha) at a place of the desktop.</summary>
+    void Draw(int x, int y, int size, ReadOnlySpan<byte> pixels);
+
+    void Hide();
+
+    /// <summary>Whether the person's system moves things.</summary>
+    bool Animates { get; }
+
+    /// <summary>The part of a monitor that windows use, without its bars.</summary>
+    Area WorkArea(MonitorInfo monitor);
+}
+
+/// <summary>
+/// The speaking bubble at the lower right of the monitor the agent works on, the size of Pocket's floating one. It has a
+/// thread of its own, which sleeps while the bubble is not shown, so nothing waits for its drawing.
+/// </summary>
+public sealed class BubbleThread : IBubble, IDisposable
+{
+    // Pocket's floating bubble: the box of 164 with its core, 72 across, at 48.
+    private const double Box = SpeakingPresence.Box * 48 / 72;
+    private const double Margin = 12;
+
+    private readonly IBubbleSurface _surface;
+    private readonly (byte R, byte G, byte B) _accent;
+    private readonly Lock _gate = new();
+    private readonly AutoResetEvent _asked = new(false);
+    private readonly Thread _thread;
+    private MonitorInfo? _on;
+    private bool _shown;
+    private bool _ended;
+
+    public BubbleThread(IBubbleSurface surface, (byte R, byte G, byte B) accent)
+    {
+        (_surface, _accent) = (surface, accent);
+        _thread = new Thread(Run) { IsBackground = true, Name = "bubble" };
+        _thread.Start();
+    }
+
+    public void Show(MonitorInfo monitor)
+    {
+        lock (_gate)
+            (_on, _shown) = (monitor, true);
+        _asked.Set();
+    }
+
+    public void Hide()
+    {
+        lock (_gate)
+            _shown = false;
+        _asked.Set();
+    }
+
+    private void Run()
+    {
+        try
+        {
+            _surface.Open();
+            Draw();
+        }
+        catch (Exception ex)
+        {
+            // The agent works without its bubble; the stop does not depend on it.
+            Console.Error.WriteLine($"The bubble is not shown: {ex.Message}");
+        }
+        finally
+        {
+            _surface.Dispose();
+        }
+    }
+
+    private void Draw()
+    {
+        var model = new SpeakingPresence();
+        var painter = new BubblePainter();
+        var pixels = Array.Empty<byte>();
+        var visible = false;
+        var clock = Stopwatch.StartNew();
+        var last = clock.Elapsed;
+        while (true)
+        {
+            var state = model.State;
+            _asked.WaitOne(!visible ? Timeout.Infinite : state.Calm ? 50 : 16);
+            MonitorInfo? on;
+            bool shown;
+            lock (_gate)
+            {
+                if (_ended)
+                    return;
+                (on, shown) = (_on, _shown);
+            }
+
+            var now = clock.Elapsed;
+            var step = visible ? Math.Min(0.05, (now - last).TotalSeconds) : 0;
+            last = now;
+            if (shown)
+                model.Start(reduced: !_surface.Animates);
+            else
+                model.Stop();
+            model.Step(step, 0);
+
+            // Out of sight once it has risen out: what the reference still settles then is the shadow, which is not drawn here.
+            if (on is not null && state.Phase != PresencePhase.Idle)
+            {
+                var size = (int)Math.Round(Box * on.Scale);
+                var margin = (int)(Margin * on.Scale);
+                if (pixels.Length != size * size * 4)
+                    pixels = new byte[size * size * 4];
+                painter.Paint(state, size, _accent, pixels);
+                var room = _surface.WorkArea(on);
+                _surface.Draw(room.Right - size - margin, room.Bottom - size - margin, size, pixels);
+                visible = true;
+            }
+            else if (visible)
+            {
+                _surface.Hide();
+                visible = false;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+            _ended = true;
+        _asked.Set();
+        _thread.Join(TimeSpan.FromSeconds(2));
+        _asked.Dispose();
+    }
+}

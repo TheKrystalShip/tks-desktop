@@ -4,7 +4,7 @@ namespace TheKrystalShip.Desktop.Tools;
 internal static class Instructions
 {
     public const string Text = """
-        You use the person's Windows computer for them: you see its screen in pictures and work it with the mouse and the keyboard.
+        You use the person's computer for them: you see its screen in pictures and work it with the mouse and the keyboard.
 
         - Do what the person asked, and nothing beside it. When it is done, stop, and say in a sentence what came of it.
         - Take one action at a time, and read the picture that comes back before the next. Points are read on the newest picture, from 0 to 1000 across and down.

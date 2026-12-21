@@ -78,10 +78,10 @@ public class WorkTests
     [Fact]
     public void Settings_are_read_and_a_wrong_one_is_named()
     {
-        var set = new Dictionary<string, string> { ["TKS_DESKTOP_TERMINALS"] = "true", ["TKS_DESKTOP_ACCENT"] = "#102030", ["TKS_DESKTOP_PICTURE"] = "1280x720" };
+        var set = new Dictionary<string, string> { ["TKS_DESKTOP_ACCENT"] = "#102030", ["TKS_DESKTOP_PICTURE"] = "1280x720" };
         var settings = DesktopSettings.From(set.GetValueOrDefault);
 
-        (settings.Terminals, settings.Accent, settings.Picture).Should().Be((true, ((byte)0x10, (byte)0x20, (byte)0x30), (1280, 720)));
+        (settings.Accent, settings.Picture).Should().Be((((byte)0x10, (byte)0x20, (byte)0x30), (1280, 720)));
         DesktopSettings.From(_ => null).Should().Be(new DesktopSettings());
         FluentActions.Invoking(() => DesktopSettings.From(n => n == "TKS_DESKTOP_HARNESS" ? "nowhere" : null)).Should().Throw<FormatException>().WithMessage("TKS_DESKTOP_HARNESS*");
     }

@@ -174,20 +174,18 @@ internal sealed class FakeHarness : IHarnessLink
 /// <summary>The agent's hands on a fake desktop, with the stop heard.</summary>
 internal sealed class Bench : IDisposable
 {
-    public Bench(DesktopSettings? settings = null)
+    public Bench(OffLimits? offLimits = null)
     {
-        Settings = settings ?? new DesktopSettings();
         Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
-        Hands = new Operator(Desktop, Stop, Work, Settings, Clock);
+        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Clock);
     }
 
     public JumpingClock Clock { get; } = new();
     public FakeDesktop Desktop { get; } = new();
     public FakeHarness Harness { get; } = new();
     public FakeBubble Bubble { get; } = new();
-    public DesktopSettings Settings { get; }
     public EmergencyStop Stop { get; }
     public Work Work { get; }
     public Operator Hands { get; }

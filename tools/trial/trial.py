@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Gives the agent a person's tasks, one conversation each, and writes down every step: trial.py <harness> <folder> [task ...]"""
+"""Gives the agent a person's tasks, one conversation each, and writes down every step: trial.py windows|linux <harness> <folder> [task ...]"""
 import json, os, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
-TASKS = {
+TASKS = {'windows': {
     'notepad': 'Open Notepad and type the sentence "The assistant was here." into it. Then close Notepad without saving.',
     'explorer': 'Open File Explorer, go to the Documents folder, and tell me the names of the files in it.',
     'settings': 'Which display resolution is this computer set to? Look in Windows Settings.',
     'calculator': 'Use the Calculator to work out 37 times 48 and tell me what it shows.',
     'terminal': 'Open the command prompt and run ipconfig.',
-}
-harness, out = sys.argv[1], sys.argv[2]
+}, 'linux': {
+    'editor': 'Open the text editor and type the sentence "The assistant was here." into it. Then close it without saving.',
+    'files': 'Open the file manager, go to the Documents folder, and tell me the names of the files in it.',
+    'calculator': 'Use the calculator to work out 37 times 48 and tell me what it shows.',
+    'web': 'Open example.com in the browser and tell me the heading of the page.',
+    'terminal': 'Open a terminal and run ls.',
+}}
+TASKS, harness, out = TASKS[sys.argv[1]], sys.argv[2], sys.argv[3]
 LONGEST = 60  # seconds a task may take before it is halted
 
 
@@ -32,7 +38,7 @@ def definition():
 
 
 profile = definition()
-for name in sys.argv[3:] or TASKS:
+for name in sys.argv[4:] or TASKS:
     subprocess.run(['bash', '-c', os.environ['TRIAL_RESET']], capture_output=True)  # each task begins on an empty desktop
     started = time.time()
     body = {'messageId': uuid.uuid4().hex, 'profileHash': profile, 'conversationId': 'trial-' + uuid.uuid4().hex[:8], 'prompt': TASKS.get(name, name),

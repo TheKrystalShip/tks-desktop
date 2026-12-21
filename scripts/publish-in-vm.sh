@@ -16,6 +16,6 @@ tar -C "$stage" -czf "$stage/all.tgz" src feed
 ssh "${opts[@]}" -p 2222 tester@127.0.0.1 '(if exist C:\build rmdir /S /Q C:\build) & mkdir C:\build' </dev/null
 scp -q "${opts[@]}" -P 2222 "$stage/all.tgz" tester@127.0.0.1:C:/build/
 ssh "${opts[@]}" -p 2222 tester@127.0.0.1 'cd C:\build && tar -xzf all.tgz && C:\dotnet\dotnet.exe publish src\src\Desktop\tks-desktop.csproj -c Release -r win-x64 -o C:\build\out -nologo' </dev/null | tee "$stage/log" | grep -E "warning|error|->" || true
-scp -q "${opts[@]}" -P 2222 tester@127.0.0.1:C:/build/out/tks-desktop.exe "$out/"
+scp -q "${opts[@]}" -P 2222 'tester@127.0.0.1:C:/build/out/{tks-desktop.exe,off-limits.json}' "$out/"
 if grep -qE "warning|error" "$stage/log"; then exit 1; fi
 ls -l "$out/tks-desktop.exe"

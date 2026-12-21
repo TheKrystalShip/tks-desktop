@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.Screen;
+
 namespace TheKrystalShip.Desktop.Windows;
 
 /// <summary>A program of the Start menu: what it is called, and what Windows starts it by.</summary>
@@ -16,19 +18,7 @@ internal static partial class Programs
     public static bool Open(string name)
     {
         var wanted = name.Trim();
-        return wanted.Length > 0 && (Find(wanted, StartMenu()) is { } app ? Start(@"shell:AppsFolder\" + app.AppId) : Start(wanted));
-    }
-
-    internal static StartApp? Find(string wanted, IReadOnlyList<StartApp> apps)
-    {
-        Func<StartApp, bool>[] ways =
-        [
-            a => a.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase),
-            a => a.Name.StartsWith(wanted, StringComparison.OrdinalIgnoreCase),
-            a => a.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase),
-        ];
-        // The shortest name that matches is the program itself rather than its uninstaller or its help.
-        return ways.Select(way => apps.Where(way).OrderBy(a => a.Name.Length).ThenBy(a => a.Name, StringComparer.Ordinal).FirstOrDefault()).FirstOrDefault(a => a is not null);
+        return wanted.Length > 0 && (AppNames.Find(wanted, StartMenu(), a => a.Name) is { } app ? Start(@"shell:AppsFolder\" + app.AppId) : Start(wanted));
     }
 
     private static bool Start(string what)

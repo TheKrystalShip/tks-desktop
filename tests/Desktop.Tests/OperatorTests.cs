@@ -120,6 +120,19 @@ public class OperatorTests
     }
 
     [Fact]
+    public async Task A_change_that_came_after_the_answer_is_shown_with_the_next_action()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        var call = await bench.LookedAsync();
+        (await Click(bench, call, 500, 500)).Pictures.Should().BeEmpty();
+        bench.Desktop.Shade += 40;
+        bench.Reads();
+
+        (await Click(bench, call, 100, 100)).Pictures.Should().ContainSingle("the model has not seen this screen yet");
+    }
+
+    [Fact]
     public async Task An_action_that_did_nothing_is_not_done_a_second_time_until_another_changes_something()
     {
         using var bench = new Bench();
@@ -259,16 +272,6 @@ public class OperatorTests
 
         (await Click(bench, call, 100, 100)).Content.Should().Contain("is a terminal");
         bench.Desktop.Log.Should().NotContain(l => l.StartsWith("click", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task A_setting_allows_terminals()
-    {
-        using var bench = new Bench(new DesktopSettings { Terminals = true });
-        bench.Desktop.Put("cmd", "cmd");
-
-        (await bench.Hands.TypeAsync(bench.Ask(), "a", default)).IsError.Should().BeFalse();
-        new OffLimits(bench.Settings).ReasonToOpen("powershell").Should().BeNull();
     }
 
     [Theory]

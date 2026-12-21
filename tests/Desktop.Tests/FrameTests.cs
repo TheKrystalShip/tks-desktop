@@ -28,6 +28,17 @@ public class FrameTests
     }
 
     [Fact]
+    public void What_was_covered_in_either_frame_is_no_change()
+    {
+        var before = Of(400, 300, (_, _) => 255);
+        var with = Of(400, 300, (x, y) => x >= 300 && y >= 200 ? (byte)0 : (byte)255);
+
+        with.DiffersFrom(before).Should().BeTrue();
+        new Frame(400, 300, with.Pixels) { Covered = new Area(300, 200, 100, 100) }.DiffersFrom(before).Should().BeFalse();
+        before.DiffersFrom(new Frame(400, 300, with.Pixels) { Covered = new Area(300, 200, 100, 100) }).Should().BeFalse();
+    }
+
+    [Fact]
     public void Made_smaller_each_pixel_is_the_mean_of_those_it_stands_for()
     {
         var small = Of(400, 200, (x, _) => x % 2 == 0 ? (byte)0 : (byte)200).FitIn(200, 200);

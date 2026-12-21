@@ -1,0 +1,167 @@
+using System.Diagnostics;
+
+using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop;
+using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Screen;
+using TheKrystalShip.Desktop.Stop;
+using TheKrystalShip.Desktop.Tools;
+
+namespace Desktop.Checks;
+
+/// <summary>The agent on this system's own desktop, and the report of what came of each check.</summary>
+internal sealed class Bench : IDisposable
+{
+    private readonly StreamWriter _log;
+    private readonly BubbleThread _bubble;
+    private readonly IDisposable _watch;
+    private int _turn;
+    private int _picture;
+
+    public Bench(string folder)
+    {
+        Folder = folder;
+        Directory.CreateDirectory(folder);
+        _log = new StreamWriter(Path.Combine(folder, "checks.txt")) { AutoFlush = true };
+        Console.SetError(_log);
+        var platform = Platform.Here();
+        Desktop = platform.Desktop;
+        Stop = new EmergencyStop(TimeProvider.System, Desktop.ReleaseAll);
+        _bubble = new BubbleThread(platform.Bubble, new DesktopSettings().Accent);
+        Work = new Work(Harness, _bubble, TimeProvider.System);
+        Stop.Pulled += Work.Stopped;
+        _watch = platform.Watch(Stop);
+        Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), TimeProvider.System);
+    }
+
+    public string Folder { get; }
+    public IDesktop Desktop { get; }
+    public EmergencyStop Stop { get; }
+    public Quiet Harness { get; } = new();
+    public Work Work { get; }
+    public Operator Hands { get; }
+    public IBubble Bubble => _bubble;
+    public int Failed { get; private set; }
+
+    public CallMeta Ask() => new() { ConversationId = "c", TurnId = $"t{++_turn}", CallId = "k", TurnStartedAt = TimeProvider.System.GetUtcNow() };
+
+    public void Note(string what) => _log.WriteLine("     " + what);
+
+    public void Say(bool good, string what)
+    {
+        Failed += good ? 0 : 1;
+        _log.WriteLine($"{(good ? "ok  " : "FAIL")} {what}");
+    }
+
+    /// <summary>Tells run.sh something is ready for it to do from outside.</summary>
+    public void Signal(string name) => File.WriteAllText(Path.Combine(Folder, name + ".txt"), "now");
+
+    public async Task<ToolOutcome> See(string name, Task<ToolOutcome> call)
+    {
+        var watch = Stopwatch.StartNew();
+        var outcome = await call;
+        Note($"{name}: {outcome.Content} [{watch.ElapsedMilliseconds} ms]");
+        foreach (var shown in outcome.Pictures)
+            await File.WriteAllBytesAsync(Path.Combine(Folder, $"{++_picture:00}-{name}.png"), shown.Bytes.ToArray());
+        await Task.Delay(200);
+        return outcome;
+    }
+
+    public async Task Check(string name, Func<Task> body)
+    {
+        try
+        {
+            _log.WriteLine($"--- {name}");
+            await body();
+        }
+        catch (Exception ex)
+        {
+            Say(false, $"{name}: {ex}");
+        }
+    }
+
+    /// <summary>The bubble in the corner of the main monitor: seen from outside, and by nothing of the agent's.</summary>
+    public Task BubbleAsync() => Check("the bubble", async () =>
+    {
+        var monitor = Desktop.Monitors()[0];
+        var corner = new Area(monitor.Bounds.Right - 160, monitor.Bounds.Bottom - 200, 160, 200);
+        Bubble.Hide();
+        await Task.Delay(1500);
+        var without = Desktop.Capture(corner);
+        Bubble.Show(monitor);
+        await Task.Delay(1500);
+        Say(!Desktop.Capture(corner).DiffersFrom(without), "the bubble is in no picture of the agent's");
+        await Task.Delay(100);
+        Signal("bubble");
+        await Task.Delay(4000);
+        Bubble.Hide();
+    });
+
+    /// <summary>The emergency stop, pulled on the machine's own keyboard while <paramref name="ready"/>'s window takes text.</summary>
+    public Task StopAsync(Func<CallMeta, Task> ready) => Check("the emergency stop", async () =>
+    {
+        var call = Ask();
+        await ready(call);
+        await See("clear", Hands.PressAsync(call, "Ctrl+A", default));
+        long pulled = 0, told = 0;
+        Stop.Pulled += () => pulled = Stopwatch.GetTimestamp();
+        Harness.OnHalt = () => told = Stopwatch.GetTimestamp();
+        var typing = Hands.TypeAsync(call, new string('x', 3000), default);
+        await Task.Delay(1500);
+        Signal("press");
+        var outcome = await typing;
+        var ended = Stopwatch.GetTimestamp();
+        Say(outcome.Terminate && outcome.Content == EmergencyStop.StoppedText, $"two presses of Escape stop the typing: {outcome.Content}");
+        Say(pulled != 0 && ended - pulled < Stopwatch.Frequency / 20, $"the tool ended {(ended - pulled) * 1000.0 / Stopwatch.Frequency:0.0} ms after the stop was pulled");
+        await Task.Delay(500);
+        var before = Desktop.Glance(Desktop.Focused()!.Bounds);
+        await Task.Delay(1000);
+        Say(!Desktop.Glance(Desktop.Focused()!.Bounds).DiffersFrom(before), "nothing more is typed after it");
+        Say(told != 0, "the harness was told");
+        Say((await Hands.PressAsync(call, "Enter", default)).Terminate, "the stopped turn stays refused");
+        Say(!(await Hands.PressAsync(Ask(), "Ctrl+Z", default)).Terminate, "a new instruction works");
+    });
+
+    public void Dispose()
+    {
+        _log.WriteLine(Failed == 0 ? "ALL GOOD" : $"{Failed} FAILED");
+        _watch.Dispose();
+        Hands.Dispose();
+        Work.Dispose();
+        _bubble.Dispose();
+        (Desktop as IDisposable)?.Dispose();
+        _log.Dispose();
+        Signal("done");
+    }
+
+    /// <summary>What a program of the system writes.</summary>
+    public static async Task<string> RunAsync(string program, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(program) { CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return output;
+    }
+}
+
+/// <summary>A harness whose turns go on until the check ends.</summary>
+internal sealed class Quiet : IHarnessLink
+{
+    public Action OnHalt { get; set; } = () => { };
+
+    public Task<bool> HaltAsync(CancellationToken cancellationToken)
+    {
+        OnHalt();
+        return Task.FromResult(true);
+    }
+
+    public async Task<bool> TurnEndedAsync(string turnId, CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return true;
+    }
+}

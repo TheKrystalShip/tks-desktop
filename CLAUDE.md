@@ -1,24 +1,26 @@
 # CLAUDE.md
 
-`tks-desktop` is the assistant's agent for a Windows desktop. `README.md` says what it does; the scope and the owner's
+`tks-desktop` is the assistant's agent for a person's desktop, on Windows and on Linux with X11. `README.md` says what it does; the scope and the owner's
 decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../CLAUDE.md` bind this repo.
 
 ## Commands
 
 ```bash
 dotnet build tks-desktop.slnx                 # 0 warnings expected
-dotnet test  tests/Desktop.Tests              # hermetic, on any system: everything but Windows itself
-tests/Windows.Checks/run.sh <folder>          # what only Windows can say, in the test machine; results land in <folder>
+dotnet test  tests/Desktop.Tests              # hermetic, on any system
+tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
 
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder>` does it in
-the test machine, from the last commit. Expect no IL or ILC warning. `tools/trial/run.sh` gives the agent a person's tasks there
+the test machine, from the last commit. Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model; it takes a slot of the model server, so nothing else may be measuring on it.
 
-**The owner's PC is never used without telling them first.** Windows is tested in the virtual machine on hotrod
-(`~/vm/win10-desktop`: `start.sh`, `screen.sh <png>`, ssh on `127.0.0.1:2222`). Shut it down when it is not in use:
-its memory is the game servers'.
+On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
+
+**The owner's PC is never used without telling them first.** The test machines are on hotrod, each with `start.sh`,
+`screen.sh <png>` and ssh on loopback: `~/vm/win10-desktop` (port 2222) and `~/vm/arch-i3` (port 2223, Arch with i3 and picom).
+Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout
 
@@ -27,14 +29,17 @@ its memory is the game servers'.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Harness`: the harness's two routes, and `Work`, whether the agent has a task.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
-- `src/Desktop/Windows`: `IDesktop` on Windows, the keyboard watch and the bubble's window.
+- `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.
+- `src/Desktop/Windows`, `src/Desktop/Linux`: those of each. A new system is a third folder and a line in `Platform`.
 
 ## Rules
 
 - **Every input passes `EmergencyStop.Pass.Do`.** Nothing calls `IDesktop`'s input outside it but the release of held keys.
 - **No work under the stop's lock but sending input.** Whatever may block (starting a program) checks the pass and runs outside.
 - **The stop has no dependency:** not on the model, the harness, the bubble or any call that runs.
-- **The input this program sends carries `Native.Marker`**, which is how the stop tells it from the person's.
+- **The stop tells the agent's own keys from the person's**: by `Native.Marker` on Windows, by the X server's test device on X11.
+- **What is off limits is the file's to say** (`off-limits.json`), never the code's, but for the administrator's windows, which the
+  stop's hearing rests on.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
 ## Versions

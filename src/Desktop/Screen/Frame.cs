@@ -23,6 +23,9 @@ public sealed class Frame(int width, int height, byte[] pixels)
         ? pixels
         : throw new ArgumentException($"{width}x{height} takes {width * height * 4} bytes, not {pixels.Length}.", nameof(pixels));
 
+    /// <summary>The part of the frame that something of this program's own covered, which no comparison counts.</summary>
+    public Area Covered { get; init; }
+
     /// <summary>Whether the frame shows something else than <paramref name="other"/>, past a blinking caret.</summary>
     public bool DiffersFrom(Frame other)
     {
@@ -34,7 +37,8 @@ public sealed class Frame(int width, int height, byte[] pixels)
         {
             for (var left = 0; left < Width; left += Cell)
             {
-                if (CellDiffers(other, left, top) && ++differing >= CellsThatCount)
+                var cell = new Area(left, top, Cell, Cell);
+                if (cell.Within(Covered).IsEmpty && cell.Within(other.Covered).IsEmpty && CellDiffers(other, left, top) && ++differing >= CellsThatCount)
                     return true;
             }
         }

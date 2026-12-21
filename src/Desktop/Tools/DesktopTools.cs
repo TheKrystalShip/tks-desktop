@@ -13,7 +13,7 @@ public sealed record LookAtMonitorArgs([property: Description("The monitor's num
 
 public sealed record SwitchArgs([property: Description("The window's title, a part of it, or its program's name.")] string Window);
 
-public sealed record OpenAppArgs([property: Description("The program's name as the Start menu shows it, such as Notepad, File Explorer or Settings.")] string Name);
+public sealed record OpenAppArgs([property: Description("The program's name as the computer's menu shows it.")] string Name);
 
 public sealed record OpenAddressArgs([property: Description("The web address.")] string Address);
 
@@ -36,7 +36,7 @@ public sealed record ScrollArgs(
 
 public sealed record TypeArgs([property: Description("The text. A line break presses Enter.")] string Text);
 
-public sealed record KeysArgs([property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+F4, Win.")] string Keys);
+public sealed record KeysArgs([property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+F4.")] string Keys);
 
 public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.")] int Seconds);
 
@@ -68,7 +68,7 @@ internal sealed partial class LookTool : AgentTool<NoArguments>
 }
 
 [AgentTool("look_at_monitor", ToolClass.Read, Parallel = false, Order = 2, Title = "Look at monitor {monitor}")]
-[Description("Shows you a whole monitor, with the taskbar and every window on it. Small text is easier to read in the window in front.")]
+[Description("Shows you a whole monitor, with its bars and every window on it. Small text is easier to read in the window in front.")]
 internal sealed partial class LookAtMonitorTool : AgentTool<LookAtMonitorArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(LookAtMonitorArgs args, ToolContext context) =>

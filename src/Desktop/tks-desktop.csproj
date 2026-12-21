@@ -10,11 +10,11 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
-    <!-- An MCP server over stdio, published natively on Windows. Its Windows half is behind IDesktop, so everything else
-         builds and is tested on any system. -->
+    <!-- An MCP server over stdio, published natively on the system it runs on. What each system does its own way is behind
+         Platform, so everything else builds and is tested on any. -->
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
@@ -24,7 +24,12 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Desktop.Tests" />
-    <InternalsVisibleTo Include="windows-checks" />
+    <InternalsVisibleTo Include="desktop-checks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Beside the program, for a person to read and copy. -->
+    <Content Include="off-limits.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,5 @@
 <Solution>
   <Project Path="src/Desktop/tks-desktop.csproj" />
   <Project Path="tests/Desktop.Tests/Desktop.Tests.csproj" />
-  <Project Path="tests/Windows.Checks/Windows.Checks.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
 </Solution>

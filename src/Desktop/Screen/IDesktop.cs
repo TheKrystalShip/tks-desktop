@@ -30,12 +30,12 @@ public readonly record struct Area(int X, int Y, int Width, int Height)
 public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double Scale);
 
 /// <summary>An open window.</summary>
-/// <param name="Id">Windows' handle of it.</param>
+/// <param name="Id">The system's handle of it.</param>
 /// <param name="Title">What its title bar says.</param>
 /// <param name="Program">The file name of its program, without <c>.exe</c>, in lower case.</param>
 /// <param name="Class">Its window class.</param>
 /// <param name="Bounds">Where it stands, without its shadow.</param>
-/// <param name="Minimized">Whether it is out of sight on the taskbar.</param>
+/// <param name="Minimized">Whether it is out of sight: on the taskbar, or on another workspace.</param>
 /// <param name="Elevated">Whether it runs as administrator, or could not be asked: the person's keys cannot be heard while it has the focus.</param>
 /// <param name="Shell">Whether it is the desktop itself or the taskbar.</param>
 public sealed record WindowInfo(
@@ -64,10 +64,13 @@ public interface IDesktop
     /// <summary>What <paramref name="window"/> has open beside itself (a menu, a drop-down list): the areas they cover.</summary>
     IReadOnlyList<Area> Popups(WindowInfo window);
 
-    /// <summary>What an area of the desktop shows.</summary>
+    /// <summary>What an area of the desktop shows, for the model: without this program's own bubble.</summary>
     Frame Capture(Area area);
 
-    /// <summary>Asks Windows to bring a window to the front, out of the taskbar when it is there.</summary>
+    /// <summary>What an area shows, to compare with another glance at it. The part the bubble covers is said to be covered.</summary>
+    Frame Glance(Area area) => Capture(area);
+
+    /// <summary>Asks the system to bring a window to the front, from wherever it is out of sight.</summary>
     void Bring(WindowInfo window);
 
     /// <summary>Starts a program by the name a person calls it; false when there is none of that name.</summary>

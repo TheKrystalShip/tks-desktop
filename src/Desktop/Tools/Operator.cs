@@ -11,7 +11,7 @@ namespace TheKrystalShip.Desktop.Tools;
 /// The agent's eyes and hands: every tool runs through here, one at a time. It passes the emergency stop before each input,
 /// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
 /// </summary>
-public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, DesktopSettings settings, TimeProvider clock) : IDisposable
+public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, TimeProvider clock) : IDisposable
 {
     /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
     public const int Scale = 1000;
@@ -22,13 +22,14 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     // Two calls this close come from one step of the model, which saw no picture in between.
     private static readonly TimeSpan OneStep = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
+    // How long a program may take before what it was given counts as having done nothing.
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan SettleAtMost = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan OpensWithin = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ComesForwardWithin = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BetweenCharacters = TimeSpan.FromMilliseconds(8);
     private static readonly TimeSpan Hover = TimeSpan.FromMilliseconds(40);
 
-    private readonly OffLimits _offLimits = new(settings);
     private readonly SemaphoreSlim _one = new(1, 1);
     private string _turn = "";
     private View? _view;
@@ -39,8 +40,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     // The action that last left the screen as it was, until one is made that does not.
     private string? _didNothing;
 
-    // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and the pixels then.
-    private sealed record View(Area Area, WindowInfo? Window, Frame Shown);
+    // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and a glance at it then.
+    private sealed record View(Area Area, WindowInfo? Window, Frame Seen);
 
     // An action that may leave the screen as it was: what it is, to know it again, and what the model reads then.
     private sealed record Vain(string What, string Hint);
@@ -75,7 +76,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
             var focused = desktop.Focused();
             var text = new StringBuilder(windows.Count == 0 ? "No window is open." : "The open windows, the front one first:");
             foreach (var window in windows)
-                text.Append("\n- ").Append(Named(window, windows)).Append(window.Id == focused?.Id ? ", in front" : window.Minimized ? ", minimized" : "");
+                text.Append("\n- ").Append(Named(window, windows)).Append(window.Id == focused?.Id ? ", in front" : window.Minimized ? ", out of sight" : "");
             return Task.FromResult(ToolOutcome.Text(text.ToString()));
         });
 
@@ -233,7 +234,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
             pass.Check();
             desktop.Bring(target);
             if (!await UntilAsync(() => desktop.Focused()?.Id == target.Id, ComesForwardWithin, token))
-                throw new NotDone($"Windows did not bring {Named(target)} to the front. Click it on the taskbar instead: look_at_monitor shows it.");
+                throw new NotDone($"The system did not bring {Named(target)} to the front. Click it instead, if look_at_monitor shows it.");
         });
 
     private WindowInfo Find(string title)
@@ -274,12 +275,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
         ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
         {
-            if (_offLimits.ReasonToOpen(program) is { } reason)
+            if (offLimits.ReasonToOpen(program) is { } reason)
                 throw new NotDone(reason);
             var before = desktop.Focused()?.Id;
             pass.Check();
             if (!await Task.Run(() => desktop.Open(program), token))
-                throw new NotDone($"There is no program called '{program}' on this computer. Try the name the Start menu shows.");
+                throw new NotDone($"There is no program called '{program}' on this computer. Try the name its menu shows.");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && now.Id != before, OpensWithin, token);
         });
 
@@ -349,11 +350,14 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
             if (vain is not null && vain.What == _didNothing)
                 throw new NotDone($"You did exactly this a moment ago and it changed nothing, so it was not done again.{vain.Hint}");
             _didNothing = null;
-            var view = _view;
-            var before = view is null ? null : desktop.Capture(view.Area);
+            // What changed is told against the picture the model has, not against the moment before the action: a program that
+            // was slow to answer the last one is seen now.
+            bool AsSeen() => _view is { } view && AreaOf(desktop.Focused(), view) == view.Area && !desktop.Glance(view.Area).DiffersFrom(view.Seen);
             await act(pass, token);
             await SettleAsync(token);
-            if (view is not null && before is not null && AreaOf(desktop.Focused(), view) == view.Area && !desktop.Capture(view.Area).DiffersFrom(before))
+            if (AsSeen() && await UntilAsync(() => !AsSeen(), AnswersWithin, token))
+                await SettleAsync(token);
+            if (AsSeen())
             {
                 _didNothing = vain?.What;
                 return ToolOutcome.Text($"{done} The screen did not change.{vain?.Hint}");
@@ -368,12 +372,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
         await Task.Delay(Poll, clock, cancellationToken);
         var until = clock.GetUtcNow() + SettleAtMost;
         var (area, _) = Showing(null);
-        var last = desktop.Capture(area);
+        var last = desktop.Glance(area);
         while (clock.GetUtcNow() < until)
         {
             await Task.Delay(Poll, clock, cancellationToken);
             var (now, _) = Showing(null);
-            var next = desktop.Capture(now);
+            var next = desktop.Glance(now);
             if (now == area && !next.DiffersFrom(last))
                 return;
             (area, last) = (now, next);
@@ -399,7 +403,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     {
         var (area, window) = Showing(monitor);
         var shown = desktop.Capture(area);
-        _view = new View(area, window, shown);
+        _view = new View(area, window, desktop.Glance(area));
         _unread = true;
         var focused = window ?? desktop.Focused();
         var what = window is not null
@@ -461,10 +465,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
 
     private void Allowed(WindowInfo? window)
     {
-        if (_offLimits.Reason(window) is { } reason)
+        if (offLimits.Reason(window) is { } reason)
             throw new NotDone(reason);
         // The keyboard is heard by the window in front, whatever is clicked: with an administrator's window there, the stop is not.
-        if (desktop.Focused() is { Elevated: true } front && front.Id != window?.Id && _offLimits.Reason(front) is { } deaf)
+        if (desktop.Focused() is { Elevated: true } front && front.Id != window?.Id && offLimits.Reason(front) is { } deaf)
             throw new NotDone(deaf);
     }
 

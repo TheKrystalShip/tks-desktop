@@ -1,0 +1,10 @@
+using Desktop.Checks;
+
+// desktop-checks <folder>: works real programs through the agent's own hands and writes what came of each check to
+// <folder>/checks.txt, with the pictures the model would have seen. run.sh does what has to come from outside.
+if (args is ["serve", var port, var program])
+    return await Serve.RunAsync(int.Parse(port), program);
+
+using var bench = new Bench(args[0]);
+await (OperatingSystem.IsWindows() ? WindowsChecks.RunAsync(bench) : LinuxChecks.RunAsync(bench));
+return bench.Failed;
