@@ -1,0 +1,219 @@
+using System.Text;
+
+using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop;
+using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Screen;
+using TheKrystalShip.Desktop.Stop;
+using TheKrystalShip.Desktop.Tools;
+
+namespace Desktop.Tests;
+
+/// <summary>A clock that jumps to whatever is waited for, so nothing under test waits and every wait is counted.</summary>
+internal sealed class JumpingClock : TimeProvider
+{
+    public static readonly DateTimeOffset Start = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+    private long _ticks = Start.UtcTicks;
+
+    public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
+
+    public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new Timer();
+        if (dueTime != Timeout.InfiniteTimeSpan)
+        {
+            Advance(dueTime);
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                if (!timer.Disposed) callback(state);
+            });
+        }
+
+        return timer;
+    }
+
+    private sealed class Timer : ITimer
+    {
+        public volatile bool Disposed;
+        public bool Change(TimeSpan dueTime, TimeSpan period) => !Disposed;
+        public void Dispose() => Disposed = true;
+        public ValueTask DisposeAsync() { Disposed = true; return default; }
+    }
+}
+
+/// <summary>A desktop of scripted windows that writes down every input, in words.</summary>
+internal sealed class FakeDesktop : IDesktop
+{
+    private readonly Lock _gate = new();
+    private readonly List<string> _log = [];
+    private readonly HashSet<string> _held = [];
+    private WindowInfo? _focused;
+
+    public List<MonitorInfo> Screens { get; } = [new(1, new Area(0, 0, 1000, 800), true, 1), new(2, new Area(-1000, 0, 1000, 800), false, 1)];
+
+    public List<WindowInfo> Open { get; } = [];
+
+    public Dictionary<nint, Area[]> Menus { get; } = [];
+
+    /// <summary>The shade of the whole desktop: another one is another screen.</summary>
+    public byte Shade { get; set; } = 10;
+
+    /// <summary>Called with each input's words, before it is written down.</summary>
+    public Action<string>? OnInput { get; set; }
+
+    /// <summary>Whether Windows brings the window asked for to the front.</summary>
+    public bool Brings { get; set; } = true;
+
+    /// <summary>The programs that can be started and the window each opens.</summary>
+    public Dictionary<string, WindowInfo> Installed { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyList<string> Log { get { lock (_gate) return [.. _log]; } }
+
+    public IReadOnlyCollection<string> Held { get { lock (_gate) return [.. _held]; } }
+
+    public WindowInfo Put(string title, string program, Area? bounds = null, bool elevated = false, string type = "Window", bool shell = false)
+    {
+        var window = new WindowInfo(Open.Count + 1, title, program, type, bounds ?? new Area(100, 100, 400, 200), Elevated: elevated, Shell: shell);
+        Open.Insert(0, window);
+        _focused = window;
+        return window;
+    }
+
+    public void Focus(WindowInfo? window) => _focused = window;
+
+    private void Did(string what)
+    {
+        OnInput?.Invoke(what);
+        lock (_gate) _log.Add(what);
+    }
+
+    public IReadOnlyList<MonitorInfo> Monitors() => Screens;
+    public WindowInfo? Focused() => _focused;
+    public IReadOnlyList<WindowInfo> Windows() => [.. Open.Where(w => !w.Shell)];
+    public WindowInfo? At(int x, int y) => Open.FirstOrDefault(w => w.Bounds.Contains(x, y));
+    public IReadOnlyList<Area> Popups(WindowInfo window) => Menus.GetValueOrDefault(window.Id) ?? [];
+
+    public Frame Capture(Area area)
+    {
+        var pixels = new byte[area.Width * area.Height * 4];
+        Array.Fill(pixels, Shade);
+        return new Frame(area.Width, area.Height, pixels);
+    }
+
+    public void Bring(WindowInfo window)
+    {
+        Did($"bring {window.Title}");
+        if (Brings) _focused = window;
+    }
+
+    bool IDesktop.Open(string program)
+    {
+        Did($"open {program}");
+        if (!Installed.TryGetValue(program, out var window)) return false;
+        Open.Insert(0, window);
+        _focused = window;
+        Shade++;
+        return true;
+    }
+
+    public void OpenAddress(Uri address) => Did($"address {address}");
+    public void MoveTo(int x, int y) => Did($"move {x},{y}");
+    public void Click(MouseButton button, int count) => Did($"click {button} x{count}");
+
+    public void Button(MouseButton button, bool down)
+    {
+        Did($"{button} {(down ? "down" : "up")}");
+        lock (_gate) _ = down ? _held.Add(button.ToString()) : _held.Remove(button.ToString());
+    }
+
+    public void Wheel(int notches) => Did($"wheel {notches}");
+    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "f4";
+
+    public void Key(string key, bool down)
+    {
+        lock (_gate)
+            if (down ? !_held.Add(key) : !_held.Remove(key)) return;
+        Did($"{key} {(down ? "down" : "up")}");
+    }
+
+    public void Type(Rune character) => Did($"type {character}");
+
+    public void ReleaseAll()
+    {
+        lock (_gate)
+        {
+            foreach (var held in _held.Order(StringComparer.Ordinal)) _log.Add($"release {held}");
+            _held.Clear();
+        }
+    }
+}
+
+internal sealed class FakeBubble : IBubble
+{
+    private readonly Lock _gate = new();
+    private MonitorInfo? _on;
+    public MonitorInfo? On { get { lock (_gate) return _on; } }
+    public void Show(MonitorInfo monitor) { lock (_gate) _on = monitor; }
+    public void Hide() { lock (_gate) _on = null; }
+}
+
+/// <summary>A harness whose turns end, and which hears a halt, when the test says.</summary>
+internal sealed class FakeHarness : IHarnessLink
+{
+    private int _halts;
+    public TaskCompletionSource<bool> Ends { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public Func<int, bool> Hears { get; set; } = _ => true;
+    public int Halts => Volatile.Read(ref _halts);
+    public Task<bool> HaltAsync(CancellationToken cancellationToken) => Task.FromResult(Hears(Interlocked.Increment(ref _halts)));
+    public Task<bool> TurnEndedAsync(string turnId, CancellationToken cancellationToken) => Ends.Task.WaitAsync(cancellationToken);
+}
+
+/// <summary>The agent's hands on a fake desktop, with the stop heard.</summary>
+internal sealed class Bench : IDisposable
+{
+    public Bench(DesktopSettings? settings = null)
+    {
+        Settings = settings ?? new DesktopSettings();
+        Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
+        Work = new Work(Harness, Bubble, Clock);
+        Stop.Pulled += Work.Stopped;
+        Hands = new Operator(Desktop, Stop, Work, Settings, Clock);
+    }
+
+    public JumpingClock Clock { get; } = new();
+    public FakeDesktop Desktop { get; } = new();
+    public FakeHarness Harness { get; } = new();
+    public FakeBubble Bubble { get; } = new();
+    public DesktopSettings Settings { get; }
+    public EmergencyStop Stop { get; }
+    public Work Work { get; }
+    public Operator Hands { get; }
+
+    /// <summary>A call of a turn the person starts now.</summary>
+    public CallMeta Ask(string turn = "t1", bool attended = true)
+    {
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        return new CallMeta { ConversationId = "c1", TurnId = turn, CallId = "k", Attended = attended, TurnStartedAt = Clock.GetUtcNow() };
+    }
+
+    /// <summary>The model reads what it was given before it goes on.</summary>
+    public void Reads() => Clock.Advance(TimeSpan.FromSeconds(1));
+
+    /// <summary>A turn that has looked at the screen, and so may point at it.</summary>
+    public async Task<CallMeta> LookedAsync()
+    {
+        var call = Ask();
+        (await Hands.LookAsync(call, default)).Pictures.Should().ContainSingle();
+        Reads();
+        return call;
+    }
+
+    public void Dispose()
+    {
+        Work.Dispose();
+        Hands.Dispose();
+    }
+}

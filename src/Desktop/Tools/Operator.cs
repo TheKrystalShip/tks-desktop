@@ -1,0 +1,452 @@
+using System.Text;
+
+using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Screen;
+using TheKrystalShip.Desktop.Stop;
+
+namespace TheKrystalShip.Desktop.Tools;
+
+/// <summary>
+/// The agent's eyes and hands: every tool runs through here, one at a time. It passes the emergency stop before each input,
+/// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
+/// </summary>
+public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, DesktopSettings settings, TimeProvider clock) : IDisposable
+{
+    /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
+    public const int Scale = 1000;
+
+    /// <summary>The most characters one call types.</summary>
+    public const int MostText = 4000;
+
+    // Two calls this close come from one step of the model, which saw no picture in between.
+    private static readonly TimeSpan OneStep = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan SettleAtMost = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan OpensWithin = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan ComesForwardWithin = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan BetweenCharacters = TimeSpan.FromMilliseconds(8);
+    private static readonly TimeSpan Hover = TimeSpan.FromMilliseconds(40);
+
+    private readonly OffLimits _offLimits = new(settings);
+    private readonly SemaphoreSlim _one = new(1, 1);
+    private string _turn = "";
+    private View? _view;
+    private DateTimeOffset _answered;
+    // Whether the step of the model that is running was already given a picture it has not read.
+    private bool _unread;
+
+    // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and the pixels then.
+    private sealed record View(Area Area, WindowInfo? Window, Frame Shown);
+
+    // Nothing was done, and the text says why.
+    private sealed class NotDone(string message, bool look = false) : Exception(message)
+    {
+        public bool Look { get; } = look;
+    }
+
+    // ---- looking -------------------------------------------------------------------------------
+
+    public Task<ToolOutcome> LookAsync(CallMeta call, CancellationToken cancellationToken) =>
+        RunAsync(call, cancellationToken, (_, _) => Task.FromResult(Look()));
+
+    public Task<ToolOutcome> LookAtMonitorAsync(CallMeta call, int number, CancellationToken cancellationToken) =>
+        RunAsync(call, cancellationToken, (_, _) =>
+        {
+            var monitors = desktop.Monitors();
+            var monitor = monitors.FirstOrDefault(m => m.Number == number)
+                ?? throw new NotDone($"There is no monitor {number}. This computer has {monitors.Count}, numbered from 1.");
+            return Task.FromResult(Look(monitor));
+        });
+
+    public Task<ToolOutcome> WindowsAsync(CallMeta call, CancellationToken cancellationToken) =>
+        RunAsync(call, cancellationToken, (_, _) =>
+        {
+            var windows = desktop.Windows();
+            var focused = desktop.Focused();
+            var text = new StringBuilder(windows.Count == 0 ? "No window is open." : "The open windows, the front one first:");
+            foreach (var window in windows)
+                text.Append("\n- ").Append(Named(window, windows)).Append(window.Id == focused?.Id ? ", in front" : window.Minimized ? ", minimized" : "");
+            return Task.FromResult(ToolOutcome.Text(text.ToString()));
+        });
+
+    // ---- the pointer ---------------------------------------------------------------------------
+
+    public Task<ToolOutcome> ClickAsync(CallMeta call, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
+        ActAsync(call, done, cancellationToken, async (pass, token) =>
+        {
+            var (px, py) = Point(x, y);
+            pass.Do(() => desktop.MoveTo(px, py));
+            await Task.Delay(Hover, clock, token);
+            pass.Do(() =>
+            {
+                // The person's own hand may have moved the pointer, or a window come under it, since.
+                desktop.MoveTo(px, py);
+                Allowed(desktop.At(px, py));
+                desktop.Click(button, count);
+            });
+        });
+
+    public Task<ToolOutcome> DragAsync(CallMeta call, int fromX, int fromY, int toX, int toY, CancellationToken cancellationToken) =>
+        ActAsync(call, "Dragged.", cancellationToken, async (pass, token) =>
+        {
+            const int steps = 12;
+            var (ax, ay) = Point(fromX, fromY);
+            var (bx, by) = Point(toX, toY);
+            Allowed(desktop.At(bx, by));
+            pass.Do(() => desktop.MoveTo(ax, ay));
+            await Task.Delay(Hover, clock, token);
+            pass.Do(() =>
+            {
+                desktop.MoveTo(ax, ay);
+                Allowed(desktop.At(ax, ay));
+                desktop.Button(MouseButton.Left, true);
+            });
+            for (var i = 1; i <= steps; i++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(16), clock, token);
+                var (x, y) = (ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps);
+                pass.Do(() => desktop.MoveTo(x, y));
+            }
+
+            await Task.Delay(Hover, clock, token);
+            pass.Do(() => desktop.Button(MouseButton.Left, false));
+        });
+
+    public Task<ToolOutcome> ScrollAsync(CallMeta call, int x, int y, string direction, int notches, CancellationToken cancellationToken) =>
+        ActAsync(call, $"Scrolled {direction}.", cancellationToken, async (pass, token) =>
+        {
+            var by = direction switch
+            {
+                "up" => 1,
+                "down" => -1,
+                _ => throw new NotDone($"The direction is up or down, not '{direction}'."),
+            };
+            var (px, py) = Point(x, y);
+            pass.Do(() =>
+            {
+                desktop.MoveTo(px, py);
+                Allowed(desktop.At(px, py));
+            });
+            for (var i = 0; i < Math.Clamp(notches, 1, 20); i++)
+            {
+                pass.Do(() => desktop.Wheel(by));
+                await Task.Delay(TimeSpan.FromMilliseconds(30), clock, token);
+            }
+        });
+
+    // ---- the keyboard --------------------------------------------------------------------------
+
+    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, CancellationToken cancellationToken) =>
+        ActAsync(call, "Typed it.", cancellationToken, async (pass, token) =>
+        {
+            if (text.Length == 0)
+                throw new NotDone("There is no text to type.");
+            if (text.Length > MostText)
+                throw new NotDone($"That is {text.Length} characters, and one call types at most {MostText}. Type it in parts.");
+            var into = Front();
+            if (into is null or { Shell: true })
+                throw new NotDone("No window has the focus, so the text would go nowhere. Click where it belongs first.");
+
+            var typed = 0;
+            foreach (var rune in text.ReplaceLineEndings("\n").EnumerateRunes())
+            {
+                pass.Do(() =>
+                {
+                    if (desktop.Focused()?.Id != into.Id)
+                        throw new NotDone($"The focus left '{into.Title}' after {typed} characters, so the rest was not typed.", look: true);
+                    if (rune.Value is '\n' or '\t')
+                    {
+                        var key = rune.Value == '\n' ? "enter" : "tab";
+                        desktop.Key(key, true);
+                        desktop.Key(key, false);
+                    }
+                    else
+                    {
+                        desktop.Type(rune);
+                    }
+                });
+                typed++;
+                await Task.Delay(BetweenCharacters, clock, token);
+            }
+        });
+
+    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, CancellationToken cancellationToken) =>
+        ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
+        {
+            var chord = Chord(keys);
+            if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
+                throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+F4, Win, Down, PageDown.");
+            Front();
+            var held = new Stack<string>();
+            try
+            {
+                foreach (var key in chord)
+                {
+                    pass.Do(() =>
+                    {
+                        Allowed(desktop.Focused());
+                        desktop.Key(key, true);
+                    });
+                    held.Push(key);
+                    await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
+                }
+            }
+            finally
+            {
+                // The stop has let go of them itself, and letting go of a key that is not held does nothing.
+                while (held.TryPop(out var key))
+                    desktop.Key(key, false);
+            }
+        });
+
+    /// <summary>The keys of a chord: <c>Ctrl+Shift+S</c>, and <c>Ctrl++</c> for the plus key.</summary>
+    internal static IReadOnlyList<string> Chord(string keys)
+    {
+        var text = keys.Trim().ToLowerInvariant();
+        var plus = text == "+" || text.EndsWith("++", StringComparison.Ordinal);
+        var parts = (plus ? text[..^1] : text).Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (plus)
+            parts.Add("+");
+        return parts.Count is > 0 and <= 5
+            ? parts
+            : throw new NotDone("Name one key, or a chord of up to five joined by +, such as Ctrl+S.");
+    }
+
+    // ---- windows and programs ------------------------------------------------------------------
+
+    public Task<ToolOutcome> SwitchAsync(CallMeta call, string title, CancellationToken cancellationToken) =>
+        ActAsync(call, "Switched.", cancellationToken, async (pass, token) =>
+        {
+            var target = Find(title);
+            pass.Check();
+            desktop.Bring(target);
+            if (!await UntilAsync(() => desktop.Focused()?.Id == target.Id, ComesForwardWithin, token))
+                throw new NotDone($"Windows did not bring {Named(target)} to the front. Click it on the taskbar instead: look_at_monitor shows it.");
+        });
+
+    private WindowInfo Find(string title)
+    {
+        var windows = desktop.Windows();
+        var wanted = title.Trim();
+        Func<WindowInfo, bool>[] ways =
+        [
+            w => TitleAmong(w, windows).Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => w.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => w.Program.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => wanted.Length > 0 && w.Title.Contains(wanted, StringComparison.OrdinalIgnoreCase),
+        ];
+        foreach (var way in ways)
+        {
+            var found = windows.Where(way).ToList();
+            if (found.Count == 1)
+                return found[0];
+            if (found.Count > 1)
+                throw new NotDone($"More than one window matches '{title}'. Name one as it stands here:\n" + string.Join("\n", found.Select(w => "- " + Named(w, windows))));
+        }
+
+        throw new NotDone(windows.Count == 0
+            ? "No window is open."
+            : $"No open window matches '{title}'. The open windows:\n" + string.Join("\n", windows.Select(w => "- " + Named(w, windows))));
+    }
+
+    // Windows of one title are told apart by a number, the oldest handle first, so that it stays theirs as they change places.
+    private static string TitleAmong(WindowInfo window, IReadOnlyList<WindowInfo> all)
+    {
+        var title = window.Title.Length == 0 ? "untitled" : window.Title;
+        var alike = all.Where(w => w.Title == window.Title).OrderBy(w => w.Id).ToList();
+        return alike.Count > 1 ? $"{title} #{alike.FindIndex(w => w.Id == window.Id) + 1}" : title;
+    }
+
+    private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{TitleAmong(window, all ?? [])}' ({window.Program})";
+
+    public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
+        ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
+        {
+            if (_offLimits.ReasonToOpen(program) is { } reason)
+                throw new NotDone(reason);
+            var before = desktop.Focused()?.Id;
+            pass.Check();
+            if (!await Task.Run(() => desktop.Open(program), token))
+                throw new NotDone($"There is no program called '{program}' on this computer. Try the name the Start menu shows.");
+            await UntilAsync(() => desktop.Focused() is { Shell: false } now && now.Id != before, OpensWithin, token);
+        });
+
+    public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken) =>
+        ActAsync(call, "Opened it in the browser.", cancellationToken, async (pass, token) =>
+        {
+            var full = address.Contains("://", StringComparison.Ordinal) ? address : "https://" + address;
+            if (!Uri.TryCreate(full, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0)
+                throw new NotDone($"'{address}' is not a web address.");
+            var before = desktop.Focused();
+            pass.Check();
+            await Task.Run(() => desktop.OpenAddress(uri), token);
+            await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
+        });
+
+    public Task<ToolOutcome> WaitAsync(CallMeta call, int seconds, CancellationToken cancellationToken) =>
+        ActAsync(call, "Waited.", cancellationToken, (_, token) => Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 15)), clock, token));
+
+    // ---- how a call runs -----------------------------------------------------------------------
+
+    // One call at a time, past the emergency stop. The stop's own words end the turn; anything else not done is the model's to read.
+    private async Task<ToolOutcome> RunAsync(
+        CallMeta call, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task<ToolOutcome>> tool)
+    {
+        await _one.WaitAsync(cancellationToken);
+        try
+        {
+            var pass = stop.Enter(call.TurnStartedAt, call.Attended);
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(pass.Stopped, cancellationToken);
+            if (clock.GetUtcNow() - _answered >= OneStep)
+                _unread = false;
+            if (_turn != call.TurnId)
+                (_turn, _view) = (call.TurnId, null);
+            work.On(call.TurnId, MonitorOf(desktop.Focused()));
+            try
+            {
+                var outcome = await tool(pass, either.Token);
+                pass.Check();
+                return outcome;
+            }
+            catch (NotDone not)
+            {
+                return not.Look ? Look(before: not.Message) : ToolOutcome.Error(not.Message);
+            }
+            catch (OperationCanceledException) when (pass.Stopped.IsCancellationRequested)
+            {
+                pass.Check();
+                throw;
+            }
+        }
+        catch (StoppedException stopped)
+        {
+            return ToolOutcome.Refusal(stopped.Message).Terminating();
+        }
+        finally
+        {
+            _answered = clock.GetUtcNow();
+            _one.Release();
+        }
+    }
+
+    // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
+    private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act) =>
+        RunAsync(call, cancellationToken, async (pass, token) =>
+        {
+            var view = _view;
+            var before = view is null ? null : desktop.Capture(view.Area);
+            await act(pass, token);
+            await SettleAsync(token);
+            if (view is not null && before is not null && AreaOf(desktop.Focused(), view) == view.Area && !desktop.Capture(view.Area).DiffersFrom(before))
+                return ToolOutcome.Text($"{done} The screen did not change.");
+            return Look(before: done);
+        });
+
+    private async Task SettleAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Poll, clock, cancellationToken);
+        var until = clock.GetUtcNow() + SettleAtMost;
+        var (area, _) = Showing(null);
+        var last = desktop.Capture(area);
+        while (clock.GetUtcNow() < until)
+        {
+            await Task.Delay(Poll, clock, cancellationToken);
+            var (now, _) = Showing(null);
+            var next = desktop.Capture(now);
+            if (now == area && !next.DiffersFrom(last))
+                return;
+            (area, last) = (now, next);
+        }
+    }
+
+    private async Task<bool> UntilAsync(Func<bool> holds, TimeSpan atMost, CancellationToken cancellationToken)
+    {
+        var until = clock.GetUtcNow() + atMost;
+        while (!holds())
+        {
+            if (clock.GetUtcNow() >= until)
+                return false;
+            await Task.Delay(Poll, clock, cancellationToken);
+        }
+
+        return true;
+    }
+
+    // ---- what is shown -------------------------------------------------------------------------
+
+    private ToolOutcome Look(MonitorInfo? monitor = null, string? before = null)
+    {
+        var (area, window) = Showing(monitor);
+        var shown = desktop.Capture(area);
+        _view = new View(area, window, shown);
+        _unread = true;
+        var focused = window ?? desktop.Focused();
+        var what = window is not null
+            ? $"The picture shows the window in front, {Named(window)}."
+            : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
+        var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).Png();
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what).WithPicture(picture, "image/png");
+    }
+
+    // The window in front with the menus it has open, on the monitor it stands on; that whole monitor when no window is in
+    // front, or the one asked for.
+    private (Area Area, WindowInfo? Window) Showing(MonitorInfo? monitor)
+    {
+        if (monitor is not null)
+            return (monitor.Bounds, null);
+        var focused = desktop.Focused();
+        var on = MonitorOf(focused).Bounds;
+        if (focused is null or { Shell: true } or { Minimized: true })
+            return (on, null);
+        var area = desktop.Popups(focused).Aggregate(focused.Bounds, (all, popup) => all.Around(popup)).Within(on);
+        return area.Width < 64 || area.Height < 48 ? (on, null) : (area, focused);
+    }
+
+    // The part the model would be shown now, seen as it saw view: a whole monitor stays that monitor.
+    private Area AreaOf(WindowInfo? focused, View view) =>
+        view.Window is null ? view.Area : focused?.Id == view.Window.Id ? Showing(null).Area : default;
+
+    private MonitorInfo MonitorOf(WindowInfo? window) => MonitorAt(window?.Bounds ?? default);
+
+    private MonitorInfo MonitorAt(Area area)
+    {
+        var monitors = desktop.Monitors();
+        var (x, y) = (area.X + area.Width / 2, area.Y + area.Height / 2);
+        return (area.IsEmpty ? null : monitors.FirstOrDefault(m => m.Bounds.Contains(x, y))) ?? monitors.FirstOrDefault(m => m.Primary) ?? monitors[0];
+    }
+
+    // ---- what is allowed -----------------------------------------------------------------------
+
+    private (int X, int Y) Point(int x, int y)
+    {
+        if (_view is not { } view)
+            throw new NotDone("You have not seen the screen in this turn, so there is nothing to point at yet. Look at the picture, then point.", look: true);
+        if (_unread)
+            throw new NotDone("That point was read before the last action, and the screen has changed since. Read the point on the newest picture, one action at a time.");
+        if (x is < 0 or > Scale || y is < 0 or > Scale)
+            throw new NotDone($"A point runs from 0 to {Scale} across and down the newest picture; {x}, {y} is outside it.");
+        if (AreaOf(desktop.Focused(), view) != view.Area)
+            throw new NotDone("The window in front is not where or what it was in your picture, so nothing was done.", look: true);
+        return (view.Area.X + Math.Min(view.Area.Width - 1, x * view.Area.Width / Scale), view.Area.Y + Math.Min(view.Area.Height - 1, y * view.Area.Height / Scale));
+    }
+
+    // The window in front, when it may be used.
+    private WindowInfo? Front()
+    {
+        var focused = desktop.Focused();
+        Allowed(focused);
+        return focused;
+    }
+
+    private void Allowed(WindowInfo? window)
+    {
+        if (_offLimits.Reason(window) is { } reason)
+            throw new NotDone(reason);
+        // The keyboard is heard by the window in front, whatever is clicked: with an administrator's window there, the stop is not.
+        if (desktop.Focused() is { Elevated: true } front && front.Id != window?.Id && _offLimits.Reason(front) is { } deaf)
+            throw new NotDone(deaf);
+    }
+
+    public void Dispose() => _one.Dispose();
+}

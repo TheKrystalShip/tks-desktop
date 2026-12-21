@@ -1,0 +1,98 @@
+namespace TheKrystalShip.Desktop.Screen;
+
+/// <summary>A rectangle of the whole desktop, in physical pixels. A monitor left of or above the primary has negative coordinates.</summary>
+public readonly record struct Area(int X, int Y, int Width, int Height)
+{
+    public int Right => X + Width;
+
+    public int Bottom => Y + Height;
+
+    public bool IsEmpty => Width <= 0 || Height <= 0;
+
+    public bool Contains(int x, int y) => x >= X && x < Right && y >= Y && y < Bottom;
+
+    public Area Within(Area other)
+    {
+        var (x, y) = (Math.Max(X, other.X), Math.Max(Y, other.Y));
+        return new Area(x, y, Math.Max(0, Math.Min(Right, other.Right) - x), Math.Max(0, Math.Min(Bottom, other.Bottom) - y));
+    }
+
+    public Area Around(Area other)
+    {
+        if (IsEmpty) return other;
+        if (other.IsEmpty) return this;
+        var (x, y) = (Math.Min(X, other.X), Math.Min(Y, other.Y));
+        return new Area(x, y, Math.Max(Right, other.Right) - x, Math.Max(Bottom, other.Bottom) - y);
+    }
+}
+
+/// <summary>A monitor, numbered from 1 with the primary first.</summary>
+public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double Scale);
+
+/// <summary>An open window.</summary>
+/// <param name="Id">Windows' handle of it.</param>
+/// <param name="Title">What its title bar says.</param>
+/// <param name="Program">The file name of its program, without <c>.exe</c>, in lower case.</param>
+/// <param name="Class">Its window class.</param>
+/// <param name="Bounds">Where it stands, without its shadow.</param>
+/// <param name="Minimized">Whether it is out of sight on the taskbar.</param>
+/// <param name="Elevated">Whether it runs as administrator, or could not be asked: the person's keys cannot be heard while it has the focus.</param>
+/// <param name="Shell">Whether it is the desktop itself or the taskbar.</param>
+public sealed record WindowInfo(
+    nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false);
+
+public enum MouseButton
+{
+    Left,
+    Right,
+}
+
+/// <summary>The screen, the pointer, the keyboard and the windows of the computer. What it does is done at once and is not asked about.</summary>
+public interface IDesktop
+{
+    IReadOnlyList<MonitorInfo> Monitors();
+
+    /// <summary>The window that has the focus, or null when none has.</summary>
+    WindowInfo? Focused();
+
+    /// <summary>The open windows a person could switch to, the front one first.</summary>
+    IReadOnlyList<WindowInfo> Windows();
+
+    /// <summary>The top-level window at a point, or null.</summary>
+    WindowInfo? At(int x, int y);
+
+    /// <summary>What <paramref name="window"/> has open beside itself (a menu, a drop-down list): the areas they cover.</summary>
+    IReadOnlyList<Area> Popups(WindowInfo window);
+
+    /// <summary>What an area of the desktop shows.</summary>
+    Frame Capture(Area area);
+
+    /// <summary>Asks Windows to bring a window to the front, out of the taskbar when it is there.</summary>
+    void Bring(WindowInfo window);
+
+    /// <summary>Starts a program by the name a person calls it; false when there is none of that name.</summary>
+    bool Open(string program);
+
+    void OpenAddress(Uri address);
+
+    void MoveTo(int x, int y);
+
+    /// <summary>Presses and releases a button where the pointer is, <paramref name="count"/> times as one multiple click.</summary>
+    void Click(MouseButton button, int count);
+
+    void Button(MouseButton button, bool down);
+
+    /// <summary>Turns the wheel: up for a positive number of notches.</summary>
+    void Wheel(int notches);
+
+    /// <summary>Whether a key of this name exists on the keyboard of the focused window.</summary>
+    bool HasKey(string key);
+
+    void Key(string key, bool down);
+
+    /// <summary>Types one character, whatever the keyboard's layout.</summary>
+    void Type(System.Text.Rune character);
+
+    /// <summary>Releases every key and button this program holds down.</summary>
+    void ReleaseAll();
+}
