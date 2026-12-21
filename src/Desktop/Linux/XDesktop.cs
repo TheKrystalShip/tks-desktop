@@ -143,17 +143,20 @@ internal sealed unsafe class XDesktop : IDesktop, IDisposable
         }
     }
 
+    // A program that runs in a terminal has no window of its own to work.
+    private static List<AppEntry> Menu() => [.. DesktopEntries.All(Environment.GetEnvironmentVariable).Where(e => !e.Terminal)];
+
+    public IReadOnlyList<string> Programs() => [.. Menu().Select(e => e.Kind.Length > 0 && e.Kind != e.Name ? $"{e.Name} ({e.Kind})" : e.Name)];
+
     public bool Open(string program)
     {
-        var entries = DesktopEntries.All(Environment.GetEnvironmentVariable);
-        // A program that runs in a terminal has no window of its own to work.
-        if (AppNames.Find(program, entries.Where(e => !e.Terminal), e => e.Name) is { } entry)
+        if (DesktopEntries.Find(program, Menu()) is { } entry)
             return DesktopEntries.Start(entry.Command);
         var name = program.Trim();
         return name.Length > 0 && DesktopEntries.Start([name]);
     }
 
-    public void OpenAddress(Uri address) => DesktopEntries.Start(["xdg-open", address.AbsoluteUri]);
+    public bool OpenAddress(Uri address) => DesktopEntries.Start(["xdg-open", address.AbsoluteUri]);
 
     // ---- the picture ---------------------------------------------------------------------------
 

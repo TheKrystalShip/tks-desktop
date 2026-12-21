@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
@@ -208,16 +206,18 @@ public sealed unsafe class WindowsDesktop : IDesktop
     // Windows lets the program that sent the last input choose the front window, so an input that does nothing goes first.
     private static void MayComeForward() => Keyboard.Send([new Native.Input { What = { Mouse = { Extra = Native.Marker } } }]);
 
+    public IReadOnlyList<string> Programs() => [.. Desktop.Windows.Programs.StartMenu().Select(a => a.Name)];
+
     public bool Open(string program)
     {
         MayComeForward();
-        return Programs.Open(program);
+        return Desktop.Windows.Programs.Open(program);
     }
 
-    public void OpenAddress(Uri address)
+    public bool OpenAddress(Uri address)
     {
         MayComeForward();
-        using var _ = Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
+        return Desktop.Windows.Programs.Start(address.AbsoluteUri);
     }
 
     // ---- the picture ---------------------------------------------------------------------------

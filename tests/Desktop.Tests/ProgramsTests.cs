@@ -28,6 +28,21 @@ public class ProgramsTests
     }
 
     [Theory]
+    [InlineData("mousepad", "Mousepad")]
+    [InlineData("text editor", "Mousepad")]
+    [InlineData("spreadsheet", "Calc")]
+    [InlineData("photos", null)]
+    public void A_program_is_found_by_its_sort_and_its_words_too(string wanted, string? found)
+    {
+        AppEntry[] menu =
+        [
+            new("Mousepad", ["m"], false) { Kind = "Simple Text Editor", Keywords = ["Text", "Notes"] },
+            new("Calc", ["c"], false) { Keywords = ["Spreadsheet", "Table"] },
+        ];
+        DesktopEntries.Find(wanted, menu)?.Name.Should().Be(found);
+    }
+
+    [Theory]
     [InlineData("NoDisplay=true")]
     [InlineData("Hidden=true")]
     public void An_entry_the_menus_leave_out_is_no_program(string line) =>

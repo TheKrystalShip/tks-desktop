@@ -302,11 +302,14 @@ public class OperatorTests
     }
 
     [Fact]
-    public async Task A_program_that_is_not_there_is_said()
+    public async Task For_a_program_that_is_not_there_those_that_are_are_named()
     {
         using var bench = new Bench();
+        foreach (var name in (string[])["Notepad", "Windows Terminal", "Calculator"])
+            bench.Desktop.Installed[name] = new WindowInfo(50, name, name, "Window", default);
 
-        (await bench.Hands.OpenAsync(bench.Ask(), "Nothing", default)).Content.Should().Contain("no program called 'Nothing'");
+        (await bench.Hands.OpenAsync(bench.Ask(), "Nothing", default)).Content.Should().Be(
+            "There is no program called 'Nothing' on this computer. Its programs are: Calculator, Notepad.", "what is off limits is not offered");
     }
 
     [Theory]
@@ -371,6 +374,15 @@ public class OperatorTests
 
         await bench.Hands.OpenAddressAsync(bench.Ask(), address, default);
         bench.Desktop.Log.Should().Equal(did);
+    }
+
+    [Fact]
+    public async Task With_nothing_to_open_an_address_the_model_is_told_and_never_that_it_was_opened()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Browses = false;
+
+        (await bench.Hands.OpenAddressAsync(bench.Ask(), "example.com", default)).IsError.Should().BeTrue();
     }
 
     [Theory]

@@ -21,7 +21,8 @@ internal static partial class Programs
         return wanted.Length > 0 && (AppNames.Find(wanted, StartMenu(), a => a.Name) is { } app ? Start(@"shell:AppsFolder\" + app.AppId) : Start(wanted));
     }
 
-    private static bool Start(string what)
+    /// <summary>Has the shell open a program or an address; false when it knows no way to.</summary>
+    public static bool Start(string what)
     {
         try
         {

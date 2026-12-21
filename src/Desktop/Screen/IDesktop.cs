@@ -73,10 +73,14 @@ public interface IDesktop
     /// <summary>Asks the system to bring a window to the front, from wherever it is out of sight.</summary>
     void Bring(WindowInfo window);
 
+    /// <summary>The programs of this computer's menu, by name.</summary>
+    IReadOnlyList<string> Programs();
+
     /// <summary>Starts a program by the name a person calls it; false when there is none of that name.</summary>
     bool Open(string program);
 
-    void OpenAddress(Uri address);
+    /// <summary>Opens an address in the person's browser; false when the system has nothing to open it with.</summary>
+    bool OpenAddress(Uri address);
 
     void MoveTo(int x, int y);
 

@@ -280,9 +280,18 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var before = desktop.Focused()?.Id;
             pass.Check();
             if (!await Task.Run(() => desktop.Open(program), token))
-                throw new NotDone($"There is no program called '{program}' on this computer. Try the name its menu shows.");
+                throw new NotDone($"There is no program called '{program}' on this computer. {Installed()}");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && now.Id != before, OpensWithin, token);
         });
+
+    // The menu's programs the agent may open, as many as a small model reads without losing its place.
+    private string Installed()
+    {
+        const int most = 80;
+        var names = desktop.Programs().Where(p => offLimits.ReasonToOpen(p) is null).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        return names.Count == 0 ? "Its menu lists none."
+            : $"Its programs are: {string.Join(", ", names.Take(most))}{(names.Count > most ? $" and {names.Count - most} more" : "")}.";
+    }
 
     public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken) =>
         ActAsync(call, "Opened it in the browser.", cancellationToken, async (pass, token) =>
@@ -292,7 +301,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 throw new NotDone($"'{address}' is not a web address.");
             var before = desktop.Focused();
             pass.Check();
-            await Task.Run(() => desktop.OpenAddress(uri), token);
+            if (!await Task.Run(() => desktop.OpenAddress(uri), token))
+                throw new NotDone("This computer has nothing set to open web addresses with. Open a browser with open_app and type the address there.");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
         });
 

@@ -45,6 +45,10 @@ internal static class DesktopEntries
         return values.GetValueOrDefault("Type") == "Application" && !Is("NoDisplay") && !Is("Hidden")
                && values.TryGetValue("Name", out var name) && values.TryGetValue("Exec", out var command) && Words(command) is { Length: > 0 } words
             ? new AppEntry(name, words, Is("Terminal"))
+            {
+                Kind = values.GetValueOrDefault("GenericName") ?? "",
+                Keywords = values.GetValueOrDefault("Keywords")?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
+            }
             : null;
     }
 
@@ -88,6 +92,12 @@ internal static class DesktopEntries
         return [.. words];
     }
 
+    /// <summary>The program a person means: by its name, else by the sort of program it says it is, else by a word it goes by.</summary>
+    public static AppEntry? Find(string wanted, IReadOnlyList<AppEntry> entries) =>
+        AppNames.Find(wanted, entries, e => e.Name)
+        ?? AppNames.Find(wanted, entries, e => e.Kind)
+        ?? entries.FirstOrDefault(e => e.Keywords.Contains(wanted.Trim(), StringComparer.OrdinalIgnoreCase));
+
     /// <summary>
     /// Starts a program in a session of its own, so it outlives this one, with nothing of this program's input and output:
     /// what it wrote there would reach the harness as a message.
@@ -110,4 +120,10 @@ internal static class DesktopEntries
 }
 
 /// <summary>A program of the menu: its name, what starts it, and whether it runs in a terminal.</summary>
-internal sealed record AppEntry(string Name, string[] Command, bool Terminal);
+internal sealed record AppEntry(string Name, string[] Command, bool Terminal)
+{
+    /// <summary>What sort of program it is, as "Text Editor".</summary>
+    public string Kind { get; init; } = "";
+
+    public string[] Keywords { get; init; } = [];
+}

@@ -109,6 +109,8 @@ internal sealed class FakeDesktop : IDesktop
         if (Brings) _focused = window;
     }
 
+    public IReadOnlyList<string> Programs() => [.. Installed.Keys];
+
     bool IDesktop.Open(string program)
     {
         Did($"open {program}");
@@ -119,7 +121,15 @@ internal sealed class FakeDesktop : IDesktop
         return true;
     }
 
-    public void OpenAddress(Uri address) => Did($"address {address}");
+    /// <summary>Whether something opens web addresses.</summary>
+    public bool Browses { get; set; } = true;
+
+    public bool OpenAddress(Uri address)
+    {
+        Did($"address {address}");
+        return Browses;
+    }
+
     public void MoveTo(int x, int y) => Did($"move {x},{y}");
     public void Click(MouseButton button, int count) => Did($"click {button} x{count}");
 
