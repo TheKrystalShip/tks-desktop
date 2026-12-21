@@ -34,6 +34,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 
 ## Rules
 
+- **What the model sees and how it points follows Google's guidance for Gemma**: the skill `gemma-dev`, and
+  `../kgsm-docs/systems/assistant/working-with-the-model.md`.
 - **Every input passes `EmergencyStop.Pass.Do`.** Nothing calls `IDesktop`'s input outside it but the release of held keys.
 - **No work under the stop's lock but sending input.** Whatever may block (starting a program) checks the pass and runs outside.
 - **The stop has no dependency:** not on the model, the harness, the bubble or any call that runs.
