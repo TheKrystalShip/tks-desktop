@@ -36,8 +36,17 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     // Whether the step of the model that is running was already given a picture it has not read.
     private bool _unread;
 
+    // The action that last left the screen as it was, until one is made that does not.
+    private string? _didNothing;
+
     // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and the pixels then.
     private sealed record View(Area Area, WindowInfo? Window, Frame Shown);
+
+    // An action that may leave the screen as it was: what it is, to know it again, and what the model reads then.
+    private sealed record Vain(string What, string Hint);
+
+    // How far apart two points are the same one, on the scale.
+    private const int Near = 20;
 
     // Nothing was done, and the text says why.
     private sealed class NotDone(string message, bool look = false) : Exception(message)
@@ -72,7 +81,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
 
     // ---- the pointer ---------------------------------------------------------------------------
 
-    public Task<ToolOutcome> ClickAsync(CallMeta call, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
+    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
         ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
             var (px, py) = Point(x, y);
@@ -85,7 +94,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
                 Allowed(desktop.At(px, py));
                 desktop.Click(button, count);
             });
-        });
+        }, new Vain($"click {button} {count} {x / Near} {y / Near}",
+            $" '{target}' is probably open or chosen already, or is no button. What you look for may be further down the page: scroll with the point on the page's own text."));
+
 
     public Task<ToolOutcome> DragAsync(CallMeta call, int fromX, int fromY, int toX, int toY, CancellationToken cancellationToken) =>
         ActAsync(call, "Dragged.", cancellationToken, async (pass, token) =>
@@ -133,7 +144,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
                 pass.Do(() => desktop.Wheel(by));
                 await Task.Delay(TimeSpan.FromMilliseconds(30), clock, token);
             }
-        });
+        }, new Vain($"scroll {direction} {x / Near} {y / Near}", " This part is at its end, or does not scroll: put the point on another part of the window."));
 
     // ---- the keyboard --------------------------------------------------------------------------
 
@@ -198,7 +209,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
                 while (held.TryPop(out var key))
                     desktop.Key(key, false);
             }
-        });
+        }, new Vain($"press {keys}", ""));
 
     /// <summary>The keys of a chord: <c>Ctrl+Shift+S</c>, and <c>Ctrl++</c> for the plus key.</summary>
     internal static IReadOnlyList<string> Chord(string keys)
@@ -301,7 +312,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
-                (_turn, _view) = (call.TurnId, null);
+                (_turn, _view, _didNothing) = (call.TurnId, null, null);
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
             try
             {
@@ -331,15 +342,24 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, De
     }
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
-    private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act) =>
+    private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
+            // A small model makes a call that did nothing again and again until something stops it.
+            if (vain is not null && vain.What == _didNothing)
+                throw new NotDone($"You did exactly this a moment ago and it changed nothing, so it was not done again.{vain.Hint}");
+            _didNothing = null;
             var view = _view;
             var before = view is null ? null : desktop.Capture(view.Area);
             await act(pass, token);
             await SettleAsync(token);
             if (view is not null && before is not null && AreaOf(desktop.Focused(), view) == view.Area && !desktop.Capture(view.Area).DiffersFrom(before))
-                return ToolOutcome.Text($"{done} The screen did not change.");
+            {
+                _didNothing = vain?.What;
+                return ToolOutcome.Text($"{done} The screen did not change.{vain?.Hint}");
+            }
+
+
             return Look(before: done);
         });
 

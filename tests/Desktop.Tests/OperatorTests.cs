@@ -8,7 +8,7 @@ namespace Desktop.Tests;
 public class OperatorTests
 {
     private static Task<ToolOutcome> Click(Bench bench, CallMeta call, int x, int y) =>
-        bench.Hands.ClickAsync(call, x, y, MouseButton.Left, 1, "Clicked.", default);
+        bench.Hands.ClickAsync(call, "Save", x, y, MouseButton.Left, 1, "Clicked.", default);
 
     [Fact]
     public async Task A_point_is_read_across_the_window_that_was_shown()
@@ -115,8 +115,30 @@ public class OperatorTests
 
         var outcome = await Click(bench, call, 500, 500);
 
-        outcome.Content.Should().Be("Clicked. The screen did not change.");
+        outcome.Content.Should().StartWith("Clicked. The screen did not change.").And.Contain("scroll");
         outcome.Pictures.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_action_that_did_nothing_is_not_done_a_second_time_until_another_changes_something()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        var call = await bench.LookedAsync();
+        int Clicks() => bench.Desktop.Log.Count(l => l.StartsWith("click", StringComparison.Ordinal));
+        await Click(bench, call, 500, 500);
+        bench.Reads();
+
+        var again = await Click(bench, call, 504, 503);
+        again.IsError.Should().BeTrue();
+        again.Content.Should().Contain("not done again").And.Contain("'Save' is probably open");
+        Clicks().Should().Be(1);
+
+        bench.Reads();
+        await Click(bench, call, 100, 100);
+        bench.Reads();
+        await Click(bench, call, 500, 500);
+        Clicks().Should().Be(3);
     }
 
     [Fact]

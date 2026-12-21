@@ -13,6 +13,9 @@ using TheKrystalShip.Desktop.Windows;
 // windows-checks <folder>: works Notepad, File Explorer and Settings through the agent's own hands and writes what came of each
 // check to <folder>/checks.txt, with the pictures the model would have seen. Where a check needs the person's keyboard it
 // writes <folder>/press.txt and waits: run.sh presses Escape twice on the machine's own keyboard.
+if (args is ["serve", var port, var program])
+    return await Serve.RunAsync(int.Parse(port), program);
+
 var folder = args[0];
 Directory.CreateDirectory(folder);
 var log = new StreamWriter(Path.Combine(folder, "checks.txt")) { AutoFlush = true };
@@ -113,11 +116,11 @@ await Check("pointer", async () =>
     var call = Ask();
     await See("show-desktop", hands.PressAsync(call, "Win+D", default));
     await See("desktop", hands.LookAtMonitorAsync(call, 1, default));
-    await See("click", hands.ClickAsync(call, 38, 45, MouseButton.Left, 1, "Clicked.", default));
+    await See("click", hands.ClickAsync(call, "Recycle Bin", 38, 45, MouseButton.Left, 1, "Clicked.", default));
     var at = desktop.At((int)(38 * desktop.Monitors()[0].Bounds.Width / 1000.0), 40);
     log.WriteLine($"     under the pointer: {at}");
     await See("desktop-2", hands.LookAtMonitorAsync(call, 1, default));
-    await See("open-item", hands.ClickAsync(call, 38, 45, MouseButton.Left, 2, "Double-clicked.", default));
+    await See("open-item", hands.ClickAsync(call, "Recycle Bin", 38, 45, MouseButton.Left, 2, "Double-clicked.", default));
     Say(desktop.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {desktop.Focused()?.Title})");
     await See("close-bin", hands.PressAsync(call, "Alt+F4", default));
 });
@@ -221,5 +224,49 @@ internal sealed class Quiet : IHarnessLink
     {
         await Task.Delay(Timeout.Infinite, cancellationToken);
         return true;
+    }
+}
+
+/// <summary>
+/// Runs the agent in the signed-in session and lends its standard input and output to whoever connects to a port of this
+/// machine, one at a time: how a harness on another computer starts it for a trial.
+/// </summary>
+internal static class Serve
+{
+    public static async Task<int> RunAsync(int port, string program)
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port);
+        listener.Start();
+        while (true)
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            await using var stream = client.GetStream();
+            using var agent = Process.Start(new ProcessStartInfo(program) { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            await using var log = File.Create(Path.Combine(Path.GetDirectoryName(program)!, "agent.log"));
+            var errors = agent.StandardError.BaseStream.CopyToAsync(log);
+            var output = agent.StandardOutput.BaseStream.CopyToAsync(stream);
+            await PumpAsync(stream, agent.StandardInput.BaseStream);
+            agent.StandardInput.Close();
+            if (!agent.WaitForExit(5000))
+                agent.Kill();
+            await Task.WhenAll(errors, output).ContinueWith(_ => { });
+        }
+    }
+
+    // Each message goes on as it comes: the process's input is buffered otherwise.
+    private static async Task PumpAsync(Stream from, Stream to)
+    {
+        var buffer = new byte[65536];
+        try
+        {
+            for (int read; (read = await from.ReadAsync(buffer)) > 0;)
+            {
+                await to.WriteAsync(buffer.AsMemory(0, read));
+                await to.FlushAsync();
+            }
+        }
+        catch (IOException)
+        {
+        }
     }
 }

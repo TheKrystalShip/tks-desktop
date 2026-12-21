@@ -35,7 +35,7 @@ public sealed class OffLimits(DesktopSettings settings)
         if (IsChat(window))
             return "That is the page the person talks to you on. You may not use it: answer the person in your reply instead.";
         if (!settings.Terminals && IsTerminal(window))
-            return $"'{window.Title}' is a terminal, which you may not use on this computer. Do it another way, or tell the person.";
+            return $"'{window.Title}' is a terminal, and terminals are switched off for you on this computer, however they are opened. Tell the person so, and stop there unless the task can be done with no terminal at all.";
         return null;
     }
 
@@ -45,7 +45,7 @@ public sealed class OffLimits(DesktopSettings settings)
         var name = Path.GetFileNameWithoutExtension(program.Trim().Replace('\\', '/').Split('/')[^1]);
         return settings.Terminals || (!TerminalPrograms.Contains(name) && !TerminalNames.Any(t => name.Contains(t, StringComparison.OrdinalIgnoreCase)))
             ? null
-            : $"'{program}' is a terminal, which you may not use on this computer. Do it another way, or tell the person.";
+            : $"'{program}' is a terminal, and terminals are switched off for you on this computer, however they are opened. Tell the person so, and stop there unless the task can be done with no terminal at all.";
     }
 
     private static bool IsTerminal(WindowInfo window) => TerminalPrograms.Contains(window.Program) || TerminalClasses.Contains(window.Class);

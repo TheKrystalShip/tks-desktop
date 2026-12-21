@@ -112,7 +112,7 @@ internal sealed partial class OpenAddressTool : AgentTool<OpenAddressArgs>
 internal sealed partial class ClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.X, args.Y, MouseButton.Left, 1, "Clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Left, 1, "Clicked.", context.CancellationToken);
 }
 
 [AgentTool("open_item", ToolClass.Write, Parallel = false, Replay = false, Order = 8, Title = "Open {target}")]
@@ -120,7 +120,7 @@ internal sealed partial class ClickTool : AgentTool<PointArgs>
 internal sealed partial class OpenItemTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.X, args.Y, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken);
 }
 
 [AgentTool("right_click", ToolClass.Write, Parallel = false, Replay = false, Order = 9, Title = "Right-click {target}")]
@@ -128,7 +128,7 @@ internal sealed partial class OpenItemTool : AgentTool<PointArgs>
 internal sealed partial class RightClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.X, args.Y, MouseButton.Right, 1, "Right-clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Right, 1, "Right-clicked.", context.CancellationToken);
 }
 
 [AgentTool("drag", ToolClass.Write, Parallel = false, Replay = false, Order = 10, Title = "Drag")]
