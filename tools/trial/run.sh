@@ -24,7 +24,9 @@ if [[ -z "${SKIP_BUILD:-}" ]]; then
     win 'schtasks /End /TN serve & taskkill /F /IM windows-checks.exe & taskkill /F /IM tks-desktop.exe & mkdir C:\trial' >/dev/null 2>&1 || true
     self=(-c Release -r win-x64 --self-contained -p:PublishAot=false -p:PublishSingleFile=true -v q -nologo)
     dotnet publish "$repo/tests/Windows.Checks" "${self[@]}" -o "$root/a"
-    dotnet publish "$repo/src/Desktop" "${self[@]}" -o "$root/b"
+    # DESKTOP_EXE is a published binary to try, scripts/publish-in-vm.sh's; without one it is built here, not natively.
+    mkdir -p "$root/b"
+    if [[ -n "${DESKTOP_EXE:-}" ]]; then cp "$DESKTOP_EXE" "$root/b/"; else dotnet publish "$repo/src/Desktop" "${self[@]}" -o "$root/b"; fi
     scp -q "${opts[@]/-p/-P}" "$root/a/windows-checks.exe" "$root/b/tks-desktop.exe" tester@127.0.0.1:C:/trial/
 fi
 win "schtasks /Create /F /TN serve /SC ONCE /ST 00:00 /IT /RL LIMITED /TR \"C:\\trial\\windows-checks.exe serve $agent_port C:\\trial\\tks-desktop.exe\" & schtasks /Run /TN serve" >/dev/null 2>&1

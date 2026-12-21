@@ -12,8 +12,9 @@ tests/Windows.Checks/run.sh <folder>          # what only Windows can say, in th
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
 
-The Native AOT binary is published on Windows, with the Visual Studio C++ tools:
-`dotnet publish src/Desktop/tks-desktop.csproj -c Release -r win-x64`. Expect no IL or ILC warning.
+The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder>` does it in
+the test machine, from the last commit. Expect no IL or ILC warning. `tools/trial/run.sh` gives the agent a person's tasks there
+with a real model; it takes a slot of the model server, so nothing else may be measuring on it.
 
 **The owner's PC is never used without telling them first.** Windows is tested in the virtual machine on hotrod
 (`~/vm/win10-desktop`: `start.sh`, `screen.sh <png>`, ssh on `127.0.0.1:2222`). Shut it down when it is not in use:
