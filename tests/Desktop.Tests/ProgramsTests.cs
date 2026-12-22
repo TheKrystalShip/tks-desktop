@@ -31,6 +31,7 @@ public class ProgramsTests
     [InlineData("mousepad", "Mousepad")]
     [InlineData("text editor", "Mousepad")]
     [InlineData("spreadsheet", "Calc")]
+    [InlineData("Mousepad (Simple Text Editor)", "Mousepad")]
     [InlineData("photos", null)]
     public void A_program_is_found_by_its_sort_and_its_words_too(string wanted, string? found)
     {

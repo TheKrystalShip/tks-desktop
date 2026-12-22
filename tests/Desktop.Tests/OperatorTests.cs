@@ -327,6 +327,42 @@ public class OperatorTests
     }
 
     [Fact]
+    public async Task A_program_slow_to_show_itself_is_said_so_and_not_started_twice()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        bench.Desktop.Installed["Settings"] = new WindowInfo(50, "Settings", "systemsettings", "Window", new Area(0, 0, 600, 500));
+        bench.Desktop.Slow = true;
+        var call = await bench.LookedAsync();
+
+        (await bench.Hands.OpenAsync(call, "Settings", default)).Content.Should().Be(
+            "Started Settings. The screen did not change. It has shown no window yet: wait for it before opening it again.");
+        (await bench.Hands.OpenAsync(call, "Settings", default)).Content.Should().Contain("not done again");
+        bench.Desktop.Log.Should().ContainSingle(l => l == "open Settings");
+    }
+
+    [Fact]
+    public async Task A_copy_that_shows_nothing_is_not_said_to_have_failed()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        var call = await bench.LookedAsync();
+
+        (await bench.Hands.PressAsync(call, "Ctrl+C", default)).Content.Should().Be(
+            "Pressed Ctrl+C. The screen did not change. Copying and saving often show nothing.");
+    }
+
+    [Fact]
+    public async Task A_wait_longer_than_one_call_waits_says_how_long_it_was()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        var call = await bench.LookedAsync();
+
+        (await bench.Hands.WaitAsync(call, 60, default)).Content.Should().StartWith("Waited 15 seconds, the most one call waits.");
+    }
+
+    [Fact]
     public async Task For_a_program_that_is_not_there_those_that_are_are_named()
     {
         using var bench = new Bench();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- **"The screen did not change" is not said to be a failure:** `press_keys` says that copying and saving often show nothing,
+  and `open_app` and `open_address` that nothing is shown yet, to wait, and not to open it again; the same one is not started twice.
+- **A program is opened by the name the list of programs writes**, its sort in brackets included: `Mousepad (Text Editor)`.
+- `scroll` and `wait` say when they did less than was asked: 20 notches and 15 seconds are the most one call does.
+
 ## 0.3.0
 
 - **A click names a box, not a point:** `click`, `open_item` and `right_click` take `box_2d`, `[y1, x1, y2, x2]` from 0 to

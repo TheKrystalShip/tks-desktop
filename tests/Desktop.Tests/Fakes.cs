@@ -115,11 +115,15 @@ internal sealed class FakeDesktop : IDesktop
     {
         Did($"open {program}");
         if (!Installed.TryGetValue(program, out var window)) return false;
+        if (Slow) return true;
         Open.Insert(0, window);
         _focused = window;
         Shade++;
         return true;
     }
+
+    /// <summary>Whether a program that starts has yet to show its window.</summary>
+    public bool Slow { get; set; }
 
     /// <summary>Whether something opens web addresses.</summary>
     public bool Browses { get; set; } = true;

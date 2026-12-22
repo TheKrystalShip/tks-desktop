@@ -19,6 +19,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// <summary>The most characters one call types.</summary>
     public const int MostText = 4000;
 
+    private const int MostNotches = 20;
+    private const int MostWait = 15;
+
     // Two calls this close come from one step of the model, which saw no picture in between.
     private static readonly TimeSpan OneStep = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
@@ -138,7 +141,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         });
 
     public Task<ToolOutcome> ScrollAsync(CallMeta call, int x, int y, string direction, int notches, CancellationToken cancellationToken) =>
-        ActAsync(call, $"Scrolled {direction}.", cancellationToken, async (pass, token) =>
+        ActAsync(call, notches > MostNotches ? $"Scrolled {direction} {MostNotches}, the most one call scrolls." : $"Scrolled {direction}.", cancellationToken, async (pass, token) =>
         {
             var by = direction switch
             {
@@ -152,7 +155,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 desktop.MoveTo(px, py);
                 Allowed(desktop.At(px, py));
             });
-            for (var i = 0; i < Math.Clamp(notches, 1, 20); i++)
+            for (var i = 0; i < Math.Clamp(notches, 1, MostNotches); i++)
             {
                 pass.Do(() => desktop.Wheel(by));
                 await Task.Delay(TimeSpan.FromMilliseconds(30), clock, token);
@@ -222,7 +225,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 while (held.TryPop(out var key))
                     desktop.Key(key, false);
             }
-        }, new Vain($"press {keys}", ""));
+        }, new Vain($"press {keys}", " Copying and saving often show nothing."));
 
     /// <summary>The keys of a chord: <c>Ctrl+Shift+S</c>, and <c>Ctrl++</c> for the plus key.</summary>
     internal static IReadOnlyList<string> Chord(string keys)
@@ -294,7 +297,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (!await Task.Run(() => desktop.Open(program), token))
                 throw new NotDone($"There is no program called '{program}' on this computer. {Installed()}");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && now.Id != before, OpensWithin, token);
-        });
+        }, new Vain($"open {program}", " It has shown no window yet: wait for it before opening it again."));
 
     // The menu's programs the agent may open, as many as a small model reads without losing its place.
     private string Installed()
@@ -316,10 +319,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (!await Task.Run(() => desktop.OpenAddress(uri), token))
                 throw new NotDone("This computer has nothing set to open web addresses with. Open a browser with open_app and type the address there.");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
-        });
+        }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."));
 
     public Task<ToolOutcome> WaitAsync(CallMeta call, int seconds, CancellationToken cancellationToken) =>
-        ActAsync(call, "Waited.", cancellationToken, (_, token) => Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 15)), clock, token));
+        ActAsync(call, seconds > MostWait ? $"Waited {MostWait} seconds, the most one call waits." : "Waited.", cancellationToken,
+            (_, token) => Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 1, MostWait)), clock, token));
 
     // ---- how a call runs -----------------------------------------------------------------------
 

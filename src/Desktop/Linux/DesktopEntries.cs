@@ -92,8 +92,15 @@ internal static class DesktopEntries
         return [.. words];
     }
 
-    /// <summary>The program a person means: by its name, else by the sort of program it says it is, else by a word it goes by.</summary>
+    /// <summary>
+    /// The program a person means: by its name, else by the sort of program it says it is, else by a word it goes by. A name
+    /// with its sort in brackets, <c>Mousepad (Text Editor)</c>, as the list of programs writes it, is found by the name.
+    /// </summary>
     public static AppEntry? Find(string wanted, IReadOnlyList<AppEntry> entries) =>
+        ByName(wanted, entries)
+        ?? (wanted.TrimEnd().EndsWith(')') && wanted.LastIndexOf(" (", StringComparison.Ordinal) is var at and > 0 ? ByName(wanted[..at], entries) : null);
+
+    private static AppEntry? ByName(string wanted, IReadOnlyList<AppEntry> entries) =>
         AppNames.Find(wanted, entries, e => e.Name)
         ?? AppNames.Find(wanted, entries, e => e.Kind)
         ?? entries.FirstOrDefault(e => e.Keywords.Contains(wanted.Trim(), StringComparer.OrdinalIgnoreCase));
