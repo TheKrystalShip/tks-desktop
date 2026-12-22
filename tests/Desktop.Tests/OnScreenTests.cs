@@ -136,4 +136,27 @@ public class OnScreenTests
         OnScreen.Of([A("File name:", ControlKind.Text, 0, 0), A("File name:", ControlKind.Field, 100, 0) with { Value = "*.txt" }], Window).List()
             .Should().Be("\n<on_screen>\nFields: File name: = \"*.txt\"\n</on_screen>");
     }
+
+    [Fact]
+    public void What_a_thing_is_made_of_is_not_listed_beside_it()
+    {
+        // As the window that opens a file has them: its field with a list, a button with an arrow, and a file with its columns.
+        var screen = OnScreen.Of(
+        [
+            A("File name:", ControlKind.Choice, 0, 0, 300), A("File name:", ControlKind.Field, 0, 0, 280) with { Value = "letter", Focused = true }, A("Open", ControlKind.Button, 280, 0, 20),
+            A("Open", ControlKind.Button, 400, 0, 100), A("Open", ControlKind.Button, 480, 0, 20),
+            A("letter to Ana", ControlKind.Item, 0, 100, 600) with { Opens = true }, A("Type", ControlKind.Field, 300, 100) with { Value = "Text Document" },
+        ], Window);
+
+        screen.List().Should().Be("\n<on_screen>\nButtons: Open\nItems: letter to Ana\nChoices: File name: (has the cursor) = \"letter\"\n</on_screen>");
+        screen.Find("Open").One!.Control.Area.X.Should().Be(400);
+    }
+
+    [Theory]
+    [InlineData("budget-2026 #2 (has the cursor)")]
+    [InlineData("budget-2026 #2 = \"budget-2026\"")]
+    public void A_line_of_the_list_said_whole_is_still_its_name(string said)
+    {
+        OnScreen.Of([A("budget-2026", ControlKind.Item, 0, 0), A("budget-2026", ControlKind.Field, 0, 50)], Window).Find(said).One!.Called.Should().Be("budget-2026 #2");
+    }
 }

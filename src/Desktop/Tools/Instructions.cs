@@ -4,7 +4,7 @@ namespace TheKrystalShip.Desktop.Tools;
 internal static class Instructions
 {
     /// <summary>The instructions, with where this person's folders are: a path typed whole needs no way found to it.</summary>
-    public static string For(string documents, string desktop) => Text + (documents.Length == 0 ? "" : $"\n- The person's Documents folder is {documents} and their desktop is {desktop}. To save or open a file, type its whole path in the file name field.");
+    public static string For(string documents, string desktop) => Text + (documents.Length == 0 ? "" : $"\n- The person's Documents folder is {documents} and their desktop is {desktop}. Open a file or a folder with open_item and its whole path. To save one, type its whole path in the file name field.");
 
     public const string Text = """
         You use the person's computer for them: you see its screen in pictures and work it with the mouse and the keyboard.

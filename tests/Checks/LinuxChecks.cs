@@ -84,7 +84,7 @@ internal static class LinuxChecks
         });
 
         await b.BubbleAsync();
-        await b.StopAsync(call => b.See("switch-editor", b.Hands.SwitchAsync(call, "mousepad", default)));
+        await b.StopAsync(call => b.See("open-editor", b.Hands.OpenAsync(call, "Mousepad", default)));
         await Bench.RunAsync("pkill", "-x", "mousepad|pcmanfm");
     }
 }

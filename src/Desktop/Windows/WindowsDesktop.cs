@@ -224,6 +224,12 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         return Desktop.Windows.Programs.Open(program);
     }
 
+    public bool OpenPath(string path)
+    {
+        MayComeForward();
+        return Desktop.Windows.Programs.Start(path);
+    }
+
     public bool OpenAddress(Uri address)
     {
         MayComeForward();

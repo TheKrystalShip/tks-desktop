@@ -65,6 +65,18 @@ internal sealed class OnScreen
         var usable = seen.Where(c => c.Kind is not (ControlKind.Text or ControlKind.Page)).Distinct().ToList();
         usable.RemoveAll(c => c.Kind == ControlKind.Item && usable.Any(
             other => other.Kind is ControlKind.Link or ControlKind.Button && Holds(c.Area, other.Area) && c.Name.StartsWith(other.Name, StringComparison.Ordinal)));
+        // What a list of choices or a line of a list is made of is that one thing: its arrow, its field, the columns of a file. The
+        // arrow of a button that has one says the button's own name.
+        for (var i = 0; i < usable.Count; i++)
+            if (usable[i].Kind == ControlKind.Choice && usable.FirstOrDefault(c => c.Kind == ControlKind.Field && Holds(usable[i].Area, c.Area)) is { } inner)
+                usable[i] = usable[i] with { Focused = usable[i].Focused || inner.Focused, Value = string.IsNullOrEmpty(usable[i].Value) ? inner.Value : usable[i].Value };
+        usable.RemoveAll(c => usable.Any(other => !ReferenceEquals(other, c) && Holds(other.Area, c.Area) && other.Area != c.Area && (other.Kind, c.Kind) switch
+        {
+            (ControlKind.Choice, ControlKind.Button or ControlKind.Field) => true,
+            (ControlKind.Item, ControlKind.Field) => other.Opens,
+            (ControlKind.Button, ControlKind.Button) => Same(other.Name, c.Name),
+            _ => false,
+        }));
         var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => Same(u.Name, c.Name) || (u.Kind != ControlKind.Field && Holds(u.Area, c.Area)))).Distinct();
 
         var screen = new OnScreen();
@@ -99,7 +111,7 @@ internal sealed class OnScreen
         {
             { On: { } on } => on ? " (on)" : " (off)",
             { Selected: true } => " (selected)",
-            { Kind: ControlKind.Field, Focused: true } => " (has the cursor)",
+            { Kind: ControlKind.Field or ControlKind.Choice, Focused: true } => " (has the cursor)",
             _ => "",
         };
         var value = control.Value is null ? "" : OneLine(control.Value, LongestValue) is { Length: > 0 } held ? $" = \"{held}\"" : " = empty";
@@ -127,7 +139,7 @@ internal sealed class OnScreen
     /// </summary>
     public Found Find(string name, (int X, int Y)? near = null)
     {
-        var wanted = OneLine(name, 200).Trim('\'', '"');
+        var wanted = Plain(OneLine(name, 200));
         var bare = Bare(wanted);
         Func<Thing, bool>[] ways =
         [
@@ -173,6 +185,17 @@ internal sealed class OnScreen
     }
 
     private static bool Same(string a, string b) => a.Length > 0 && a.Equals(b, StringComparison.OrdinalIgnoreCase);
+
+    // A small model copies a line of the list whole, its state and what it holds included.
+    private static string Plain(string name)
+    {
+        if (name.IndexOf(" = ", StringComparison.Ordinal) is var held and > 0)
+            name = name[..held];
+        foreach (var state in (ReadOnlySpan<string>)[" (has the cursor)", " (selected)", " (on)", " (off)"])
+            if (name.EndsWith(state, StringComparison.Ordinal))
+                name = name[..^state.Length];
+        return name.Trim('\'', '"');
+    }
 
     // Without the sort said after it, what stands in brackets, and the dots of a command that asks more.
     private static string Bare(string name)

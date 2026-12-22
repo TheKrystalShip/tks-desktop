@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the checks in a test machine with a signed-in session and ssh, and brings their report and pictures back.
-#   run.sh windows|linux <folder for the results>          CHECKS_ONLY names one check to run alone, on Windows
+#   run.sh windows|linux <folder for the results>          CHECKS_ONLY names one check to run alone
 # DESKTOP_VM is the machine's folder (its key, screen.sh and QEMU monitor). Escape is pressed on the machine's own keyboard, as a
 # person presses it.
 set -euo pipefail
@@ -27,7 +27,7 @@ if [[ "$system" == windows ]]; then
     on 'schtasks /Create /F /TN checks /SC ONCE /ST 00:00 /IT /RL LIMITED /TR "C:\checks\desktop-checks.exe C:\checks\out '"${CHECKS_ONLY:-}"'" && schtasks /Run /TN checks' >/dev/null 2>&1
     list='dir /B C:\checks\out'
 else
-    on 'DISPLAY=:0 setsid --fork ~/checks/desktop-checks ~/checks/out </dev/null >~/checks/run.log 2>&1'
+    on "DISPLAY=:0 setsid --fork ~/checks/desktop-checks ~/checks/out ${CHECKS_ONLY:-} </dev/null >~/checks/run.log 2>&1"
     list='ls ~/checks/out'
 fi
 seen=""

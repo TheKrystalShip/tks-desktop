@@ -12,6 +12,11 @@ TASKS = {'windows': {
     'folder': 'Make a new folder called Photos 2026 in my Documents folder.',
     'dark': 'Switch Windows to dark mode.',
     'web': 'Open en.wikipedia.org/wiki/Terraria and tell me who designed the game.',
+    'desktop': 'Write "call Ana" in Notepad and save it on my desktop as note.txt.',
+    'rename': 'Rename the file budget-2026 in my Documents folder to budget-2027.',
+    'edit': 'Open the file "letter to Ana" in my Documents folder, add the line "See you soon" at the end, and save it.',
+    'search': 'Search the web for how tall the Eiffel Tower is and tell me.',
+    'missing': 'Open Spotify and play some jazz.',
 }, 'linux': {
     'editor': 'Open the text editor and type the sentence "The assistant was here." into it. Then close it without saving.',
     'files': 'Open the file manager, go to the Documents folder, and tell me the names of the files in it.',

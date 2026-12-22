@@ -90,13 +90,17 @@ internal sealed class Bench : IDisposable
     public Task BubbleAsync() => Check("the bubble", async () =>
     {
         var monitor = Desktop.Monitors()[0];
-        var corner = new Area(monitor.Bounds.Right - 160, monitor.Bounds.Bottom - 200, 160, 200);
+        // Without the taskbar, whose clock changes.
+        var corner = new Area(monitor.Bounds.Right - 160, monitor.Bounds.Bottom - 200, 160, 200 - (int)(40 * monitor.Scale));
         Bubble.Hide();
         await Task.Delay(1500);
         var without = Desktop.Capture(corner);
         Bubble.Show(monitor);
         await Task.Delay(1500);
-        Say(!Desktop.Capture(corner).DiffersFrom(without), "the bubble is in no picture of the agent's");
+        var with = Desktop.Capture(corner);
+        await File.WriteAllBytesAsync(Path.Combine(Folder, "corner-without.png"), without.Png());
+        await File.WriteAllBytesAsync(Path.Combine(Folder, "corner-with.png"), with.Png());
+        Say(!with.DiffersFrom(without), "the bubble is in no picture of the agent's");
         await Task.Delay(100);
         Signal("bubble");
         await Task.Delay(4000);
@@ -110,13 +114,17 @@ internal sealed class Bench : IDisposable
         await ready(call);
         await See("clear", Hands.PressAsync(call, "Ctrl+A", default));
         long pulled = 0, told = 0;
-        Stop.Pulled += () => pulled = Stopwatch.GetTimestamp();
+        var (began, wall, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow, default(DateTime));
+        Stop.Pulled += () => (pulled, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow);
         Harness.OnHalt = () => told = Stopwatch.GetTimestamp();
         var typing = Hands.TypeAsync(call, new string('x', 3000), null, default);
         await Task.Delay(1500);
         Signal("press");
         var outcome = await typing;
         var ended = Stopwatch.GetTimestamp();
+        var endedWall = DateTime.UtcNow;
+        Note($"pulled {Stopwatch.GetElapsedTime(began, pulled).TotalSeconds:0.00} s after the typing was asked for, or {(pulledWall - wall).TotalSeconds:0.00} s by the clock on the wall; "
+            + $"ended {Stopwatch.GetElapsedTime(began, ended).TotalSeconds:0.00} s after it, or {(endedWall - wall).TotalSeconds:0.00} s");
         Say(outcome.Terminate && outcome.Content == EmergencyStop.StoppedText, $"two presses of Escape stop the typing: {outcome.Content}");
         Say(pulled != 0 && ended - pulled < Stopwatch.Frequency / 20, $"the tool ended {(ended - pulled) * 1000.0 / Stopwatch.Frequency:0.0} ms after the stop was pulled");
         await Task.Delay(500);

@@ -433,6 +433,20 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : $"Its programs are: {string.Join(", ", names.Take(most))}{(names.Count > most ? $" and {names.Count - most} more" : "")}.";
     }
 
+    /// <summary>Opens a folder or a document by its whole path.</summary>
+    public Task<ToolOutcome> OpenPathAsync(CallMeta call, string text, CancellationToken cancellationToken) =>
+        ActAsync(call, $"Opened {text.Trim()}.", cancellationToken, async (pass, token) =>
+        {
+            var (path, why) = Paths.Find(text);
+            if (path is null)
+                throw new NotDone(why);
+            var before = desktop.Focused();
+            pass.Check();
+            if (!await Task.Run(() => desktop.OpenPath(path), token))
+                throw new NotDone($"This computer has no program set to open '{path}' with.");
+            await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
+        }, new Vain($"open {text}", " It has shown no window yet: wait for it before opening it again."));
+
     public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken) =>
         ActAsync(call, "Opened it in the browser.", cancellationToken, async (pass, token) =>
         {

@@ -97,7 +97,9 @@ internal sealed partial class SwitchWindowTool : AgentTool<SwitchArgs>
 internal sealed partial class OpenAppTool : AgentTool<OpenAppArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(OpenAppArgs args, ToolContext context) =>
-        await context.Operator().OpenAsync(context.Call, args.Name, context.CancellationToken);
+        await (Paths.Is(args.Name)
+            ? context.Operator().OpenPathAsync(context.Call, args.Name, context.CancellationToken)
+            : context.Operator().OpenAsync(context.Call, args.Name, context.CancellationToken));
 }
 
 [AgentTool("open_address", ToolClass.Write, Parallel = false, Replay = false, Order = 6, Title = "Open {address}")]
@@ -117,11 +119,13 @@ internal sealed partial class ClickTool : AgentTool<PointArgs>
 }
 
 [AgentTool("open_item", ToolClass.Write, Parallel = false, Replay = false, Order = 8, Title = "Open {target}")]
-[Description("Double-clicks: opens a file, a folder or a desktop icon.")]
+[Description("Opens a file or a folder: by its name on the screen, or by its whole path.")]
 internal sealed partial class OpenItemTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken);
+        await (Paths.Is(args.Target)
+            ? context.Operator().OpenPathAsync(context.Call, args.Target, context.CancellationToken)
+            : context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken));
 }
 
 [AgentTool("right_click", ToolClass.Write, Parallel = false, Replay = false, Order = 9, Title = "Right-click {target}")]
@@ -149,7 +153,7 @@ internal sealed partial class ScrollTool : AgentTool<ScrollArgs>
 }
 
 [AgentTool("type_text", ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 12, Title = "Type")]
-[Description("Types text into a field, or where the cursor is.")]
+[Description("Types text into a field, or where the cursor is. In a document just opened that is before its first word: press Ctrl+End to write at its end.")]
 internal sealed partial class TypeTextTool : AgentTool<TypeArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(TypeArgs args, ToolContext context) =>
