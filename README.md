@@ -28,7 +28,7 @@ Environment variables, given by the harness in `Assistant:Agents:<id>:Environmen
 |---|---|---|
 | `TKS_DESKTOP_HARNESS` | `http://127.0.0.1:8082` | where the harness listens |
 | `TKS_DESKTOP_AGENT` | `desktop` | the id the harness knows this agent by |
-| `TKS_DESKTOP_PICTURE` | `1600x1200` | the size a screenshot is made to fit |
+| `TKS_DESKTOP_PICTURE` | `3840x2160` | the size a screenshot is made to fit; the harness scales it to the size its model reads |
 | `TKS_DESKTOP_ACCENT` | `#40A0C0` | the bubble's colour |
 
 The harness's schedules, monitors and events are switched off for it.

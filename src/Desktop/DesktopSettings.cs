@@ -11,8 +11,8 @@ public sealed record DesktopSettings
     /// <summary><c>TKS_DESKTOP_AGENT</c>: the id the harness knows this agent by.</summary>
     public string Agent { get; init; } = "desktop";
 
-    /// <summary><c>TKS_DESKTOP_PICTURE</c>: the size a screenshot is made to fit, <c>1600x1200</c>.</summary>
-    public (int Width, int Height) Picture { get; init; } = (1600, 1200);
+    /// <summary><c>TKS_DESKTOP_PICTURE</c>: the size a screenshot is made to fit, <c>3840x2160</c>: the harness scales it once more, to the size the model reads.</summary>
+    public (int Width, int Height) Picture { get; init; } = (3840, 2160);
 
     /// <summary><c>TKS_DESKTOP_ACCENT</c>: the bubble's colour, <c>#40A0C0</c>.</summary>
     public (byte R, byte G, byte B) Accent { get; init; } = (0x40, 0xA0, 0xC0);

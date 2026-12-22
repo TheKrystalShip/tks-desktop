@@ -19,8 +19,7 @@ public sealed record OpenAddressArgs([property: Description("The web address.")]
 
 public sealed record PointArgs(
     [property: Description("What is there, as the screen names it.")] string Target,
-    [property: Description("Across the newest picture, 0 at its left edge to 1000 at its right.")] int X,
-    [property: Description("Down the newest picture, 0 at its top edge to 1000 at its bottom.")] int Y);
+    [property: JsonPropertyName("box_2d"), Description("The box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[] Box);
 
 public sealed record DragArgs(
     [property: Description("Where the drag starts across the newest picture, 0 to 1000.")] int FromX,
@@ -112,7 +111,7 @@ internal sealed partial class OpenAddressTool : AgentTool<OpenAddressArgs>
 internal sealed partial class ClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Left, 1, "Clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Left, 1, "Clicked.", context.CancellationToken);
 }
 
 [AgentTool("open_item", ToolClass.Write, Parallel = false, Replay = false, Order = 8, Title = "Open {target}")]
@@ -120,7 +119,7 @@ internal sealed partial class ClickTool : AgentTool<PointArgs>
 internal sealed partial class OpenItemTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Left, 2, "Double-clicked.", context.CancellationToken);
 }
 
 [AgentTool("right_click", ToolClass.Write, Parallel = false, Replay = false, Order = 9, Title = "Right-click {target}")]
@@ -128,7 +127,7 @@ internal sealed partial class OpenItemTool : AgentTool<PointArgs>
 internal sealed partial class RightClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
-        await context.Operator().ClickAsync(context.Call, args.Target, args.X, args.Y, MouseButton.Right, 1, "Right-clicked.", context.CancellationToken);
+        await context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Right, 1, "Right-clicked.", context.CancellationToken);
 }
 
 [AgentTool("drag", ToolClass.Write, Parallel = false, Replay = false, Order = 10, Title = "Drag")]

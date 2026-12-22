@@ -82,9 +82,21 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // ---- the pointer ---------------------------------------------------------------------------
 
-    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Clicks the middle of a box on the newest picture, given as the model was trained to give one: top, left, bottom and
+    /// right, each from 0 to <see cref="Scale"/>.
+    /// </summary>
+    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
+        box is [var top, var left, var bottom, var right]
+            ? ClickAsync(call, target, (left + right) / 2, (top + bottom) / 2, button, count, done, cancellationToken)
+            : ClickAsync(call, target, 0, 0, button, count, done, cancellationToken, readable: false);
+
+    public Task<ToolOutcome> ClickAsync(
+        CallMeta call, string target, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken, bool readable = true) =>
         ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
+            if (!readable)
+                throw new NotDone("The box was not four numbers, so nothing was done. Give it as [y1, x1, y2, x2]: its top, left, bottom and right on the newest picture, each from 0 to 1000.");
             var (px, py) = Point(x, y);
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);

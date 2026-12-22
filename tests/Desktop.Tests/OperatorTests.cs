@@ -26,6 +26,31 @@ public class OperatorTests
     }
 
     [Fact]
+    public async Task A_box_is_clicked_in_its_middle_and_reads_top_left_bottom_right()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad", new Area(100, 100, 400, 200));
+        var call = await bench.LookedAsync();
+
+        await bench.Hands.ClickAsync(call, "Save", [200, 400, 300, 600], MouseButton.Left, 1, "Clicked.", default);
+
+        bench.Desktop.Log.Should().Contain("move 300,150").And.Contain("click Left x1");
+    }
+
+    [Fact]
+    public async Task A_box_that_is_not_four_numbers_clicks_nothing_and_the_answer_says_how_to_give_one()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad", new Area(100, 100, 400, 200));
+        var call = await bench.LookedAsync();
+
+        var answer = await bench.Hands.ClickAsync(call, "Save", [500, 250], MouseButton.Left, 1, "Clicked.", default);
+
+        answer.Content.Should().Contain("[y1, x1, y2, x2]");
+        bench.Desktop.Log.Should().NotContain(l => l.StartsWith("click", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task On_a_monitor_left_of_the_main_one_points_are_negative()
     {
         using var bench = new Bench();
