@@ -27,6 +27,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
+- `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
+  reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.
 - `src/Desktop/Harness`: the harness's two routes, and `Work`, whether the agent has a task.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.

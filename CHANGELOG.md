@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- **On Windows, what is on the screen comes with its picture by name**, as `<on_screen>`: the buttons, items, fields and words the
+  program tells Windows' UI Automation of, with their state and what a field holds. A thing is clicked by its name, where it
+  stands at that moment; `box_2d` is for what has no name. What is greyed out, hidden or not there is not clicked, and the answer says so.
+- **An action says what came of it:** a file that one click only selected, a switch that is on now, text typed where no field is. A
+  second click on what the first selected opens it.
+- `type_text` takes a `field`, and types over what a field of one line held. A line break the model spells out is typed as one.
+- `open_item` and `open_app` open a folder or a document by its whole path, and never what would run. The agent is told where the
+  person's Documents folder and desktop are.
+- A program that opens behind a notification is brought forward, and a notification is never typed into.
+- The taskbar is not taken for a menu of File Explorer, whose picture is its window again and not the whole monitor.
+
 ## 0.4.0
 
 - **"The screen did not change" is not said to be a failure:** `press_keys` says that copying and saving often show nothing,

@@ -7,8 +7,12 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 ## What it does
 
 - **Tools:** `look`, `look_at_monitor`, `list_windows`, `switch_window`, `open_app`, `open_address`, `click`, `open_item`
-  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Points run from 0 to 1000 across and
-  down the newest picture. Every action answers with the screen after it, or says that the screen did not change.
+  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Every action answers with
+  the screen after it, or says that the screen did not change.
+- **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
+  has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A window that
+  is off limits is not asked, and a password is never read.
+- **It opens a folder or a document by its path**, and never a program, a script or a shortcut that way.
 - **It asks nothing.** There is no confirmation of any kind.
 - **Two quick presses of Escape stop it**, from any window. What it is doing is cut at once, keys and buttons it holds are let
   go, the harness cancels its turn and drops what waits behind it, and only something the person asks afterwards is done.
