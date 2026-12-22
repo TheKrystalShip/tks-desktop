@@ -196,6 +196,18 @@ public class ClickByNameTests
     }
 
     [Fact]
+    public async Task A_search_box_with_suggestions_is_a_field_to_type_in()
+    {
+        using var bench = new Bench();
+        var window = bench.Desktop.Put("Google", "msedge", Place);
+        bench.Desktop.Says[window.Id] = [A("Search", ControlKind.Choice, 200, 200, 100) with { Focused = true, Value = "" }];
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = _ => bench.Desktop.Shade = 60;
+
+        (await bench.Hands.TypeAsync(call, "ab", "Search", default)).Content.Should().StartWith("Typed it into 'Search'.");
+    }
+
+    [Fact]
     public async Task Only_a_field_is_typed_in()
     {
         using var bench = new Bench();

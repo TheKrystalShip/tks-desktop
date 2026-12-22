@@ -183,7 +183,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             { On: { } on } => $"{verb} It is {(on ? "on" : "off")} now.",
             { Kind: ControlKind.Item, Selected: true, Opens: true } when count == 1 => $"{verb} It is selected, and not opened: one click only selects it.",
             { Selected: true } => $"{verb} It is selected now.",
-            { Kind: ControlKind.Field, Focused: true } => $"{verb} It has the cursor.",
+            { Kind: ControlKind.Field or ControlKind.Choice, Focused: true } => $"{verb} It has the cursor.",
             _ => verb,
         };
     }
@@ -277,7 +277,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 await Task.Delay(BetweenCharacters, clock, token);
             }
         }, came: now => now.WithKeyboard is not { } at ? null
-            : at.Control.Kind == ControlKind.Field ? $"Typed it into '{at.Called}'."
+            : at.Control.Kind is ControlKind.Field or ControlKind.Choice ? $"Typed it into '{at.Called}'."
             : at.Control.Kind == ControlKind.Text ? null
             : $"Typed it, but the keyboard is at '{at.Called}', which is no field.");
 
