@@ -456,4 +456,12 @@ public class OperatorTests
         (await bench.Hands.OpenAddressAsync(bench.Ask(), address, default)).IsError.Should().BeTrue();
         bench.Desktop.Log.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(@"\nSee you soon", "\nSee you soon")]
+    [InlineData(@"Photos 2026\n", "Photos 2026\n")]
+    [InlineData("two\nlines", "two\nlines")]
+    [InlineData(@"C:\Users\ana\notes.txt", @"C:\Users\ana\notes.txt")]
+    [InlineData(@"\\nas\notes", @"\\nas\notes")]
+    public void A_line_break_the_model_spells_out_is_one_and_a_path_stays_a_path(string said, string meant) => Operator.Meant(said).Should().Be(meant);
 }

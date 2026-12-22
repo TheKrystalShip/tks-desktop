@@ -245,6 +245,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, CancellationToken cancellationToken) =>
         ActAsync(call, "Typed it.", cancellationToken, async (pass, token) =>
         {
+            text = Meant(text);
             if (text.Length == 0)
                 throw new NotDone("There is no text to type.");
             if (text.Length > MostText)
@@ -280,6 +281,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : at.Control.Kind is ControlKind.Field or ControlKind.Choice ? $"Typed it into '{at.Called}'."
             : at.Control.Kind == ControlKind.Text ? null
             : $"Typed it, but the keyboard is at '{at.Called}', which is no field.");
+
+    /// <summary>
+    /// The text the model means. It writes a line break as a backslash and an n, as its own format of a call has no such mark; in
+    /// a text with a path of Windows' they are the start of a name.
+    /// </summary>
+    internal static string Meant(string text) =>
+        text.Contains(@":\", StringComparison.Ordinal) || text.StartsWith(@"\\", StringComparison.Ordinal)
+            ? text
+            : text.Replace(@"\r\n", "\n", StringComparison.Ordinal).Replace(@"\n", "\n", StringComparison.Ordinal).Replace(@"\t", "\t", StringComparison.Ordinal);
 
     // Puts the cursor in a field, on all it holds when that is one line.
     private async Task EnterAsync(EmergencyStop.Pass pass, string field, CancellationToken token)
