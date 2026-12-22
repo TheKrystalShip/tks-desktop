@@ -46,6 +46,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and a glance at it then.
     private sealed record View(Area Area, WindowInfo? Window, Frame Seen);
 
+    // The window the model has read a picture of, whatever was shown to it since in the same step.
+    private nint? _read;
+
     // An action that may leave the screen as it was: what it is, to know it again, and what the model reads then.
     private sealed record Vain(string What, string Hint);
 
@@ -61,15 +64,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // ---- looking -------------------------------------------------------------------------------
 
     public Task<ToolOutcome> LookAsync(CallMeta call, CancellationToken cancellationToken) =>
-        RunAsync(call, cancellationToken, (_, _) => Task.FromResult(Look()));
+        RunAsync(call, cancellationToken, (_, token) => LookAsync(token));
 
     public Task<ToolOutcome> LookAtMonitorAsync(CallMeta call, int number, CancellationToken cancellationToken) =>
-        RunAsync(call, cancellationToken, (_, _) =>
+        RunAsync(call, cancellationToken, (_, token) =>
         {
             var monitors = desktop.Monitors();
             var monitor = monitors.FirstOrDefault(m => m.Number == number)
                 ?? throw new NotDone($"There is no monitor {number}. This computer has {monitors.Count}, numbered from 1.");
-            return Task.FromResult(Look(monitor));
+            return LookAsync(token, monitor);
         });
 
     public Task<ToolOutcome> WindowsAsync(CallMeta call, CancellationToken cancellationToken) =>
@@ -86,33 +89,86 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // ---- the pointer ---------------------------------------------------------------------------
 
     /// <summary>
-    /// Clicks the middle of a box on the newest picture, given as the model was trained to give one: top, left, bottom and
-    /// right, each from 0 to <see cref="Scale"/>.
+    /// Clicks what is called <paramref name="target"/>, where its program says it stands at that moment. What has no name is
+    /// clicked in the middle of its box on the newest picture, given as the model was trained to give one: top, left, bottom and
+    /// right, each from 0 to <see cref="Scale"/>. Of two with one name, the box tells which.
     /// </summary>
-    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, CancellationToken cancellationToken) =>
-        box is [var top, var left, var bottom, var right]
-            ? ClickAsync(call, target, (left + right) / 2, (top + bottom) / 2, button, count, done, cancellationToken)
-            : ClickAsync(call, target, 0, 0, button, count, done, cancellationToken, readable: false);
-
-    public Task<ToolOutcome> ClickAsync(
-        CallMeta call, string target, int x, int y, MouseButton button, int count, string done, CancellationToken cancellationToken, bool readable = true) =>
-        ActAsync(call, done, cancellationToken, async (pass, token) =>
+    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, CancellationToken cancellationToken)
+    {
+        OnScreen.Thing? clicked = null;
+        return ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
-            if (!readable)
-                throw new NotDone("The box was not four numbers, so nothing was done. Give it as [y1, x1, y2, x2]: its top, left, bottom and right on the newest picture, each from 0 to 1000.");
-            var (px, py) = Point(x, y);
+            var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
             pass.Do(() =>
             {
                 // The person's own hand may have moved the pointer, or a window come under it, since.
                 desktop.MoveTo(px, py);
-                Allowed(desktop.At(px, py));
+                var under = desktop.At(px, py);
+                Allowed(under);
+                if (clicked is not null && desktop.Focused() is { } front && under?.Id != front.Id && under?.Program != front.Program)
+                    throw new NotDone($"'{clicked.Called}' is behind another window, {(under is null ? "which has no name" : Named(under))}, so it was not clicked.");
                 desktop.Click(button, count);
             });
-        }, new Vain($"click {button} {count} {x / Near} {y / Near}",
-            $" '{target}' is probably open or chosen already, or is no button. What you look for may be further down the page: scroll with the point on the page's own text."));
+        }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)}",
+            $" '{target}' is probably open or chosen already, or is no button. What you look for may be further down the page: scroll with the point on the page's own text."),
+            now => clicked is null ? null : Came(clicked, now, count, done));
+    }
 
+    // Where a click goes: to what has the name, or to the box.
+    private async Task<(int X, int Y)> PlaceAsync(string target, int[]? box, Action<OnScreen.Thing> found, CancellationToken cancellationToken)
+    {
+        if (_view is null)
+            throw new NotDone("You have not seen the screen in this turn, so there is nothing to click yet. Look at the picture first.", look: true);
+        var names = await NamesAsync(cancellationToken);
+        if (names.IsEmpty)
+            return Point(box ?? throw new NotDone($"This window does not say what stands in it, so nothing was clicked. Give box_2d, the box around '{target}' in the newest picture."));
+
+        if (desktop.Focused()?.Id != _view.Window?.Id && _view.Window is not null)
+            throw new NotDone("The window in front is not the one in your picture, so nothing was done.", look: true);
+        if (_unread && _view.Window?.Id != _read)
+            throw new NotDone("Another window has come to the front since the picture you read, so nothing was clicked. Read the newest picture, one action at a time.");
+        (int, int)? at = box is null || _unread ? null : Point(box);
+        var (one, several) = names.Find(target, at);
+        if (one is not null)
+        {
+            if (!one.Control.Enabled)
+                throw new NotDone($"'{one.Called}' is greyed out: it cannot be used now, so it was not clicked.");
+            found(one);
+            return Middle(one.Control);
+        }
+
+        if (several.Count > 0)
+            throw new NotDone($"{several.Count} things here are called '{target}', so none was clicked: {string.Join("; ", several.Take(10).Select(t => t.Called))}. Name one of them as it stands here.");
+        if (at is not var (x, y))
+            throw new NotDone($"Nothing on the screen is called '{target}', so nothing was clicked. Name it as the list under the newest picture does; what the list does not hold takes box_2d too.");
+        if (names.At(x, y) is { } there)
+            throw new NotDone($"Nothing on the screen is called '{target}', and what stands at that box is '{there.Called}', so nothing was clicked.");
+        return (x, y);
+    }
+
+    // The middle of a thing; of a line of a list, which may run far past its words, near its start.
+    private static (int X, int Y) Middle(ControlInfo control)
+    {
+        var area = control.Area;
+        var across = control.Kind == ControlKind.Item ? Math.Min(area.Width / 2, area.Height * 3) : area.Width / 2;
+        return (area.X + across, area.Y + area.Height / 2);
+    }
+
+    // What a click did, as the thing itself says afterwards.
+    private static string Came(OnScreen.Thing clicked, OnScreen now, int count, string done)
+    {
+        var verb = $"{done.TrimEnd('.')} '{clicked.Called}'.";
+        return now.Again(clicked)?.Control switch
+        {
+            { On: { } on } => $"{verb} It is {(on ? "on" : "off")} now.",
+            { Kind: ControlKind.Item, Selected: true } when count == 1 => $"{verb} It is selected, and not opened: one click only selects it.",
+            { Selected: true } => $"{verb} It is selected now.",
+            { Kind: ControlKind.Field, Focused: true } => $"{verb} It has the cursor.",
+            _ => verb,
+        };
+    }
 
     public Task<ToolOutcome> DragAsync(CallMeta call, int fromX, int fromY, int toX, int toY, CancellationToken cancellationToken) =>
         ActAsync(call, "Dragged.", cancellationToken, async (pass, token) =>
@@ -340,6 +396,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 _unread = false;
             if (_turn != call.TurnId)
                 (_turn, _view, _didNothing) = (call.TurnId, null, null);
+            if (!_unread)
+                _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
             try
             {
@@ -349,7 +407,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             }
             catch (NotDone not)
             {
-                return not.Look ? Look(before: not.Message) : ToolOutcome.Error(not.Message);
+                return not.Look ? await LookAsync(either.Token, before: not.Message) : ToolOutcome.Error(not.Message);
             }
             catch (OperationCanceledException) when (pass.Stopped.IsCancellationRequested)
             {
@@ -369,7 +427,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     }
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
-    private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null) =>
+    private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null,
+        Func<OnScreen, string?>? came = null) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
             // A small model makes a call that did nothing again and again until something stops it.
@@ -386,11 +445,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (AsSeen())
             {
                 _didNothing = vain?.What;
-                return ToolOutcome.Text($"{done} The screen did not change.{vain?.Hint}");
+                var same = came is null ? null : came(await NamesAsync(token));
+                return ToolOutcome.Text($"{same ?? done} The screen did not change.{vain?.Hint}");
             }
 
-
-            return Look(before: done);
+            return await LookAsync(token, before: done, came: came);
         });
 
     private async Task SettleAsync(CancellationToken cancellationToken)
@@ -425,7 +484,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // ---- what is shown -------------------------------------------------------------------------
 
-    private ToolOutcome Look(MonitorInfo? monitor = null, string? before = null)
+    private async Task<ToolOutcome> LookAsync(CancellationToken cancellationToken, MonitorInfo? monitor = null, string? before = null, Func<OnScreen, string?>? came = null)
     {
         var (area, window) = Showing(monitor);
         var shown = desktop.Capture(area);
@@ -436,7 +495,19 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             ? $"The picture shows the window in front, {Named(window)}."
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).Png();
-        return ToolOutcome.Text((before is null ? "" : before + " ") + what).WithPicture(picture, "image/png");
+        // A monitor asked for shows more windows than the one that is named.
+        var names = monitor is null ? await NamesAsync(cancellationToken) : OnScreen.Nothing;
+        before = came?.Invoke(names) ?? before;
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List()).WithPicture(picture, "image/png");
+    }
+
+    // What the window in front, or the empty desktop, says stands in it. A window that is off limits is asked nothing.
+    private async Task<OnScreen> NamesAsync(CancellationToken cancellationToken)
+    {
+        if (desktop.Focused() is not { Minimized: false } front || offLimits.Reason(front) is not null)
+            return OnScreen.Nothing;
+        var controls = await Task.Run(() => desktop.Controls(front), CancellationToken.None).WaitAsync(cancellationToken);
+        return OnScreen.Of(controls, Showing(null).Area);
     }
 
     // The window in front with the menus it has open, on the monitor it stands on; that whole monitor when no window is in
@@ -467,6 +538,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     }
 
     // ---- what is allowed -----------------------------------------------------------------------
+
+    private (int X, int Y) Point(int[] box) => box is [var top, var left, var bottom, var right]
+        ? Point((left + right) / 2, (top + bottom) / 2)
+        : throw new NotDone("The box was not four numbers, so nothing was done. Give it as [y1, x1, y2, x2]: its top, left, bottom and right on the newest picture, each from 0 to 1000.");
 
     private (int X, int Y) Point(int x, int y)
     {

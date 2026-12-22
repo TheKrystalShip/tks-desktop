@@ -84,6 +84,11 @@ internal sealed class FakeDesktop : IDesktop
 
     public void Focus(WindowInfo? window) => _focused = window;
 
+    /// <summary>What each window says stands in it.</summary>
+    public Dictionary<nint, List<ControlInfo>> Says { get; } = [];
+
+    public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => Says.TryGetValue(window.Id, out var said) ? [.. said] : [];
+
     private void Did(string what)
     {
         OnInput?.Invoke(what);

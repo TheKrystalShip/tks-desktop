@@ -8,7 +8,7 @@ namespace Desktop.Tests;
 public class OperatorTests
 {
     private static Task<ToolOutcome> Click(Bench bench, CallMeta call, int x, int y) =>
-        bench.Hands.ClickAsync(call, "Save", x, y, MouseButton.Left, 1, "Clicked.", default);
+        bench.Hands.ClickAsync(call, "Save", [y, x, y, x], MouseButton.Left, 1, "Clicked.", default);
 
     [Fact]
     public async Task A_point_is_read_across_the_window_that_was_shown()

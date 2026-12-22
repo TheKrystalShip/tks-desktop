@@ -34,7 +34,7 @@ internal static class WindowsChecks
             var clipboard = await PowerShell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-Clipboard -Raw");
             b.Say(clipboard.TrimEnd().ReplaceLineEndings("\n") == text, $"the text arrived as it was typed: {clipboard.Trim()}");
             var again = await b.See("nothing", b.Hands.PressAsync(call, "Shift", default));
-            b.Say(again.Pictures.Count == 0 && again.Content.EndsWith("did not change."), "a key without effect says so, past the blinking caret");
+            b.Say(again.Pictures.Count == 0 && again.Content.Contains("did not change."), "a key without effect says so, past the blinking caret");
             var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", default));
             b.Say(menu.Pictures.Count == 1, "an open menu is seen");
             await b.See("escape", b.Hands.PressAsync(call, "Escape", default));
@@ -64,11 +64,11 @@ internal static class WindowsChecks
             var call = b.Ask();
             await b.See("show-desktop", b.Hands.PressAsync(call, "Win+D", default));
             await b.See("desktop", b.Hands.LookAtMonitorAsync(call, 1, default));
-            await b.See("click", b.Hands.ClickAsync(call, "Recycle Bin", 38, 45, MouseButton.Left, 1, "Clicked.", default));
+            await b.See("click", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 1, "Clicked.", default));
             var at = b.Desktop.At((int)(38 * b.Desktop.Monitors()[0].Bounds.Width / 1000.0), 40);
             b.Note($"under the pointer: {at}");
             await b.See("desktop-2", b.Hands.LookAtMonitorAsync(call, 1, default));
-            await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", 38, 45, MouseButton.Left, 2, "Double-clicked.", default));
+            await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 2, "Double-clicked.", default));
             b.Say(b.Desktop.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {b.Desktop.Focused()?.Title})");
             await b.See("close-bin", b.Hands.PressAsync(call, "Alt+F4", default));
         });
@@ -84,6 +84,25 @@ internal static class WindowsChecks
             b.Say(b.Desktop.Focused()?.Program == "notepad", "a window is brought to the front");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "Settings", default));
             b.Say(b.Desktop.Focused()?.Title == "Settings", "and the other again, without a click between");
+        });
+
+        await b.Check("names", async () =>
+        {
+            var call = b.Ask();
+            var calculator = await b.See("calculator", b.Hands.OpenAsync(call, "Calculator", default));
+            b.Say(calculator.Content.Contains("Three") && calculator.Content.Contains("Display is 0"), "the calculator's keys and display come with its picture");
+            // 37 times 48, by the names of the keys alone.
+            foreach (var key in (string[])["Clear", "Three", "Seven", "Multiply by", "Four", "Eight", "Equals"])
+                calculator = await b.See(key, b.Hands.ClickAsync(call, key, null, MouseButton.Left, 1, "Clicked.", default));
+            b.Say(calculator.Content.Contains("Display is 1,776"), "keys clicked by name work out 37 times 48");
+            await b.See("close-calculator", b.Hands.PressAsync(call, "Alt+F4", default));
+
+            await b.See("files", b.Hands.OpenAsync(call, "File Explorer", default));
+            var once = await b.See("select-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 1, "Clicked.", default));
+            b.Say(once.Content.Contains("selected, and not opened"), "one click on a folder says it was not opened");
+            await b.See("open-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 2, "Double-clicked.", default));
+            b.Say(b.Desktop.Focused()?.Title == "Documents", $"a double click by name opens it (in front: {b.Desktop.Focused()?.Title})");
+            await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", default));
         });
 
         await b.Check("off limits", async () =>

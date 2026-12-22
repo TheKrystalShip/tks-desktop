@@ -64,6 +64,12 @@ public interface IDesktop
     /// <summary>What <paramref name="window"/> has open beside itself (a menu, a drop-down list): the areas they cover.</summary>
     IReadOnlyList<Area> Popups(WindowInfo window);
 
+    /// <summary>
+    /// What stands in a window and in the menus it has open, as its program names it, in the program's order. Empty when the
+    /// program or the system says nothing of it. It may take a second or two, and nothing is done to the window by asking.
+    /// </summary>
+    IReadOnlyList<ControlInfo> Controls(WindowInfo window) => [];
+
     /// <summary>What an area of the desktop shows, for the model: without this program's own bubble.</summary>
     Frame Capture(Area area);
 

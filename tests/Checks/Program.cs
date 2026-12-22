@@ -5,6 +5,9 @@ using Desktop.Checks;
 if (args is ["serve", var port, var program])
     return await Serve.RunAsync(int.Parse(port), program);
 
+if (args is ["names", var into, .. var programs])
+    return await Names.RunAsync(into, programs);
+
 using var bench = new Bench(args[0]);
 await (OperatingSystem.IsWindows() ? WindowsChecks.RunAsync(bench) : LinuxChecks.RunAsync(bench));
 return bench.Failed;

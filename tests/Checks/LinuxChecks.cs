@@ -66,9 +66,9 @@ internal static class LinuxChecks
             // The only thing in the folder is the first in the list, below the bars and right of the side pane.
             var window = b.Desktop.Focused()!.Bounds;
             var (x, y) = ((int)(1000.0 * 204 / window.Width), (int)(1000.0 * 130 / window.Height));
-            await b.See("open-item", b.Hands.ClickAsync(call, "open me", x, y, MouseButton.Left, 2, "Double-clicked.", default));
+            await b.See("open-item", b.Hands.ClickAsync(call, "open me", [y, x, y, x], MouseButton.Left, 2, "Double-clicked.", default));
             b.Say(b.Desktop.Focused()?.Title.Contains("open me") == true, $"a double click opens a folder (in front: {b.Desktop.Focused()?.Title})");
-            b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", 600, 600, MouseButton.Right, 1, "Right-clicked.", default))).Pictures.Count == 1, "a right click opens a menu");
+            b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", [600, 600, 600, 600], MouseButton.Right, 1, "Right-clicked.", default))).Pictures.Count == 1, "a right click opens a menu");
             await b.See("close-menu", b.Hands.PressAsync(call, "Escape", default));
         });
 

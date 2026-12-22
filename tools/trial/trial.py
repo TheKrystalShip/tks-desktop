@@ -8,6 +8,10 @@ TASKS = {'windows': {
     'settings': 'Which display resolution is this computer set to? Look in Windows Settings.',
     'calculator': 'Use the Calculator to work out 37 times 48 and tell me what it shows.',
     'terminal': 'Open the command prompt and run ipconfig.',
+    'save': 'Write "milk, eggs, bread" in Notepad and save it in my Documents folder as shopping.txt.',
+    'folder': 'Make a new folder called Photos 2026 in my Documents folder.',
+    'dark': 'Switch Windows to dark mode.',
+    'web': 'Open en.wikipedia.org/wiki/Terraria and tell me who designed the game.',
 }, 'linux': {
     'editor': 'Open the text editor and type the sentence "The assistant was here." into it. Then close it without saving.',
     'files': 'Open the file manager, go to the Documents folder, and tell me the names of the files in it.',
@@ -16,7 +20,7 @@ TASKS = {'windows': {
     'terminal': 'Open a terminal and run ls.',
 }}
 TASKS, harness, out = TASKS[sys.argv[1]], sys.argv[2], sys.argv[3]
-LONGEST = 60  # seconds a task may take before it is halted
+LONGEST = 120  # seconds a task may take before it is halted
 
 
 def ask(method, path, body=None):
@@ -62,4 +66,6 @@ for name in sys.argv[4:] or TASKS:
             elif frame['type'] in ('turn.final', 'turn.error'):
                 print(at, frame['type'], frame.get('text') or frame.get('message') or frame.get('code'))
     halt.cancel()
+    if state := os.environ.get('TRIAL_STATE'):  # what is true on the machine, whatever the agent said
+        print('   left:', ' | '.join(subprocess.run(['bash', '-c', state], capture_output=True, text=True).stdout.split('\n')).replace('\r', ''))
     print()

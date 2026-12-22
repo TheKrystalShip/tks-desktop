@@ -1,0 +1,227 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+
+using TheKrystalShip.Desktop.Screen;
+
+namespace TheKrystalShip.Desktop.Windows;
+
+/// <summary>
+/// What a window's programs say is in it, through Windows' UI Automation, called as <c>UIAutomationClient.h</c> lays its
+/// interfaces out. It only reads: nothing is pressed or set through it. The programs answer the question themselves, so it is asked
+/// on a thread of its own and one that does not answer in time is taken to say nothing.
+/// </summary>
+[SupportedOSPlatform("windows10.0.19041")]
+internal sealed unsafe partial class Automation : IDisposable
+{
+    private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(1500);
+
+    private const int Name = 30005, Type = 30003, Bounds = 30001, Focus = 30008, Enabled = 30010, Password = 30019, OffScreen = 30022;
+    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086;
+
+    private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _asked = new(0);
+    private Question? _question;
+    private bool _busy;
+    private volatile bool _ended;
+    private Thread? _thread;
+
+    private sealed record Question(nint[] Windows, TaskCompletionSource<IReadOnlyList<ControlInfo>> Answer);
+
+    /// <summary>What stands in the windows, in the order their programs give it; empty when nobody answers in time.</summary>
+    public IReadOnlyList<ControlInfo> Read(nint[] windows)
+    {
+        var question = new Question(windows, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        lock (_gate)
+        {
+            // A program that hangs holds the last question; nothing waits behind it.
+            if (_busy || _ended)
+                return [];
+            (_busy, _question) = (true, question);
+            if (_thread is null)
+            {
+                _thread = new Thread(Run) { IsBackground = true, Name = "automation" };
+                _thread.Start();
+            }
+        }
+
+        _asked.Release();
+        return question.Answer.Task.Wait(AnswersWithin) ? question.Answer.Task.Result : [];
+    }
+
+    private void Run()
+    {
+        CoInitializeEx(0, 0);
+        nint automation = 0, request = 0, condition = 0;
+        try
+        {
+            automation = Create();
+            if (automation != 0)
+                (request, condition) = Prepare(automation);
+            while (true)
+            {
+                _asked.Wait();
+                if (_ended)
+                    return;
+                var question = _question!;
+                var found = new List<ControlInfo>();
+                if (request != 0 && condition != 0)
+                    foreach (var window in question.Windows)
+                        Find(automation, window, request, condition, found);
+                lock (_gate)
+                    _busy = false;
+                question.Answer.TrySetResult(found);
+            }
+        }
+        finally
+        {
+            Release(condition);
+            Release(request);
+            Release(automation);
+        }
+    }
+
+    // ---- the calls, by their place in each interface -------------------------------------------
+
+    private static nint Call(nint it, int place) => (*(nint**)it)[place];
+
+    private static nint Create()
+    {
+        var type = new Guid("e22ad333-b25f-460c-83d0-0581107395c9"); // CUIAutomation8
+        var second = new Guid("34723aff-0c9d-49d0-9896-7ab52df8cd8a"); // IUIAutomation2
+        nint it;
+        if (CoCreateInstance(&type, 0, 1, &second, &it) != 0)
+            return 0;
+        ((delegate* unmanaged<nint, uint, int>)Call(it, 61))(it, 500); // put_ConnectionTimeout
+        ((delegate* unmanaged<nint, uint, int>)Call(it, 63))(it, 1200); // put_TransactionTimeout
+        return it;
+    }
+
+    // What is read of each control in the one question, and which are asked for: those a person sees.
+    private static (nint Request, nint Condition) Prepare(nint automation)
+    {
+        nint request, seen, all, both;
+        if (((delegate* unmanaged<nint, nint*, int>)Call(automation, 20))(automation, &request) != 0) // CreateCacheRequest
+            return default;
+        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled])
+            ((delegate* unmanaged<nint, int, int>)Call(request, 3))(request, property); // AddProperty
+        ((delegate* unmanaged<nint, int, int>)Call(request, 11))(request, 0); // put_AutomationElementMode: what was read, and no way back to the program
+        var no = new Variant { Type = Variant.Bool };
+        if (((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, OffScreen, no, &seen) != 0 // CreatePropertyCondition
+            || ((delegate* unmanaged<nint, nint*, int>)Call(automation, 18))(automation, &all) != 0 // get_ControlViewCondition
+            || ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 25))(automation, seen, all, &both) != 0) // CreateAndCondition
+            return default;
+        Release(seen);
+        Release(all);
+        return (request, both);
+    }
+
+    private static void Find(nint automation, nint window, nint request, nint condition, List<ControlInfo> found)
+    {
+        const int descendants = 4;
+        nint root, array;
+        if (((delegate* unmanaged<nint, nint, nint*, int>)Call(automation, 6))(automation, window, &root) != 0 || root == 0) // ElementFromHandle
+            return;
+        var asked = ((delegate* unmanaged<nint, int, nint, nint, nint*, int>)Call(root, 8))(root, descendants, condition, request, &array); // FindAllBuildCache
+        Release(root);
+        if (asked != 0 || array == 0)
+            return;
+        int count;
+        ((delegate* unmanaged<nint, int*, int>)Call(array, 3))(array, &count); // get_Length
+        for (var i = 0; i < count; i++)
+        {
+            nint element;
+            if (((delegate* unmanaged<nint, int, nint*, int>)Call(array, 4))(array, i, &element) != 0 || element == 0) // GetElement
+                continue;
+            if (Describe(element) is { } control)
+                found.Add(control);
+            Release(element);
+        }
+
+        Release(array);
+    }
+
+    private static ControlInfo? Describe(nint element)
+    {
+        const int document = 50030;
+        var type = Number(element, Type);
+        if (KindOf(type) is not { } kind)
+            return null;
+        // A field nobody can write in is text its program shows, and a document of the kind is a page.
+        if (kind == ControlKind.Field && (type == document ? Number(element, ReadOnly) == 1 : Number(element, Focusable) != 1))
+            kind = type == document ? ControlKind.Page : ControlKind.Text;
+        Native.Rect rect;
+        ((delegate* unmanaged<nint, Native.Rect*, int>)Call(element, 75))(element, &rect); // get_CachedBoundingRectangle
+        var area = new Area(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
+        if (area.IsEmpty)
+            return null;
+        var secret = Number(element, Password) != 0;
+        return new ControlInfo(
+            Text(element, Name) ?? "", kind, area, Number(element, Enabled) != 0, Number(element, Focus) == 1, Number(element, Selected) == 1,
+            kind is ControlKind.Check or ControlKind.Button && Number(element, Toggled) is var on and (0 or 1) && (kind == ControlKind.Check || on == 1) ? on == 1 : null,
+            secret || kind is not (ControlKind.Field or ControlKind.Choice or ControlKind.Slider) ? null : Text(element, Value));
+    }
+
+    // By UI Automation's control types; what only holds others, or decorates, is none.
+    private static ControlKind? KindOf(int type) => type switch
+    {
+        50000 or 50031 => ControlKind.Button, // split buttons too
+        50002 => ControlKind.Check,
+        50003 or 50016 => ControlKind.Choice, // combo boxes and spinners
+        50004 or 50030 => ControlKind.Field, // and documents
+        50005 => ControlKind.Link,
+        50007 or 50024 or 50029 => ControlKind.Item, // of lists, trees and tables
+        50011 => ControlKind.Menu,
+        50013 => ControlKind.Radio,
+        50015 => ControlKind.Slider,
+        50019 => ControlKind.Tab,
+        50020 => ControlKind.Text,
+        _ => null,
+    };
+
+    private static int Number(nint element, int property)
+    {
+        var value = Get(element, property);
+        var number = value.Type switch { Variant.Bool => (short)value.Data != 0 ? 1 : 0, Variant.Int => (int)value.Data, _ => -1 };
+        VariantClear(&value);
+        return number;
+    }
+
+    private static string? Text(nint element, int property)
+    {
+        var value = Get(element, property);
+        var text = value.Type == Variant.Text && value.Data != 0 ? Marshal.PtrToStringBSTR((nint)value.Data) : null;
+        VariantClear(&value);
+        return text;
+    }
+
+    private static Variant Get(nint element, int property)
+    {
+        Variant value = default;
+        ((delegate* unmanaged<nint, int, Variant*, int>)Call(element, 12))(element, property, &value); // GetCachedPropertyValue
+        return value;
+    }
+
+    private static void Release(nint it)
+    {
+        if (it != 0)
+            ((delegate* unmanaged<nint, uint>)Call(it, 2))(it);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Variant
+    {
+        public const ushort Int = 3, Text = 8, Bool = 11;
+        public ushort Type, A, B, C;
+        public long Data, More;
+    }
+
+    [LibraryImport("ole32")] private static partial int CoInitializeEx(nint reserved, uint kind);
+    [LibraryImport("ole32")] private static partial int CoCreateInstance(Guid* type, nint outer, uint context, Guid* face, nint* it);
+    [LibraryImport("oleaut32")] private static partial int VariantClear(Variant* value);
+
+    public void Dispose()
+    {
+        _ended = true;
+        _asked.Release();
+    }
+}

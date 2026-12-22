@@ -8,7 +8,7 @@ namespace TheKrystalShip.Desktop.Windows;
 
 /// <summary>The desktop of the signed-in session, in physical pixels.</summary>
 [SupportedOSPlatform("windows10.0.19041")]
-public sealed unsafe class WindowsDesktop : IDesktop
+public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 {
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal) { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
 
@@ -16,6 +16,7 @@ public sealed unsafe class WindowsDesktop : IDesktop
     private static readonly uint MyIntegrity = IntegrityOf(Native.GetCurrentProcess()) ?? 0;
 
     private readonly Keyboard _keyboard = new();
+    private readonly Automation _automation = new();
 
     /// <summary>Has Windows give this process every size and place in the pixels of the screen, whatever a monitor's scale.</summary>
     static WindowsDesktop() => Native.SetProcessDpiAwarenessContext(-4);
@@ -71,21 +72,26 @@ public sealed unsafe class WindowsDesktop : IDesktop
         [.. TopLevel().Where(w => (ExtendedStyle(w) & ToolWindow) == 0 && Native.GetWindowTextLengthW(w) > 0).Select(Describe).Where(w => !w.Shell)];
 
     // Menus and lists stand before their window, belong to its program, and have no title bar.
-    public IReadOnlyList<Area> Popups(WindowInfo window)
+    public IReadOnlyList<Area> Popups(WindowInfo window) => [.. PopupsOf(window).Select(BoundsOf)];
+
+    public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id]);
+
+    private static List<nint> PopupsOf(WindowInfo window)
     {
         Native.GetWindowThreadProcessId(window.Id, out var process);
-        var areas = new List<Area>();
+        var popups = new List<nint>();
         foreach (var other in TopLevel())
         {
             if (other == window.Id)
                 break;
             Native.GetWindowThreadProcessId(other, out var its);
             var style = Native.GetWindowLongPtrW(other, -16);
-            if (its == process && (style & Popup) != 0 && (style & Caption) != Caption && (ExtendedStyle(other) & Transparent) == 0)
-                areas.Add(BoundsOf(other));
+            // File Explorer's program is the taskbar's too.
+            if (its == process && !ShellClasses.Contains(ClassOf(other)) && (style & Popup) != 0 && (style & Caption) != Caption && (ExtendedStyle(other) & Transparent) == 0)
+                popups.Add(other);
         }
 
-        return areas;
+        return popups;
     }
 
     private const long Popup = 0x80000000;
@@ -129,12 +135,14 @@ public sealed unsafe class WindowsDesktop : IDesktop
     {
         Native.GetWindowThreadProcessId(window, out var process);
         var (program, above) = ProgramOf(process);
-        var type = Text(256, (text, length) => Native.GetClassNameW(window, (char*)text, length));
+        var type = ClassOf(window);
         return new WindowInfo(
             window,
             Text(Native.GetWindowTextLengthW(window) + 1, (text, length) => Native.GetWindowTextW(window, (char*)text, length)),
             program, type, BoundsOf(window), Native.IsIconic(window) != 0, above, ShellClasses.Contains(type));
     }
+
+    private static string ClassOf(nint window) => Text(256, (text, length) => Native.GetClassNameW(window, (char*)text, length));
 
     private static string Text(int length, Func<nint, int, int> read)
     {
@@ -285,4 +293,6 @@ public sealed unsafe class WindowsDesktop : IDesktop
             _held.Clear();
         }
     }
+
+    public void Dispose() => _automation.Dispose();
 }

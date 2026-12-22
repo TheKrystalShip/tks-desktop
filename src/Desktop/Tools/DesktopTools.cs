@@ -18,8 +18,8 @@ public sealed record OpenAppArgs([property: Description("The program's name as t
 public sealed record OpenAddressArgs([property: Description("The web address.")] string Address);
 
 public sealed record PointArgs(
-    [property: Description("What is there, as the screen names it.")] string Target,
-    [property: JsonPropertyName("box_2d"), Description("The box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[] Box);
+    [property: Description("What to click, by its name in the on_screen list.")] string Target,
+    [property: JsonPropertyName("box_2d"), Description("Only for what the list does not name: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[]? Box = null);
 
 public sealed record DragArgs(
     [property: Description("Where the drag starts across the newest picture, 0 to 1000.")] int FromX,
