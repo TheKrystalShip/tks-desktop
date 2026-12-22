@@ -31,7 +31,8 @@ Environment variables, given by the harness in `Assistant:Agents:<id>:Environmen
 | `TKS_DESKTOP_PICTURE` | `3840x2160` | the size a screenshot is made to fit; the harness scales it to the size its model reads |
 | `TKS_DESKTOP_ACCENT` | `#40A0C0` | the bubble's colour |
 
-The harness's schedules, monitors and events are switched off for it.
+The harness offers every agent its `monitor`, which has no use here: the harness beside this agent switches it off
+(`Harness__Tools__Defaults__monitor=false`).
 
 ## What is off limits
 
