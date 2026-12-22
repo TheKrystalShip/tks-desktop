@@ -2,7 +2,8 @@
 
 ## 0.5.1
 
-- A page that asks about cookies is told no, or only the necessary ones.
+- A page that asks about cookies is told no, where it offers that. Where refusing is behind a settings button, the agent is told to
+  go there and still accepts: nu.nl, three tries of three.
 
 ## 0.5.0
 
