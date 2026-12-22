@@ -68,8 +68,13 @@ internal sealed class Bench : IDisposable
         return outcome;
     }
 
+    /// <summary>The one check to run; null for all.</summary>
+    public string? Only { get; init; }
+
     public async Task Check(string name, Func<Task> body)
     {
+        if (Only is not null && Only != name)
+            return;
         try
         {
             _log.WriteLine($"--- {name}");
@@ -115,9 +120,13 @@ internal sealed class Bench : IDisposable
         Say(outcome.Terminate && outcome.Content == EmergencyStop.StoppedText, $"two presses of Escape stop the typing: {outcome.Content}");
         Say(pulled != 0 && ended - pulled < Stopwatch.Frequency / 20, $"the tool ended {(ended - pulled) * 1000.0 / Stopwatch.Frequency:0.0} ms after the stop was pulled");
         await Task.Delay(500);
-        var before = Desktop.Glance(Desktop.Focused()!.Bounds);
+        // Counted where the program says what it holds, and seen where it does not.
+        int? Typed() => Desktop.Controls(Desktop.Focused()!).FirstOrDefault(c => c.Kind == ControlKind.Field && c.Focused)?.Value?.Count(c => c == 'x');
+        var (before, count) = (Desktop.Glance(Desktop.Focused()!.Bounds), Typed());
         await Task.Delay(1000);
-        Say(!Desktop.Glance(Desktop.Focused()!.Bounds).DiffersFrom(before), "nothing more is typed after it");
+        var (moved, after) = (Desktop.Glance(Desktop.Focused()!.Bounds).DiffersFrom(before), Typed());
+        Note($"{count} characters half a second after the stop, {after} a second later; the picture {(moved ? "changed" : "is the same")}; in front: {Desktop.Focused()?.Title}");
+        Say(count is null ? !moved : count == after, "nothing more is typed after it");
         Say(told != 0, "the harness was told");
         Say((await Hands.PressAsync(call, "Enter", default)).Terminate, "the stopped turn stays refused");
         Say(!(await Hands.PressAsync(Ask(), "Ctrl+Z", default)).Terminate, "a new instruction works");

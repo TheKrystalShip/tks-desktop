@@ -27,5 +27,7 @@ public enum ControlKind
 /// <param name="Selected">Whether it is chosen among those beside it.</param>
 /// <param name="On">Whether it is ticked or switched on; null for what is never either.</param>
 /// <param name="Value">What a field holds; null when it has no value or keeps it secret.</param>
+/// <param name="Opens">Whether it does something more than being selected, as a file in a list opens.</param>
 public sealed record ControlInfo(
-    string Name, ControlKind Kind, Area Area, bool Enabled = true, bool Focused = false, bool Selected = false, bool? On = null, string? Value = null);
+    string Name, ControlKind Kind, Area Area, bool Enabled = true, bool Focused = false, bool Selected = false, bool? On = null, string? Value = null,
+    bool Opens = false);

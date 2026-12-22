@@ -100,7 +100,7 @@ public class ClickByNameTests
     private static FolderWindow Folder(Bench bench)
     {
         var window = bench.Desktop.Put("tester", "explorer", Place);
-        var folder = A("Documents", ControlKind.Item, 120, 150, 300);
+        var folder = A("Documents", ControlKind.Item, 120, 150, 300) with { Opens = true };
         bench.Desktop.Says[window.Id] = [folder, A("Pictures", ControlKind.Item, 120, 180, 300)];
         bench.Desktop.OnInput = what =>
         {
@@ -218,6 +218,22 @@ public class ClickByNameTests
 
         bench.Desktop.Log.Should().Equal("open Notepad", "bring Untitled - Notepad");
         toast.Shell.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task What_is_only_ever_selected_is_not_said_to_be_unopened()
+    {
+        using var bench = new Bench();
+        var window = bench.Desktop.Put("Settings", "settings", Place);
+        bench.Desktop.Says[window.Id] = [A("Dark", ControlKind.Item, 120, 150)];
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = _ =>
+        {
+            bench.Desktop.Says[window.Id] = [A("Dark", ControlKind.Item, 120, 150) with { Selected = true }];
+            bench.Desktop.Shade = 60;
+        };
+
+        (await Click(bench, call, "Dark")).Content.Should().StartWith("Clicked 'Dark'. It is selected now.");
     }
 
     [Fact]

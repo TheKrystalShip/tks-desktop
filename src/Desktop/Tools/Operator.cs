@@ -105,7 +105,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             _selected = null;
             var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
             // One click has selected it already, so whoever clicks it once more wants it open.
-            if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true } } && clicked.Called == before)
+            if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == before)
                 (count, done) = (2, "Double-clicked.");
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
@@ -125,7 +125,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             {
                 if (clicked is null)
                     return null;
-                if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true })
+                if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true, Opens: true })
                     _selected = clicked.Called;
                 return Came(clicked, now, count, done);
             });
@@ -181,7 +181,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         return now.Again(clicked)?.Control switch
         {
             { On: { } on } => $"{verb} It is {(on ? "on" : "off")} now.",
-            { Kind: ControlKind.Item, Selected: true } when count == 1 => $"{verb} It is selected, and not opened: one click only selects it.",
+            { Kind: ControlKind.Item, Selected: true, Opens: true } when count == 1 => $"{verb} It is selected, and not opened: one click only selects it.",
             { Selected: true } => $"{verb} It is selected now.",
             { Kind: ControlKind.Field, Focused: true } => $"{verb} It has the cursor.",
             _ => verb,

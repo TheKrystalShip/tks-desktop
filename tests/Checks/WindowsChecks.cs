@@ -120,7 +120,7 @@ internal static class WindowsChecks
         });
 
         await b.BubbleAsync();
-        await b.StopAsync(call => b.See("switch-notepad", b.Hands.SwitchAsync(call, "notepad", default)));
+        await b.StopAsync(call => b.See("open-notepad", b.Hands.OpenAsync(call, "Notepad", default)));
         await PowerShell("Stop-Process -Name notepad,SystemSettings -Force -ErrorAction SilentlyContinue");
     }
 
