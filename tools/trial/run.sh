@@ -54,6 +54,7 @@ ssh "${opts[@]}" -N -R "$port:127.0.0.1:$port" tester@127.0.0.1 </dev/null & pid
     for name in $(compgen -e); do unset "$name" 2>/dev/null || true; done
     export PATH="$path" USER="$user" HOME="$root/home"; mkdir -p "$HOME"
     export Harness__Listen="http://127.0.0.1:$port" Llm__Endpoint="$endpoint" Llm__LlamaCpp__ApiKey="$key" Llm__Family=gemma4 Llm__Variant=12b
+    export Harness__Tools__Defaults__monitor=false # as beside the agent on a person's computer
     export Assistant__Agents__desktop__Name="This computer" Assistant__Agents__desktop__Command=ssh
     i=0; for a in "${opts[@]}" "${reach[@]}"; do export "Assistant__Agents__desktop__Arguments__$i=$a"; i=$((i + 1)); done
     cd "$bin"; exec ./tks-assistant
