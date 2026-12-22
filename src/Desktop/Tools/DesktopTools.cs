@@ -33,7 +33,9 @@ public sealed record ScrollArgs(
     [property: Description("up or down.")] string Direction,
     [property: Description("How far: 3 is a few lines, 10 about a page.")] int Amount);
 
-public sealed record TypeArgs([property: Description("The text. A line break presses Enter.")] string Text);
+public sealed record TypeArgs(
+    [property: Description("The text. A line break presses Enter.")] string Text,
+    [property: Description("The field to type in, by its name in the on_screen list. Leave it out to type where the cursor is.")] string? Field = null);
 
 public sealed record KeysArgs([property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+F4.")] string Keys);
 
@@ -147,11 +149,11 @@ internal sealed partial class ScrollTool : AgentTool<ScrollArgs>
 }
 
 [AgentTool("type_text", ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 12, Title = "Type")]
-[Description("Types text where the cursor is.")]
+[Description("Types text into a field, or where the cursor is.")]
 internal sealed partial class TypeTextTool : AgentTool<TypeArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(TypeArgs args, ToolContext context) =>
-        await context.Operator().TypeAsync(context.Call, args.Text, context.CancellationToken);
+        await context.Operator().TypeAsync(context.Call, args.Text, args.Field, context.CancellationToken);
 }
 
 [AgentTool("press_keys", ToolClass.Write, Parallel = false, Replay = false, Order = 13, Title = "Press {keys}")]

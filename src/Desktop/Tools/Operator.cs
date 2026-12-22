@@ -43,6 +43,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // The action that last left the screen as it was, until one is made that does not.
     private string? _didNothing;
 
+    // What one click last selected, until another action.
+    private string? _selected;
+
     // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and a glance at it then.
     private sealed record View(Area Area, WindowInfo? Window, Frame Seen);
 
@@ -98,7 +101,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         OnScreen.Thing? clicked = null;
         return ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
+            var before = _selected;
+            _selected = null;
             var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
+            // One click has selected it already, so whoever clicks it once more wants it open.
+            if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true } } && clicked.Called == before)
+                (count, done) = (2, "Double-clicked.");
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
             pass.Do(() =>
@@ -113,7 +121,14 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             });
         }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)}",
             $" '{target}' is probably open or chosen already, or is no button. What you look for may be further down the page: scroll with the point on the page's own text."),
-            now => clicked is null ? null : Came(clicked, now, count, done));
+            now =>
+            {
+                if (clicked is null)
+                    return null;
+                if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true })
+                    _selected = clicked.Called;
+                return Came(clicked, now, count, done);
+            });
     }
 
     // Where a click goes: to what has the name, or to the box.
@@ -141,12 +156,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
         if (several.Count > 0)
             throw new NotDone($"{several.Count} things here are called '{target}', so none was clicked: {string.Join("; ", several.Take(10).Select(t => t.Called))}. Name one of them as it stands here.");
+        var like = names.Find(target).Like;
         if (at is not var (x, y))
-            throw new NotDone($"Nothing on the screen is called '{target}', so nothing was clicked. Name it as the list under the newest picture does; what the list does not hold takes box_2d too.");
+            throw new NotDone($"Nothing on the screen is called '{target}', so nothing was clicked.{Alike(like)} Name it as the list under the newest picture does; what the list does not hold takes box_2d too.");
         if (names.At(x, y) is { } there)
-            throw new NotDone($"Nothing on the screen is called '{target}', and what stands at that box is '{there.Called}', so nothing was clicked.");
+            throw new NotDone($"Nothing on the screen is called '{target}', and what stands at that box is '{there.Called}', so nothing was clicked.{Alike(like)}");
         return (x, y);
     }
+
+    private static string Alike(IReadOnlyList<OnScreen.Thing> like) => like.Count == 0 ? "" : $" There is {string.Join(", ", like.Take(6).Select(t => $"'{t.Called}'"))}.";
 
     // The middle of a thing; of a line of a list, which may run far past its words, near its start.
     private static (int X, int Y) Middle(ControlInfo control)
@@ -220,16 +238,22 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // ---- the keyboard --------------------------------------------------------------------------
 
-    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Types where the keyboard is, or into the field called <paramref name="field"/>: what a field of one line held is typed over, and
+    /// a longer one is typed on where the click puts the cursor.
+    /// </summary>
+    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, CancellationToken cancellationToken) =>
         ActAsync(call, "Typed it.", cancellationToken, async (pass, token) =>
         {
             if (text.Length == 0)
                 throw new NotDone("There is no text to type.");
             if (text.Length > MostText)
                 throw new NotDone($"That is {text.Length} characters, and one call types at most {MostText}. Type it in parts.");
+            if (!string.IsNullOrWhiteSpace(field))
+                await EnterAsync(pass, field, token);
             var into = Front();
             if (into is null or { Shell: true })
-                throw new NotDone("No window has the focus, so the text would go nowhere. Click where it belongs first.");
+                throw new NotDone("No window has the focus, so the text would go nowhere. Bring its window forward with switch_window first.");
 
             var typed = 0;
             foreach (var rune in text.ReplaceLineEndings("\n").EnumerateRunes())
@@ -252,7 +276,43 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 typed++;
                 await Task.Delay(BetweenCharacters, clock, token);
             }
+        }, came: now => now.WithKeyboard is not { } at ? null
+            : at.Control.Kind == ControlKind.Field ? $"Typed it into '{at.Called}'."
+            : at.Control.Kind == ControlKind.Text ? null
+            : $"Typed it, but the keyboard is at '{at.Called}', which is no field.");
+
+    // Puts the cursor in a field, on all it holds when that is one line.
+    private async Task EnterAsync(EmergencyStop.Pass pass, string field, CancellationToken token)
+    {
+        const int oneLine = 48;
+        OnScreen.Thing? found = null;
+        var (x, y) = await PlaceAsync(field, null, it => found = it, token);
+        if (found is not { Control: { Kind: ControlKind.Field or ControlKind.Choice } control })
+            throw new NotDone($"'{field}' is no field, so nothing was typed.");
+        if (!control.Focused)
+        {
+            pass.Do(() => desktop.MoveTo(x, y));
+            await Task.Delay(Hover, clock, token);
+            pass.Do(() =>
+            {
+                desktop.MoveTo(x, y);
+                Allowed(desktop.At(x, y));
+                desktop.Click(MouseButton.Left, 1);
+            });
+            await Task.Delay(Poll, clock, token);
+        }
+
+        if (string.IsNullOrEmpty(control.Value) || control.Area.Height > oneLine * MonitorAt(control.Area).Scale)
+            return;
+        pass.Do(() =>
+        {
+            Allowed(desktop.Focused());
+            desktop.Key("ctrl", true);
+            desktop.Key("a", true);
+            desktop.Key("a", false);
+            desktop.Key("ctrl", false);
         });
+    }
 
     public Task<ToolOutcome> PressAsync(CallMeta call, string keys, CancellationToken cancellationToken) =>
         ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
@@ -349,10 +409,19 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (offLimits.ReasonToOpen(program) is { } reason)
                 throw new NotDone(reason);
             var before = desktop.Focused()?.Id;
+            var open = desktop.Windows().Select(w => w.Id).ToHashSet();
             pass.Check();
             if (!await Task.Run(() => desktop.Open(program), token))
                 throw new NotDone($"There is no program called '{program}' on this computer. {Installed()}");
-            await UntilAsync(() => desktop.Focused() is { Shell: false } now && now.Id != before, OpensWithin, token);
+            // Its window may open behind a notification, which has the keyboard then.
+            WindowInfo? New() => desktop.Windows().FirstOrDefault(w => !open.Contains(w.Id) && !w.Minimized);
+            await UntilAsync(() => desktop.Focused() is { Shell: false } now ? now.Id != before : New() is not null, OpensWithin, token);
+            if (desktop.Focused() is null or { Shell: true } && New() is { } hidden)
+            {
+                pass.Check();
+                desktop.Bring(hidden);
+                await UntilAsync(() => desktop.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
+            }
         }, new Vain($"open {program}", " It has shown no window yet: wait for it before opening it again."));
 
     // The menu's programs the agent may open, as many as a small model reads without losing its place.
@@ -395,7 +464,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
-                (_turn, _view, _didNothing) = (call.TurnId, null, null);
+                (_turn, _view, _didNothing, _selected) = (call.TurnId, null, null, null);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));

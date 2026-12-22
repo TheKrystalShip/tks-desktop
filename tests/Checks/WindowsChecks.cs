@@ -27,7 +27,7 @@ internal static class WindowsChecks
             var opened = await b.See("open", b.Hands.OpenAsync(call, "Notepad", default));
             b.Say(b.Desktop.Focused()?.Program == "notepad", $"Notepad is in front (it is {b.Desktop.Focused()?.Program})");
             const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, default));
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, default));
             b.Say(typed.Pictures.Count == 1, "typing changed the screen");
             await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
             await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
@@ -114,7 +114,7 @@ internal static class WindowsChecks
 
             await Task.Delay(2000);
             await b.See("switch-cmd", b.Hands.SwitchAsync(call, "cmd", default));
-            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", default));
+            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, default));
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
             await PowerShell("Stop-Process -Name cmd -Force");
         });

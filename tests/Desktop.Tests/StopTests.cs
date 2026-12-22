@@ -18,7 +18,7 @@ public class StopTests
         // Pulled while the character is on its way, which is the soonest it can land.
         bench.Desktop.OnInput = what => { if (what.StartsWith("type ", StringComparison.Ordinal) && ++typed == 5) bench.Stop.Pull(); };
 
-        var outcome = await bench.Hands.TypeAsync(bench.Ask(), new string('a', 4000), default);
+        var outcome = await bench.Hands.TypeAsync(bench.Ask(), new string('a', 4000), null, default);
 
         (outcome.Terminate, outcome.Content).Should().Be((true, EmergencyStop.StoppedText));
         typed.Should().Be(5);

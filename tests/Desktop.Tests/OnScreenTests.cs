@@ -63,7 +63,6 @@ public class OnScreenTests
     [InlineData("Save As button", "Save As...")]
     [InlineData("Pictures", "Pictures (pinned)")]
     [InlineData("Refresh", "Refresh \"Quick access\" (F5)")]
-    [InlineData("site information", "View site information")]
     public void A_name_is_found_as_a_person_says_it(string said, string meant)
     {
         var screen = OnScreen.Of(
@@ -76,15 +75,17 @@ public class OnScreenTests
     }
 
     [Theory]
-    [InlineData("3")]
+    [InlineData("4")]
     [InlineData("Save")]
+    [InlineData("Don't")]
     [InlineData("ave As")]
     [InlineData("")]
     public void What_is_not_there_is_not_guessed(string said)
     {
-        var screen = OnScreen.Of([A("Three", ControlKind.Button, 0, 0), A("Autosaved", ControlKind.Button, 0, 50), A("F3", ControlKind.Button, 0, 90)], Window);
+        var screen = OnScreen.Of([A("Three", ControlKind.Button, 0, 0), A("Autosaved", ControlKind.Button, 0, 50), A("F4", ControlKind.Button, 0, 90), A("Don't Save", ControlKind.Button, 0, 130), A("Save as type:", ControlKind.Choice, 0, 170)], Window);
 
-        screen.Find(said).Should().BeEquivalentTo(new OnScreen.Found(null, []));
+        screen.Find(said).One.Should().BeNull();
+        screen.Find(said).Several.Should().BeEmpty();
     }
 
     [Fact]
@@ -111,5 +112,28 @@ public class OnScreenTests
     public void What_the_window_does_not_show_is_not_there()
     {
         OnScreen.Of([A("Below", ControlKind.Link, 0, 900)], Window).IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_name_that_is_part_of_others_finds_none_and_says_which_they_are()
+    {
+        var screen = OnScreen.Of([A("Don't Save", ControlKind.Button, 0, 0), A("Save as type:", ControlKind.Choice, 0, 50), A("Autosaved", ControlKind.Button, 0, 90)], Window);
+
+        screen.Find("Save").Like.Select(t => t.Called).Should().Equal("Don't Save", "Save as type:");
+    }
+
+    [Theory]
+    [InlineData("3", "Three")]
+    [InlineData("×", "Multiply by")]
+    public void A_key_is_found_by_its_sign(string said, string meant)
+    {
+        OnScreen.Of([A("Three", ControlKind.Button, 0, 0), A("Multiply by", ControlKind.Button, 0, 50)], Window).Find(said).One!.Called.Should().Be(meant);
+    }
+
+    [Fact]
+    public void A_field_and_the_words_before_it_are_one_thing()
+    {
+        OnScreen.Of([A("File name:", ControlKind.Text, 0, 0), A("File name:", ControlKind.Field, 100, 0) with { Value = "*.txt" }], Window).List()
+            .Should().Be("\n<on_screen>\nFields: File name: = \"*.txt\"\n</on_screen>");
     }
 }

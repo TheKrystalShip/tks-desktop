@@ -62,10 +62,10 @@ public class ClickByNameTests
         Calculator(bench);
         var call = await bench.LookedAsync();
 
-        (await Click(bench, call, "3")).Content.Should().Contain("Nothing on the screen is called '3'");
+        (await Click(bench, call, "4")).Content.Should().Contain("Nothing on the screen is called '4'");
         bench.Reads();
         // The box around the middle of Seven.
-        (await Click(bench, call, "3", [250, 0, 350, 100])).Content.Should().Contain("what stands at that box is 'Seven'");
+        (await Click(bench, call, "4", [250, 0, 350, 100])).Content.Should().Contain("what stands at that box is 'Seven'");
 
         Clicks(bench).Should().Be(0);
     }
@@ -96,29 +96,128 @@ public class ClickByNameTests
         Clicks(bench).Should().Be(1);
     }
 
+    // A list that selects what is clicked, as File Explorer does.
+    private static FolderWindow Folder(Bench bench)
+    {
+        var window = bench.Desktop.Put("tester", "explorer", Place);
+        var folder = A("Documents", ControlKind.Item, 120, 150, 300);
+        bench.Desktop.Says[window.Id] = [folder, A("Pictures", ControlKind.Item, 120, 180, 300)];
+        bench.Desktop.OnInput = what =>
+        {
+            if (!what.StartsWith("click", StringComparison.Ordinal)) return;
+            bench.Desktop.Says[window.Id] = [folder with { Selected = true }, A("Pictures", ControlKind.Item, 120, 180, 300)];
+            bench.Desktop.Shade += 40;
+        };
+        return new(window, folder);
+    }
+
+    private sealed record FolderWindow(WindowInfo Window, ControlInfo Folder);
+
     [Fact]
     public async Task One_click_on_a_folder_says_that_it_is_selected_and_not_opened()
     {
         using var bench = new Bench();
-        var window = bench.Desktop.Put("tester", "explorer", Place);
-        var folder = A("Documents", ControlKind.Item, 120, 150, 300);
-        bench.Desktop.Says[window.Id] = [folder];
+        Folder(bench);
         var call = await bench.LookedAsync();
-        bench.Desktop.OnInput = what =>
-        {
-            if (!what.StartsWith("click", StringComparison.Ordinal)) return;
-            bench.Desktop.Says[window.Id] = [folder with { Selected = true }];
-            bench.Desktop.Shade = 60;
-        };
 
-        var once = await Click(bench, call, "Documents");
-        bench.Reads();
-        var again = await Click(bench, call, "Documents");
+        (await Click(bench, call, "Documents")).Content.Should().StartWith("Clicked 'Documents'. It is selected, and not opened: one click only selects it.");
 
-        once.Content.Should().StartWith("Clicked 'Documents'. It is selected, and not opened: one click only selects it.");
-        again.Content.Should().StartWith("Clicked 'Documents'. It is selected, and not opened").And.Contain("The screen did not change.");
         // Near the start of its line, not in the empty middle of it.
         bench.Desktop.Log.Should().Contain("move 180,160");
+    }
+
+    [Fact]
+    public async Task Clicking_once_more_what_a_click_selected_opens_it()
+    {
+        using var bench = new Bench();
+        Folder(bench);
+        var call = await bench.LookedAsync();
+
+        await Click(bench, call, "Documents");
+        bench.Reads();
+        (await Click(bench, call, "Documents")).Content.Should().StartWith("Double-clicked 'Documents'.");
+
+        bench.Desktop.Log.Where(l => l.StartsWith("click", StringComparison.Ordinal)).Should().Equal("click Left x1", "click Left x2");
+    }
+
+    [Fact]
+    public async Task What_was_selected_before_the_agent_clicked_it_is_clicked_once()
+    {
+        using var bench = new Bench();
+        var (window, folder) = Folder(bench);
+        bench.Desktop.Says[window.Id] = [folder with { Selected = true }];
+        var call = await bench.LookedAsync();
+
+        await Click(bench, call, "Documents");
+
+        bench.Desktop.Log.Should().Contain("click Left x1").And.NotContain("click Left x2");
+    }
+
+    private static WindowInfo SaveAs(Bench bench, int height = 20)
+    {
+        var window = bench.Desktop.Put("Save As", "notepad", Place);
+        bench.Desktop.Says[window.Id] = [A("Documents", ControlKind.Item, 120, 120) with { Focused = true }, A("File name:", ControlKind.Field, 200, 200, 100, height) with { Value = "*.txt" }];
+        return window;
+    }
+
+    [Fact]
+    public async Task Text_goes_into_the_field_that_is_named_over_what_its_one_line_held()
+    {
+        using var bench = new Bench();
+        SaveAs(bench);
+        var call = await bench.LookedAsync();
+
+        await bench.Hands.TypeAsync(call, "ab", "File name", default);
+
+        bench.Desktop.Log.Should().Equal("move 250,210", "move 250,210", "click Left x1", "ctrl down", "a down", "a up", "ctrl up", "type a", "type b");
+    }
+
+    [Fact]
+    public async Task A_field_of_many_lines_keeps_what_it_holds()
+    {
+        using var bench = new Bench();
+        SaveAs(bench, height: 90);
+        var call = await bench.LookedAsync();
+
+        await bench.Hands.TypeAsync(call, "ab", "File name", default);
+
+        bench.Desktop.Log.Should().NotContain("ctrl down").And.Contain("type b");
+    }
+
+    [Fact]
+    public async Task Text_typed_where_no_field_has_the_keyboard_says_where_it_went()
+    {
+        using var bench = new Bench();
+        SaveAs(bench);
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = _ => bench.Desktop.Shade = 60;
+
+        (await bench.Hands.TypeAsync(call, "ab", null, default)).Content.Should().StartWith("Typed it, but the keyboard is at 'Documents', which is no field.");
+    }
+
+    [Fact]
+    public async Task Only_a_field_is_typed_in()
+    {
+        using var bench = new Bench();
+        SaveAs(bench);
+        var call = await bench.LookedAsync();
+
+        (await bench.Hands.TypeAsync(call, "ab", "Documents", default)).Content.Should().Contain("is no field, so nothing was typed");
+        bench.Desktop.Log.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_program_that_opens_behind_a_notification_is_brought_forward()
+    {
+        using var bench = new Bench();
+        var toast = bench.Desktop.Put("New notification", "shellexperiencehost", new Area(800, 600, 200, 100), shell: true);
+        bench.Desktop.Installed["Notepad"] = new WindowInfo(9, "Untitled - Notepad", "notepad", "Notepad", Place);
+        bench.Desktop.Behind = true;
+
+        (await bench.Hands.OpenAsync(bench.Ask(), "Notepad", default)).Content.Should().Contain("the window in front, 'Untitled - Notepad'");
+
+        bench.Desktop.Log.Should().Equal("open Notepad", "bring Untitled - Notepad");
+        toast.Shell.Should().BeTrue();
     }
 
     [Fact]

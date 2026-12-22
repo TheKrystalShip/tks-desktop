@@ -19,6 +19,14 @@ internal sealed class OnScreen
     // What a person adds to a name to say what sort of thing it is.
     private static readonly string[] Sorts = ["button", "folder", "file", "link", "icon", "tab", "field", "box", "menu", "key", "item", "option", "checkbox"];
 
+    // The keys a person says by their sign, and a program by its word.
+    private static readonly Dictionary<string, string[]> Signs = new()
+    {
+        ["0"] = ["zero"], ["1"] = ["one"], ["2"] = ["two"], ["3"] = ["three"], ["4"] = ["four"], ["5"] = ["five"], ["6"] = ["six"], ["7"] = ["seven"],
+        ["8"] = ["eight"], ["9"] = ["nine"], ["+"] = ["plus"], ["-"] = ["minus"], ["−"] = ["minus"], ["×"] = ["multiply by", "multiply", "times"],
+        ["*"] = ["multiply by", "multiply", "times"], ["÷"] = ["divide by", "divide"], ["/"] = ["divide by", "divide"], ["="] = ["equals"], ["%"] = ["percent"],
+    };
+
     private readonly List<Thing> _things = [];
 
     private OnScreen() { }
@@ -27,7 +35,11 @@ internal sealed class OnScreen
     public sealed record Thing(string Called, ControlInfo Control);
 
     /// <summary>What a name was found to mean: one thing, or several, or none.</summary>
-    public sealed record Found(Thing? One, IReadOnlyList<Thing> Several);
+    public sealed record Found(Thing? One, IReadOnlyList<Thing> Several)
+    {
+        /// <summary>When nothing has the name, what has it as a part of its own.</summary>
+        public IReadOnlyList<Thing> Like { get; init; } = [];
+    }
 
     public static OnScreen Nothing { get; } = new();
 
@@ -39,7 +51,10 @@ internal sealed class OnScreen
         var seen = new List<ControlInfo>();
         foreach (var control in controls)
         {
+            // An older program marks the letter that chooses a thing: &Help.
             var name = OneLine(control.Name, LongestName);
+            if (name.Length > 1 && name[0] == '&')
+                name = name[1..];
             var area = control.Area.Within(shown);
             if (!area.IsEmpty && (name.Length > 0 || control.Kind is ControlKind.Field or ControlKind.Page))
                 seen.Add(control with { Name = name.Length > 0 ? name : "unnamed", Area = area });
@@ -50,7 +65,7 @@ internal sealed class OnScreen
         var usable = seen.Where(c => c.Kind is not (ControlKind.Text or ControlKind.Page)).Distinct().ToList();
         usable.RemoveAll(c => c.Kind == ControlKind.Item && usable.Any(
             other => other.Kind is ControlKind.Link or ControlKind.Button && Holds(c.Area, other.Area) && c.Name.StartsWith(other.Name, StringComparison.Ordinal)));
-        var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => u.Kind != ControlKind.Field && Holds(u.Area, c.Area))).Distinct();
+        var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => Same(u.Name, c.Name) || (u.Kind != ControlKind.Field && Holds(u.Area, c.Area)))).Distinct();
 
         var screen = new OnScreen();
         var all = usable.Concat(words).ToList();
@@ -107,8 +122,8 @@ internal sealed class OnScreen
     };
 
     /// <summary>
-    /// The thing a name means: the name itself, then one with a sort added or a part of it said. Of several, the one nearest
-    /// <paramref name="near"/>.
+    /// The thing a name means: the name itself, or the name without what a person or a program adds to it. A name that is only a
+    /// part of another means nothing here: "Save" is not "Don't Save". Of several, the one nearest <paramref name="near"/>.
     /// </summary>
     public Found Find(string name, (int X, int Y)? near = null)
     {
@@ -120,8 +135,8 @@ internal sealed class OnScreen
             t => Same(t.Control.Name, wanted),
             t => Same(t.Control.Name, bare),
             t => Same(Bare(t.Control.Name), bare),
-            t => bare.Length > 2 && Words(t.Control.Name).StartsWith(Words(bare), StringComparison.OrdinalIgnoreCase),
-            t => bare.Length > 2 && Words(t.Control.Name).Contains(Words(bare), StringComparison.OrdinalIgnoreCase),
+            t => bare.Length > 0 && t.Control.Name.StartsWith(bare, StringComparison.OrdinalIgnoreCase) && t.Control.Name[bare.Length..].TrimStart() is ['(' or '"' or '“', ..],
+            t => Signs.TryGetValue(bare, out var words) && words.Contains(t.Control.Name, StringComparer.OrdinalIgnoreCase),
         ];
         foreach (var way in ways)
         {
@@ -135,12 +150,18 @@ internal sealed class OnScreen
                 return near is { } at ? new Found(found.MinBy(t => Distance(t.Control.Area, at)), []) : new Found(null, found);
         }
 
-        return new Found(null, []);
+        return new Found(null, [])
+        {
+            Like = bare.Length < 2 ? [] : [.. _things.Where(t => t.Control.Enabled && t.Control.Kind != ControlKind.Text && Words(t.Control.Name).Contains(Words(bare), StringComparison.OrdinalIgnoreCase))],
+        };
     }
 
     /// <summary>The thing that can be used at a point: the smallest, when one stands in another.</summary>
     public Thing? At(int x, int y) =>
         _things.Where(t => t.Control.Kind is not (ControlKind.Text or ControlKind.Field) && t.Control.Area.Contains(x, y)).MinBy(t => (long)t.Control.Area.Width * t.Control.Area.Height);
+
+    /// <summary>What has the keyboard, when its program says.</summary>
+    public Thing? WithKeyboard => _things.FirstOrDefault(t => t.Control.Focused);
 
     /// <summary>The same thing as one of another reading.</summary>
     public Thing? Again(Thing thing) => _things.FirstOrDefault(t => t.Called == thing.Called && t.Control.Kind == thing.Control.Kind);
@@ -156,7 +177,7 @@ internal sealed class OnScreen
     // Without the sort said after it, what stands in brackets, and the dots of a command that asks more.
     private static string Bare(string name)
     {
-        var bare = name;
+        var bare = name.Replace("&", "", StringComparison.Ordinal);
         if (bare.EndsWith(')') && bare.LastIndexOf('(') is var open and > 0)
             bare = bare[..open];
         bare = bare.TrimEnd('.', '…', ':', ' ');

@@ -139,7 +139,9 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         return new WindowInfo(
             window,
             Text(Native.GetWindowTextLengthW(window) + 1, (text, length) => Native.GetWindowTextW(window, (char*)text, length)),
-            program, type, BoundsOf(window), Native.IsIconic(window) != 0, above, ShellClasses.Contains(type));
+            program, type, BoundsOf(window), Native.IsIconic(window) != 0, above,
+            // A notification is the shell's too, though it takes the keyboard as a window does.
+            ShellClasses.Contains(type) || program == "shellexperiencehost");
     }
 
     private static string ClassOf(nint window) => Text(256, (text, length) => Native.GetClassNameW(window, (char*)text, length));

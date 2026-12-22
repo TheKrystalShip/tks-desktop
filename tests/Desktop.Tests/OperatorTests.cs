@@ -228,7 +228,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
 
-        await bench.Hands.TypeAsync(bench.Ask(), "a\r\nb", default);
+        await bench.Hands.TypeAsync(bench.Ask(), "a\r\nb", null, default);
 
         bench.Desktop.Log.Should().Equal("type a", "enter down", "enter up", "type b");
     }
@@ -241,7 +241,7 @@ public class OperatorTests
         var other = new WindowInfo(99, "Chat with Ana", "chat", "Window", new Area(0, 0, 300, 300));
         bench.Desktop.OnInput = what => { if (what == "type c") bench.Desktop.Focus(other); };
 
-        var outcome = await bench.Hands.TypeAsync(bench.Ask(), "abcdef", default);
+        var outcome = await bench.Hands.TypeAsync(bench.Ask(), "abcdef", null, default);
 
         outcome.Content.Should().Contain("after 3 characters");
         bench.Desktop.Log.Should().Equal("type a", "type b", "type c");
@@ -264,7 +264,7 @@ public class OperatorTests
         ToolOutcome[] outcomes =
         [
             await Click(bench, call, 500, 500),
-            await bench.Hands.TypeAsync(call, "hello", default),
+            await bench.Hands.TypeAsync(call, "hello", null, default),
             await bench.Hands.PressAsync(call, "Enter", default),
             await bench.Hands.ScrollAsync(call, 500, 500, "down", 3, default),
         ];
@@ -282,7 +282,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put(title, program);
 
-        (await bench.Hands.TypeAsync(bench.Ask(), "a", default)).IsError.Should().BeFalse();
+        (await bench.Hands.TypeAsync(bench.Ask(), "a", null, default)).IsError.Should().BeFalse();
     }
 
     [Fact]

@@ -37,8 +37,12 @@ if [[ "$system" == windows ]]; then
     # Only a program of the signed-in session sees its desktop, so one runs there and lends the agent to the connection.
     win "schtasks /Create /F /TN serve /SC ONCE /ST 00:00 /IT /RL LIMITED /TR \"C:\\trial\\desktop-checks.exe serve $agent_port C:\\trial\\tks-desktop.exe\" & schtasks /Run /TN serve" >/dev/null 2>&1
     reach=(-W "127.0.0.1:$agent_port" tester@127.0.0.1)
+    # The windows of File Explorer are closed from the signed-in session, the only one that sees them.
+    printf '(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }\r\n' > "$root/close.ps1"
+    scp -q "${opts[@]/-p/-P}" "$root/close.ps1" tester@127.0.0.1:C:/trial/
+    win 'schtasks /Create /F /TN close-folders /SC ONCE /ST 00:00 /IT /RL LIMITED /TR "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\trial\close.ps1"' >/dev/null 2>&1
     theme='HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-    reset="taskkill /F /IM notepad.exe /IM SystemSettings.exe /IM Calculator.exe /IM cmd.exe /IM msedge.exe & powershell -NoProfile -Command \"(New-Object -ComObject Shell.Application).Windows() | %{\$_.Quit()}\" & del C:\\Users\\tester\\Documents\\shopping* & rmdir /S /Q \"C:\\Users\\tester\\Documents\\Photos 2026\" & reg add $theme /v AppsUseLightTheme /t REG_DWORD /d 1 /f & reg add $theme /v SystemUsesLightTheme /t REG_DWORD /d 1 /f"
+    reset="taskkill /F /IM notepad.exe /IM SystemSettings.exe /IM Calculator.exe /IM cmd.exe /IM msedge.exe /IM ApplicationFrameHost.exe & schtasks /Run /TN close-folders & del C:\\Users\\tester\\Documents\\shopping* & rmdir /S /Q \"C:\\Users\\tester\\Documents\\Photos 2026\" & reg add $theme /v AppsUseLightTheme /t REG_DWORD /d 1 /f & reg add $theme /v SystemUsesLightTheme /t REG_DWORD /d 1 /f"
     state="dir /B C:\\Users\\tester\\Documents & type C:\\Users\\tester\\Documents\\shopping.txt & reg query $theme /v AppsUseLightTheme | findstr Light"
     win 'cd C:\Users\tester\Documents && echo x> budget-2026.txt && echo x> "letter to Ana.txt"' >/dev/null
 else
@@ -62,7 +66,7 @@ ssh "${opts[@]}" -N -R "$port:127.0.0.1:$port" tester@127.0.0.1 </dev/null & pid
     cd "$bin"; exec ./tks-assistant
 ) >"$out/harness.log" 2>&1 & pids+=($!)
 printf -v TRIAL_RESET '%q ' ssh "${opts[@]}" tester@127.0.0.1 "$reset"
-export TRIAL_RESET="$TRIAL_RESET </dev/null; sleep 1"
+export TRIAL_RESET="$TRIAL_RESET </dev/null; sleep 4"
 [[ -z "${state:-}" ]] || { printf -v TRIAL_STATE '%q ' ssh "${opts[@]}" tester@127.0.0.1 "$state"; export TRIAL_STATE="$TRIAL_STATE </dev/null 2>/dev/null"; }
 python3 -Iu "$here/trial.py" "$system" "http://127.0.0.1:$port" "$out" "$@"
 [[ "$system" == linux ]] || scp -q "${opts[@]/-p/-P}" tester@127.0.0.1:C:/trial/agent.log "$out/" 2>/dev/null || true
