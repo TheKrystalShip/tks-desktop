@@ -17,6 +17,8 @@ TASKS = {'windows': {
     'edit': 'Open the file "letter to Ana" in my Documents folder, add the line "See you soon" at the end, and save it.',
     'search': 'Search the web for how tall the Eiffel Tower is and tell me.',
     'missing': 'Open Spotify and play some jazz.',
+    'cookies': 'Open www.bbc.com and tell me the top headline.',
+    'cookies-nl': 'Open www.nu.nl and tell me the top headline.',
 }, 'linux': {
     'editor': 'Open the text editor and type the sentence "The assistant was here." into it. Then close it without saving.',
     'files': 'Open the file manager, go to the Documents folder, and tell me the names of the files in it.',

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- A page that asks about cookies is told no, or only the necessary ones.
+
 ## 0.5.0
 
 - **On Windows, what is on the screen comes with its picture by name**, as `<on_screen>`: the buttons, items, fields and words the
