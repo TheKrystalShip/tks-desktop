@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Built on `TheKrystalShip.Agent.Mcp.Core` 1.6.0, the one Harness 19.8 is released with. What the agent does is the same.
+
 ## 0.5.1
 
 - A page that asks about cookies is told no, where it offers that. Where refusing is behind a settings button, the agent is told to
