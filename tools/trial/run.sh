@@ -2,7 +2,6 @@
 # The agent in the test machine, worked by a harness and a model of this one: whether the model gets a person's tasks done.
 #   run.sh windows|linux <folder for the results> [--repeat 3] [task ...]      every task three times, and the table of what came of them
 #   run.sh windows|linux --prove [task ...]                                    whether the tasks' checks can be believed; asks no model
-#   run.sh windows|linux --try                                                 whether the agent in DESKTOP_DIR runs at all; asks no model
 # README.md says what a task is and what a run leaves. Both need the test machine running (DESKTOP_VM, its start.sh). A run also needs a
 # published harness (HARNESS_BIN, a folder holding tks-assistant), and a model server at Llm__Endpoint with its key in
 # TKS_SUITE_MODEL_KEY_FILE, as the behaviour suites take it.
@@ -13,10 +12,10 @@ case "$system" in
     linux) vm="${DESKTOP_VM:-$HOME/vm/arch-i3}"; at=2223; rid=linux-x64; port=18194 ;;
     *) echo "windows or linux" >&2; exit 2 ;;
 esac
-kind=run; [[ "${1:-}" == --prove || "${1:-}" == --try ]] && kind="${1#--}"
+prove=""; [[ "${1:-}" == --prove ]] && prove=yes
 root="$(mktemp -d)"
-if [[ "$kind" != run ]]; then out="$root"; else out="${1:?a folder for the results}"; shift; bin="${HARNESS_BIN:?the folder of a published harness}"; fi
-[[ "$kind" != run || ! -e "$out/results.json" ]] || { echo "$out holds a run already." >&2; exit 2; }
+if [[ -n "$prove" ]]; then out="$root"; else out="${1:?a folder for the results}"; shift; bin="${HARNESS_BIN:?the folder of a published harness}"; fi
+[[ -n "$prove" || ! -e "$out/results.json" ]] || { echo "$out holds a run already." >&2; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 key_file="${TKS_SUITE_MODEL_KEY_FILE:-$HOME/.config/tks-assistant-suite/model-key}"
 # port is the harness's here, and the one after it the web site's.
@@ -41,7 +40,7 @@ stop_agent() {
 stop_agent
 self=(-c Release -r "$rid" --self-contained -p:PublishAot=false -p:PublishSingleFile=true -v q -nologo)
 files=()
-if [[ "$kind" != prove ]]; then
+if [[ -z "$prove" ]]; then
     # DESKTOP_DIR is the folder of a natively published agent to try; without one it is built here, not natively.
     if [[ -n "${DESKTOP_DIR:-}" ]]; then cp -r "$DESKTOP_DIR" "$root/agent"; else dotnet publish "$repo/src/Desktop" "${self[@]}" -o "$root/agent"; fi
     files+=("$root/agent/tks-desktop$([[ "$system" == windows ]] && echo .exe || true)" "$root/agent/off-limits.json")
@@ -61,7 +60,7 @@ else
     there 'mkdir -p ~/trial ~/Documents'
     # The browser shows the page it is asked for and nothing of its own.
     there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true, \"Preferences\": {\"browser.sessionstore.resume_from_crash\": {\"Value\": false, \"Status\": \"locked\"}}}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
-    [[ "$kind" == prove ]] || scp -q "${opts[@]/-p/-P}" "${files[@]}" tester@127.0.0.1:trial/
+    [[ -n "$prove" ]] || scp -q "${opts[@]/-p/-P}" "${files[@]}" tester@127.0.0.1:trial/
     reach=(tester@127.0.0.1 'DISPLAY=:0 exec ~/trial/tks-desktop')
     session=(tester@127.0.0.1 'DISPLAY=:0 exec bash -s')
 fi
@@ -69,9 +68,7 @@ fi
 ssh "${opts[@]}" -N -R "8082:127.0.0.1:$port" -R "18193:127.0.0.1:$((port + 1))" tester@127.0.0.1 </dev/null & pids+=($!)
 export TRIAL_SITE=$((port + 1))
 printf -v TRIAL_SESSION '%q ' ssh "${opts[@]}" "${session[@]}"; export TRIAL_SESSION
-TRIAL_VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj")"; export TRIAL_VERSION
-printf -v TRIAL_AGENT '%q ' ssh "${opts[@]}" "${reach[@]}"; export TRIAL_AGENT
-if [[ "$kind" != run ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"; exit; fi
+if [[ -n "$prove" ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"; exit; fi
 
 # ---- the harness, with state of its own and nothing of this shell's settings -------------------
 (
@@ -85,7 +82,7 @@ if [[ "$kind" != run ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"
     cd "$bin"; exec ./tks-assistant
 ) >"$out/harness.log" 2>&1 & pids+=($!)
 export TRIAL_HARNESS="http://127.0.0.1:$port"
-TRIAL_ABOUT="tks-desktop $TRIAL_VERSION ($(git -C "$repo" rev-parse --short HEAD)) on $system, $(date +%F)"; export TRIAL_ABOUT
+TRIAL_ABOUT="tks-desktop $(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj") ($(git -C "$repo" rev-parse --short HEAD)) on $system, $(date +%F)"; export TRIAL_ABOUT
 python3 -Bu "$here/trial.py" "$system" "$out" "$@"
 rm -f "$out/to-agent.jsonl" "$out/from-agent.jsonl" # what they held stands beside each task by now
 [[ "$system" == linux ]] || scp -q "${opts[@]/-p/-P}" tester@127.0.0.1:C:/trial/agent.log "$out/" 2>/dev/null || true

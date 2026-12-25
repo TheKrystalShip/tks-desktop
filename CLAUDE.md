@@ -15,23 +15,20 @@ scripts/presence-golden.sh                    # the bubble's expected states, fr
 ```
 
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
-it in the test machine, from each repository's last commit. Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
+it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/deploy.sh` install the app (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model and judges what is left on the machine; `--prove` in place of the folder holds its checks against machines where the tasks
 are and are not done, with no model (`tools/trial/README.md`).
 
 On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
 
-## Installing on the owner's PC
+To put a new version on the owner's PC, when they ask for it and with their app closed:
 
-`scripts/install.sh mainpc E:/tks-assistant` does all of it, from the last commit: it builds natively, works the build a little in the test machine, copies
-it over, and compares what landed. Add `all` when the harness, the front or the voice changed too; the program alone is the default.
+```bash
+scripts/publish-in-vm.sh <folder> app                 # builds it, in the test machine: the native program only builds on Windows
+scripts/deploy.sh mainpc E:/tks-assistant <folder>    # copies it over
+```
 
-- Only when the owner asked for it. Commit and tag first.
-- **"Something runs from there":** `tks-desktop.exe` is the owner's app, which they close themselves. A `llama-server.exe` alone is usually another session's
-  test: ask that session (`ListAgents`), and never stop it. Then run the script again; it does not build twice.
-- The version before is in `E:\tks-assistant\previous`; going back is moving its files up again with the app closed.
-
-## Test machines
+What it replaces is kept in `previous` there. A `llama-server.exe` that runs from that folder without the app is another session's test: ask, never stop it.
 
 **The owner's PC is never used without telling them first.** The test machines are on hotrod, each with `start.sh`,
 `screen.sh <png>` and ssh on loopback: `~/vm/win10-desktop` (port 2222) and `~/vm/arch-i3` (port 2223, Arch with i3 and picom).

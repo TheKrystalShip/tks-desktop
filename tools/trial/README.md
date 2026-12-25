@@ -6,10 +6,9 @@ says. It is an evaluation: it asks the real model, takes the graphics card for i
 ```bash
 tools/trial/run.sh windows --prove                             # whether the tasks' checks can be believed; asks no model
 tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
-DESKTOP_DIR=<folder> tools/trial/run.sh windows --try          # whether the agent built there runs and works a program; asks no model
 ```
 
-All need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model
+Both need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model
 server, and has the card to itself through `tks-assistant/tools/suite/alone.sh`:
 
 ```bash

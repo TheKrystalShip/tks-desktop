@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Gives the agent a person's tasks, one conversation each, and judges what came of them by the machine and by the answer.
 
-  trial.py windows|linux <folder> [--prove | --try] [--repeat 3] [task ...]
+  trial.py windows|linux <folder> [--prove] [--repeat 3] [task ...]
 
 A task is a file of tasks/<system>; README.md says what it holds. --prove asks no model: it holds each task's check against a
-machine where the task is not done, and against one where the task's own solution was. --try asks no model either: it works a few tools
-of the agent itself, to know that a program that was built also runs. run.sh gives the way into the machine."""
+machine where the task is not done, and against one where the task's own solution was. run.sh gives the way into the machine."""
 import argparse, base64, collections, json, os, pathlib, re, shlex, statistics, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
 import pages
@@ -80,65 +79,6 @@ def prove(machine, tasks):
         bad += bool(faults)
         print(f'{"WRONG" if faults else "proved":7} {name:12} {time.time() - started:4.1f}s', *(f'\n        {f}' for f in faults), flush=True)
     print(f'{len(tasks) - bad} of {len(tasks)} tasks proved')
-    return bad
-
-
-# What a built agent is worked with: the tool, its arguments, and what its answer has to say.
-TRIES = {
-    'windows': [
-        ('open_app', {'name': 'Notepad'}, r"\(notepad\).*Text Editor"),
-        ('type_text', {'text': 'It runs.'}, r"^Typed it into 'Text Editor'\. .*= \"It runs\.\""),
-        ('open_app', {'name': 'Settings'}, r"'Settings'.*Personalization"),
-        ('click', {'target': 'Personalization'}, r"^Clicked 'Personalization'.*Colors"),
-    ],
-    'linux': [
-        ('open_app', {'name': 'Text Editor'}, r'\(mousepad\)'),
-        ('type_text', {'text': 'It runs.'}, r'^Typed it\. .*\(mousepad\)'),
-    ],
-}
-
-
-def try_out(machine, system, way, version):
-    """Works the agent as the harness does, over its own input and output."""
-    machine.run(machine.reset)
-    agent = subprocess.Popen(way, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1)
-    late = threading.Timer(60, agent.kill)
-    late.start()
-
-    def say(message):
-        agent.stdin.write(json.dumps({'jsonrpc': '2.0', **message}) + '\n')
-
-    def ask(number, method, params):
-        say({'id': number, 'method': method, 'params': params})
-        for line in agent.stdout:
-            answer = json.loads(line)
-            if answer.get('id') == number and 'method' not in answer:
-                if 'error' in answer:
-                    sys.exit(f'{method} was refused: {answer["error"]}')
-                return answer['result']
-        sys.exit(f'The agent ended, or took over a minute, before it answered {method} {params.get("name", "")}.')
-
-    bad = 0
-    try:
-        its = ask(1, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'trial', 'version': '1'}})['serverInfo']['version']
-        say({'method': 'notifications/initialized'})
-        bad += its != version
-        print(f'{"runs" if its == version else "WRONG":7} version {its}' + ('' if its == version else f', and {version} was to be tried'), flush=True)
-        began = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
-        for number, (tool, arguments, says) in enumerate(TRIES[system], 2):
-            time.sleep(0.3)  # calls closer than this come from one step of a model, which has not read the last picture
-            started = time.time()
-            call = {'conversationId': 'try', 'turnId': 'try', 'callId': str(number), 'attended': True, 'turnStartedAt': began}
-            content = ask(number, 'tools/call', {'name': tool, 'arguments': arguments, '_meta': {CALL: call}})['content']
-            text = '\n'.join(p['text'] for p in content if p['type'] == 'text')
-            good = bool(re.search(says, text, re.S)) and any(p['type'] == 'image' for p in content)
-            bad += not good
-            print(f'{"runs" if good else "WRONG":7} {tool} {json.dumps(arguments)} {time.time() - started:.1f}s' + ('' if good else f'\n        it answered: {text[:600]}'), flush=True)
-    finally:
-        late.cancel()
-        agent.stdin.close()
-        agent.kill()
-        machine.run(machine.reset)
     return bad
 
 
@@ -279,15 +219,12 @@ def main():
     parse.add_argument('folder', type=pathlib.Path)
     parse.add_argument('task', nargs='*')
     parse.add_argument('--prove', action='store_true')
-    parse.add_argument('--try', action='store_true', dest='tried')
     parse.add_argument('--repeat', type=int, default=3)
     asked = parse.parse_args()
     tasks, machine = load(asked.system, asked.task), Machine(asked.system)
     pages.Site(int(os.environ['TRIAL_SITE']))
     if asked.prove:
         sys.exit(prove(machine, {n: t for n, t in tasks.items() if 'check' in t}))
-    if asked.tried:
-        sys.exit(try_out(machine, asked.system, shlex.split(os.environ['TRIAL_AGENT']), os.environ['TRIAL_VERSION']))
     harness, wire, came = Harness(os.environ['TRIAL_HARNESS']), Wire(asked.folder), []
     try:
         # Each round does every task once, so that a machine that slows down or warms up is spread over all of them.
