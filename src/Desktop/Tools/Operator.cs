@@ -587,7 +587,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var what = window is not null
             ? $"The picture shows the window in front, {Named(window)}."
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
-        var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).Png();
+        var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
         // A monitor asked for shows more windows than the one that is named.
         var names = monitor is null ? await NamesAsync(cancellationToken) : OnScreen.Nothing;
         before = came?.Invoke(names) ?? before;

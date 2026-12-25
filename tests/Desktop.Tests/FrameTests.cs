@@ -72,4 +72,19 @@ public class FrameTests
                     (frame.Pixels[(y * 5 + x) * 4 + 2], frame.Pixels[(y * 5 + x) * 4 + 1], frame.Pixels[(y * 5 + x) * 4]));
         }
     }
+
+    [Fact]
+    public void A_picture_of_a_busy_screen_is_made_smaller_until_the_harness_takes_it()
+    {
+        // Noise is what a PNG cannot make small.
+        var pixels = new byte[800 * 600 * 4];
+        new Random(1).NextBytes(pixels);
+        var busy = new Frame(800, 600, pixels);
+        busy.Png().Length.Should().BeGreaterThan(1_000_000);
+
+        var picture = busy.PngWithin(1_000_000);
+
+        picture.Length.Should().BeInRange(300_000, 1_000_000);
+        busy.PngWithin(2_000_000).Should().Equal(busy.Png(), "one that fits is left as it is");
+    }
 }

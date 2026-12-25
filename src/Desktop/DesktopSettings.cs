@@ -17,6 +17,11 @@ public sealed record DesktopSettings
     /// <summary><c>TKS_DESKTOP_ACCENT</c>: the bubble's colour, <c>#40A0C0</c>.</summary>
     public (byte R, byte G, byte B) Accent { get; init; } = (0x40, 0xA0, 0xC0);
 
+    public const string BubbleVariable = "TKS_DESKTOP_BUBBLE";
+
+    /// <summary><c>TKS_DESKTOP_BUBBLE</c>: <c>on</c>, or <c>off</c> where the app that runs the agent shows the bubble itself.</summary>
+    public bool Bubble { get; init; } = true;
+
     /// <summary>The settings <paramref name="variable"/> answers, each its default when it is not set.</summary>
     /// <exception cref="FormatException">A variable holds something that is not what it is for.</exception>
     public static DesktopSettings From(Func<string, string?> variable)
@@ -38,6 +43,7 @@ public sealed record DesktopSettings
                 t.Split('x') is [var w, var h] && int.TryParse(w, out var width) && int.TryParse(h, out var height) && width >= 320 && height >= 240
                     ? (width, height)
                     : null),
+            Bubble = Read<bool>(BubbleVariable, settings.Bubble, t => t switch { "on" => true, "off" => false, _ => null }),
             Accent = Read<(byte, byte, byte)>("TKS_DESKTOP_ACCENT", settings.Accent, t =>
                 t is ['#', .. { Length: 6 } hex] && int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb)
                     ? ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)

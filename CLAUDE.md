@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-`tks-desktop` is the assistant's agent for a person's desktop, on Windows and on Linux with X11. `README.md` says what it does; the scope and the owner's
+`tks-desktop` is the assistant on a person's own computer: the agent that works the desktop, on Windows and on Linux with X11, and on Windows the
+app that runs the whole assistant by voice. `README.md` says what it does; the scope and the owner's
 decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../CLAUDE.md` bind this repo.
 
 ## Commands
@@ -9,11 +10,12 @@ decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../
 dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
 tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>
+(cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
 
-The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder>` does it in
-the test machine, from the last commit. Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
+The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
+it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/deploy.sh` install the app (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model; it takes a slot of the model server, so nothing else may be measuring on it.
 
 On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
@@ -24,6 +26,10 @@ Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout
 
+- `src/Desktop/App`: the app's parts that no system owns: its settings file, what it starts and with what, the messages of the voice page.
+- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`), the clicks on the bubble (`BubbleMouse`).
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, with nothing drawn. A change to how a session behaves is
+  made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
@@ -45,6 +51,9 @@ Shut them down when they are not in use: their memory is the game servers'.
 - **What is off limits is the file's to say** (`off-limits.json`), never the code's, but for the administrator's windows, which the
   stop's hearing rests on.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
+
+- **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a service.
+- **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse.
 
 ## Versions
 

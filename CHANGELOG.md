@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+- **The program is an app.** Started by a person on Windows, `tks-desktop.exe` starts the model server, the harness, the front and the speech daemon,
+  listens, and answers aloud. There is no chat and no other window. Closing it ends everything it started, and so does its being killed; what the agent opened
+  for the person stays open. The harness starts the same program as `tks-desktop.exe agent`.
+- **The bubble is there all the time**, at the top of the first monitor, in the middle. A click mutes the microphone and unmutes it; a right click, or the icon
+  beside the clock, opens a menu with Close. It is faded while nothing is heard: plain while the models load, with the crossed microphone when muted.
+- **Talking over the assistant lowers its voice**, as on the sites: the voice is the sites' own session, in an Edge web view nobody sees.
+- **A picture of a busy 4K screen reaches the model.** One over 8 MB was shown to it as nothing; it is made smaller until it fits.
+- The emergency stop silences the voice too, and the bubble leaves for a moment to say it was heard.
+- `TKS_DESKTOP_BUBBLE=off` for an agent whose app shows the bubble. `scripts/bundle.sh` and `scripts/deploy.sh` put the app together and install it.
+
 ## 0.5.2
 
 - Built on `TheKrystalShip.Agent.Mcp.Core` 1.6.0, the one Harness 19.8 is released with. What the agent does is the same.

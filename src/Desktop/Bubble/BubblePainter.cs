@@ -10,14 +10,22 @@ public sealed class BubblePainter
     private const double Ring = 36;
     private const double RingWidth = 2;
 
+    // The colours a muted bubble's glyph stands in, as on the sites: light, on the page behind the faded bubble. The desktop has no
+    // page behind it, so the bubble brings a disc of its own.
+    private static readonly (byte R, byte G, byte B) Ink = (0xE6, 0xEA, 0xF0);
+    private static readonly (byte R, byte G, byte B) Ground = (0x0B, 0x0E, 0x13);
+    private const double GroundOpacity = 0.75;
+
     private readonly float[] _field = new float[BubbleShape.Side * BubbleShape.Side];
 
     /// <summary>
     /// Fills <paramref name="pixels"/> (<paramref name="size"/> square; blue, green, red and alpha, premultiplied) with the box
     /// of the bubble in <paramref name="state"/>, the box scaled to the square and the bubble's own scale and opacity applied.
+    /// With <paramref name="mark"/> the crossed microphone stands over a muted one.
     /// </summary>
-    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels)
+    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels, bool mark = true)
     {
+        var marked = mark ? state.Mark : 0;
         BubbleShape.Field(state, _field);
         const double c = SpeakingPresence.Box / 2;
         // One pixel of the square, in the box's units: the bubble's own scale shrinks it about its centre.
@@ -39,10 +47,19 @@ public sealed class BubblePainter
                 }
 
                 alpha = Over(alpha, Shape(bx, by, unit)) * state.Opacity;
+                double red = accent.R * alpha, green = accent.G * alpha, blue = accent.B * alpha;
+                if (marked > 0.001)
+                {
+                    var ground = GroundOpacity * marked * Math.Clamp((SpeakingPresence.Core - distance) / unit + 0.5, 0, 1) * (1 - alpha);
+                    (red, green, blue, alpha) = (red + Ground.R * ground, green + Ground.G * ground, blue + Ground.B * ground, alpha + ground);
+                    var ink = marked * MicOff.Cover(bx - c, by - c, unit);
+                    (red, green, blue, alpha) = (red * (1 - ink) + Ink.R * ink, green * (1 - ink) + Ink.G * ink, blue * (1 - ink) + Ink.B * ink, Over(alpha, ink));
+                }
+
                 var at = (y * size + x) * 4;
-                pixels[at] = (byte)(accent.B * alpha + 0.5);
-                pixels[at + 1] = (byte)(accent.G * alpha + 0.5);
-                pixels[at + 2] = (byte)(accent.R * alpha + 0.5);
+                pixels[at] = (byte)(blue + 0.5);
+                pixels[at + 1] = (byte)(green + 0.5);
+                pixels[at + 2] = (byte)(red + 0.5);
                 pixels[at + 3] = (byte)(255 * alpha + 0.5);
             }
         }

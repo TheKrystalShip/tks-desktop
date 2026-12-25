@@ -11,3 +11,15 @@ public interface IBubble
     /// <summary>The agent is done, or was stopped: the bubble rises out.</summary>
     void Hide();
 }
+
+/// <summary>No bubble: the app that runs the agent shows its own.</summary>
+public sealed class NoBubble : IBubble
+{
+    public void Show(MonitorInfo monitor)
+    {
+    }
+
+    public void Hide()
+    {
+    }
+}

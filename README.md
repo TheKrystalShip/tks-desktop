@@ -1,10 +1,48 @@
 # tks-desktop
 
-The agent that works a person's desktop for them, on Windows and on Linux with X11: it sees the screen in pictures, and uses the mouse, the keyboard,
-the windows and the programs. It is an MCP server over stdio that the assistant harness starts as its child, in the
+The assistant on a person's own computer, worked by voice. On Windows it is an app: started, it listens, answers aloud and works the
+desktop; closed, it is gone with everything it started. Under it is the agent that sees the screen in pictures and uses the mouse, the keyboard,
+the windows and the programs, on Windows and on Linux with X11: an MCP server over stdio that the assistant harness starts as its child, in the
 person's own signed-in session. What it is for and what the owner decided: `../kgsm-docs/plans/desktop-agent.md`.
 
-## What it does
+## The app
+
+`tks-desktop.exe` with no argument. It has no window but the speaking bubble, at the top of the first monitor in the middle:
+
+| The bubble | Means |
+|---|---|
+| faded | the models are loading: nothing is heard yet |
+| whole, breathing | it hears |
+| moving, with rings | it talks |
+| smaller | it hears the person talk |
+| with a crossed microphone | muted, or Windows gives it no microphone |
+
+- **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. **A right click**, or the
+  icon beside the clock, opens a menu with *Mute microphone* and *Close TKS Assistant*.
+- **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
+- **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
+- **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the
+  agent opened for the person stays open.
+- A conversation lasts as long as the app is open. The harness keeps its state in `%LOCALAPPDATA%\tks-assistant`.
+
+Its folder holds everything, and nothing else is installed:
+
+| Path | What | From |
+|---|---|---|
+| `tks-desktop.exe`, `off-limits.json` | the app and the agent | `scripts/publish-in-vm.sh` |
+| `harness\`, `front\` | tks-assistant's two programs | `scripts/publish-in-vm.sh` |
+| `voice\`, `voice-page\` | tks-voice's daemon, and the voice page (`voice/`) | `scripts/bundle.sh` |
+| `llama.cpp\` | llama.cpp's Windows CUDA release, with its CUDA runtime | downloaded |
+| `models\`, `voice-models\` | the files `settings.env` names | downloaded |
+| `settings.env` | the settings of every program, from `settings.env.example`; read as the app starts | |
+| `logs\` | `app.log` and each program's output, the run before as `.log.1` | |
+
+To install or update: `scripts/publish-in-vm.sh <folder>/build app harness front`, `scripts/bundle.sh <folder>`, and
+`scripts/deploy.sh <host> <folder there> <folder>`, which also puts the shortcut on the desktop.
+
+It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps current, and leave for desktop apps to use the microphone.
+
+## What the agent does
 
 - **Tools:** `look`, `look_at_monitor`, `list_windows`, `switch_window`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Every action answers with
@@ -20,13 +58,13 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 - **It never starts on its own:** a call of a turn no person started is refused.
 - **It does not use** what stands in `off-limits.json` (below), nor, on Windows, a window that runs as administrator, where the
   person's Escape cannot be heard.
-- **The speaking bubble** stands at the lower right of the monitor while it has a task
+- **The speaking bubble** stands at the lower right of the monitor while it has a task, when no app shows it
   (`../kgsm-docs/decisions/0193-the-speaking-bubble-is-the-same-on-every-surface.md`). It is in no screenshot, and clicks pass
   through it.
 
-## Settings
+## The agent's settings
 
-Environment variables, given by the harness in `Assistant:Agents:<id>:Environment`:
+The program is the agent when it is started as `tks-desktop agent`, and always on Linux. Environment variables, given by the harness in `Assistant:Agents:<id>:Environment`:
 
 | Variable | Default | |
 |---|---|---|
@@ -34,6 +72,7 @@ Environment variables, given by the harness in `Assistant:Agents:<id>:Environmen
 | `TKS_DESKTOP_AGENT` | `desktop` | the id the harness knows this agent by |
 | `TKS_DESKTOP_PICTURE` | `3840x2160` | the size a screenshot is made to fit; the harness scales it to the size its model reads |
 | `TKS_DESKTOP_ACCENT` | `#40A0C0` | the bubble's colour |
+| `TKS_DESKTOP_BUBBLE` | `on` | `off` where the app shows the bubble |
 
 The harness offers every agent its `monitor`, which has no use here: the harness beside this agent switches it off
 (`Harness__Tools__Defaults__monitor=false`).

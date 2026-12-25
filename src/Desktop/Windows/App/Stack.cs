@@ -1,0 +1,144 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+
+using TheKrystalShip.Desktop.App;
+
+namespace TheKrystalShip.Desktop.Windows.App;
+
+/// <summary>
+/// The programs the app runs, for exactly as long as it does. Each is started again when it ends, its output goes to
+/// <c>logs\&lt;name&gt;.log</c> (the run before is kept as <c>.log.1</c>), and Windows ends every one of them with this process, however it ends.
+/// </summary>
+/// <remarks>
+/// That is a job object that closes with its last handle. What a program of the job starts is outside it: the harness's agent
+/// ends with the harness, and what the agent opened for the person is theirs and stays.
+/// </remarks>
+[SupportedOSPlatform("windows10.0.19041")]
+internal sealed class Stack : IDisposable
+{
+    private readonly StackPlan _plan;
+    private readonly string _logs;
+    private readonly nint _job;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, Process> _running = [];
+    private readonly CancellationTokenSource _ending = new();
+
+    /// <exception cref="FileNotFoundException">A program is not there.</exception>
+    public Stack(StackPlan plan, string logs)
+    {
+        (_plan, _logs) = (plan, logs);
+        if (plan.Programs.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
+            throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
+
+        const uint killOnClose = 0x2000, silentBreakaway = 0x1000;
+        const int extendedLimits = 9;
+        _job = AppNative.CreateJobObjectW(0, 0);
+        var limits = new AppNative.JobLimits { Flags = killOnClose | silentBreakaway };
+        if (_job == 0 || AppNative.SetInformationJobObject(_job, extendedLimits, limits, (uint)Marshal.SizeOf<AppNative.JobLimits>()) == 0)
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        foreach (var program in plan.Programs)
+            _ = Task.Run(() => KeepAsync(program));
+    }
+
+    private async Task KeepAsync(StackProgram program)
+    {
+        var retry = new Retry();
+        while (!_ending.IsCancellationRequested)
+        {
+            var clock = Stopwatch.StartNew();
+            try
+            {
+                var code = await RunAsync(program).ConfigureAwait(false);
+                if (_ending.IsCancellationRequested)
+                    return;
+                Say($"{program.Name} ended with code {code}");
+            }
+            catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
+            {
+                Say($"{program.Name} could not run: {ex.Message}");
+            }
+
+            var wait = retry.After(clock.Elapsed);
+            Say($"{program.Name} is started again in {wait.TotalSeconds:0} s");
+            await Task.Delay(wait, _ending.Token).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<int> RunAsync(StackProgram program)
+    {
+        var start = new ProcessStartInfo(program.File, program.Arguments)
+        {
+            WorkingDirectory = Path.GetDirectoryName(program.File)!,
+            CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
+        };
+        foreach (var (key, value) in _plan.Environment)
+            start.Environment[key] = value;
+
+        var log = Path.Combine(_logs, program.Name + ".log");
+        if (File.Exists(log))
+            File.Move(log, log + ".1", overwrite: true);
+        await using var output = new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+        using var process = new Process { StartInfo = start };
+        lock (_gate)
+        {
+            if (_ending.IsCancellationRequested)
+                return 0;
+            process.Start();
+            if (AppNative.AssignProcessToJobObject(_job, process.Handle) == 0)
+            {
+                var error = new Win32Exception(Marshal.GetLastPInvokeError());
+                process.Kill();
+                throw error;
+            }
+
+            _running[program.Name] = process;
+        }
+
+        Say($"{program.Name} started as process {process.Id}");
+        // Each stream's lines go to the file as they come; a file opened with no buffer appends each write whole.
+        var copies = new[] { process.StandardOutput, process.StandardError }.Select(async from =>
+        {
+            while (await from.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                var bytes = System.Text.Encoding.UTF8.GetBytes(line + "\n");
+                lock (output)
+                    output.Write(bytes);
+            }
+        }).ToArray();
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        await Task.WhenAll(copies).ConfigureAwait(false);
+        lock (_gate)
+            _running.Remove(program.Name);
+        return process.ExitCode;
+    }
+
+    private static void Say(string line) => DesktopApp.Log(line);
+
+    /// <summary>Ends every program and waits until they are gone, which for the model server is once the graphics card has its memory back.</summary>
+    public void Dispose()
+    {
+        Process[] running;
+        lock (_gate)
+        {
+            _ending.Cancel();
+            running = [.. _running.Values];
+        }
+
+        AppNative.TerminateJobObject(_job, 0);
+        foreach (var process in running)
+        {
+            try
+            {
+                process.WaitForExit(10_000);
+            }
+            catch (InvalidOperationException)
+            {
+                // It was seen to end, and let go of, in the meantime.
+            }
+        }
+
+        Native.CloseHandle(_job);
+    }
+}

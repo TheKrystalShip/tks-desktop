@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { chatAudio } from "@thekrystalship/krystal-chat";
+import { Voice } from "../src/Voice.jsx";
+
+// The microphone is the listener's: what the page hands it is what is under test, and a test speaks through it.
+let mic;
+vi.mock("@thekrystalship/krystal-chat", async (original) => ({
+  ...(await original()),
+  armAudio: () => Promise.resolve(true),
+  useHandsFree: (options) => { mic = options; return { state: options.enabled ? "listening" : "off", level: () => 0, echoCancelled: true }; },
+}));
+
+let told;
+let toPage;
+const app = { tell: (m) => told.push(m), listen: (heard) => { toPage = (m) => act(async () => heard(m)); return () => {}; } };
+
+// An assistant that hears and speaks. Its turns stay open until a test ends them.
+function assistant() {
+  let push;
+  let sessions = 0;
+  const turns = new Map();
+  return {
+    events: ({ onEvent }) => { push = onEvent; onEvent({ type: "hello" }); return new Promise(() => {}); },
+    emit: (e) => act(async () => push(e)),
+    voice: () => Promise.resolve(null),
+    voiceAlive: () => Promise.resolve(null),
+    openVoice: vi.fn((body) => Promise.resolve({ sessionId: "s" + ++sessions, speak: body.speak, conversationId: body.conversationId, commands: [] })),
+    closeVoice: vi.fn(() => Promise.resolve(null)),
+    utterance: vi.fn(),
+    say: vi.fn(() => Promise.resolve(new Blob(["sound"]))),
+    follow: vi.fn((id, { onEvent }) => new Promise((done) => { turns.set(id, { onEvent, done }); })),
+    turn: (id, ...frames) => act(async () => { const t = turns.get(id); frames.forEach(t.onEvent); t.done(); }),
+  };
+}
+
+const state = () => told.filter((m) => m.kind === "state").at(-1);
+const begun = async () => {
+  const client = assistant();
+  render(<Voice client={client} app={app} />);
+  await waitFor(() => expect(state()).toMatchObject({ state: "listening", muted: false }));
+  return client;
+};
+const said = (client, outcome) => {
+  client.utterance.mockResolvedValueOnce({ utteranceId: "u" + Math.random(), heard: "x", ...outcome });
+  return act(async () => { await mic.session.onUtterance(new ArrayBuffer(8)); });
+};
+
+beforeEach(() => {
+  told = [];
+  vi.spyOn(chatAudio, "playClip").mockResolvedValue(undefined);
+  vi.spyOn(chatAudio, "stop");
+  vi.spyOn(chatAudio, "duck").mockImplementation(() => {});
+  vi.spyOn(chatAudio, "restore").mockImplementation(() => {});
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it("listens from the start, in a session that speaks", async () => {
+  const client = await begun();
+
+  expect(client.openVoice).toHaveBeenCalledTimes(1);
+  expect(client.openVoice).toHaveBeenCalledWith(expect.objectContaining({ speak: true }));
+});
+
+it("stops the microphone and not the session when muted, and listens again when unmuted", async () => {
+  const client = await begun();
+
+  await toPage({ kind: "mute", muted: true });
+  expect(mic.enabled).toBe(false);
+  expect(state()).toMatchObject({ state: "off", muted: true });
+  expect(client.closeVoice).not.toHaveBeenCalled();
+
+  await toPage({ kind: "mute", muted: false });
+  expect(state()).toMatchObject({ state: "listening", muted: false });
+  expect(client.openVoice).toHaveBeenCalledTimes(1);
+});
+
+it("lowers the voice as the person begins to speak over it, brings it back for a cough and stops it for words", async () => {
+  const client = await begun();
+  vi.spyOn(chatAudio, "playing").mockReturnValue(true);
+
+  act(() => mic.session.onOnset());
+  expect(chatAudio.duck).toHaveBeenCalledTimes(1);
+  expect(state().talking).toBe(true);
+  act(() => mic.session.onSpeechEnd());
+  await said(client, { became: "empty" });
+  expect(chatAudio.restore).toHaveBeenCalledTimes(1);
+  expect(chatAudio.stop).not.toHaveBeenCalled();
+
+  act(() => mic.session.onOnset());
+  await said(client, { became: "steer" });
+  expect(chatAudio.stop).toHaveBeenCalled();
+});
+
+it("is muted by a spoken close, and opens a new session when unmuted", async () => {
+  const client = await begun();
+
+  await said(client, { became: "close", say: "Okay." });
+  expect(state()).toMatchObject({ state: "off", muted: true });
+  expect(client.openVoice).toHaveBeenCalledTimes(1);
+
+  await toPage({ kind: "mute", muted: false });
+  await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
+});
+
+it("opens the session again when the assistant lost it", async () => {
+  const client = await begun();
+
+  await client.emit({ type: "voice.closed", sessionId: "s1", reason: "gone" });
+
+  await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(state().state).toBe("listening"));
+});
+
+it("silences the voice on the emergency stop", async () => {
+  await begun();
+  chatAudio.stop.mockClear();
+
+  await toPage({ kind: "hush" });
+
+  expect(chatAudio.stop).toHaveBeenCalled();
+});
+
+it("says aloud what a screen would have shown: a question and its choices, and a turn that failed", async () => {
+  const client = await begun();
+  const { conversationId } = client.openVoice.mock.calls[0][0];
+
+  await client.emit({ type: "turn.started", turnId: "t1", conversationId });
+  await client.turn("t1", { type: "question", questions: [{ question: "Which letter?", options: [{ label: "The first" }, { label: "The second" }] }] }, { type: "turn.final", text: "" });
+  await waitFor(() => expect(client.say).toHaveBeenCalledWith("Which letter? The first, or The second", expect.anything()));
+
+  await client.emit({ type: "turn.started", turnId: "t2", conversationId });
+  await client.turn("t2", { type: "turn.error", code: "assistant_failed", message: "no" });
+  await waitFor(() => expect(client.say).toHaveBeenLastCalledWith(expect.stringContaining("something went wrong"), expect.anything()));
+});

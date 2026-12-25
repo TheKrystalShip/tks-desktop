@@ -1,0 +1,116 @@
+using System.Text.Json;
+
+using TheKrystalShip.Desktop;
+using TheKrystalShip.Desktop.App;
+using TheKrystalShip.Desktop.Bubble;
+
+namespace Desktop.Tests;
+
+public class AppTests
+{
+    private static readonly string Folder = Path.Combine(Path.GetTempPath(), "app");
+
+    [Fact]
+    public void Settings_are_the_lines_that_set_something_and_a_model_of_the_app_s_folder_is_made_whole()
+    {
+        var read = SettingsFile.Read(["# the model", "", "LLAMA_ARG_MODEL=models/gemma.gguf", " LLAMA_ARG_PORT = 8081 ", "Speech__GpuSocketPath=", "Llm__Endpoint=http://127.0.0.1:8081/?a=b"], Folder);
+
+        read.Should().Equal(new Dictionary<string, string>
+        {
+            ["LLAMA_ARG_MODEL"] = Path.Combine(Folder, "models/gemma.gguf"),
+            ["LLAMA_ARG_PORT"] = "8081",
+            ["Speech__GpuSocketPath"] = "",
+            ["Llm__Endpoint"] = "http://127.0.0.1:8081/?a=b",
+        });
+    }
+
+    [Fact]
+    public void A_line_that_sets_nothing_is_named() =>
+        FluentActions.Invoking(() => SettingsFile.Read(["A=1", "speech on"], Folder)).Should().Throw<FormatException>().WithMessage("Line 2*speech on*");
+
+    [Fact]
+    public void The_harness_starts_this_same_program_as_an_agent_that_draws_no_bubble()
+    {
+        var plan = StackPlan.For(Folder, "app.exe", new Dictionary<string, string> { ["LLAMA_ARG_PORT"] = "8081", ["Assistant__Agents__desktop__Command"] = "other.exe" }, ("key.file", "secret"), "elsewhere");
+
+        plan.Programs.Select(p => p.Name).Should().Equal("model-server", "harness", "front", "voice");
+        plan.Environment["LLAMA_ARG_PORT"].Should().Be("8081");
+        plan.Environment["Assistant__Agents__desktop__Command"].Should().Be("app.exe");
+        plan.Environment["Assistant__Agents__desktop__Arguments__0"].Should().Be("agent");
+        plan.Environment["Assistant__Agents__desktop__Environment__TKS_DESKTOP_BUBBLE"].Should().Be("off");
+        plan.Environment["Llm__LlamaCpp__ApiKey"].Should().Be("secret");
+        plan.Environment["PATH"].Should().StartWith(Path.Combine(Folder, "llama.cpp")).And.EndWith("elsewhere");
+    }
+
+    [Fact]
+    public void The_agent_s_bubble_is_on_unless_it_is_switched_off()
+    {
+        DesktopSettings.From(_ => null).Bubble.Should().BeTrue();
+        DesktopSettings.From(name => name == DesktopSettings.BubbleVariable ? "off" : null).Bubble.Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_program_that_keeps_ending_waits_longer_each_time_and_one_that_ran_a_while_does_not()
+    {
+        var retry = new Retry();
+        double After(double seconds) => retry.After(TimeSpan.FromSeconds(seconds)).TotalSeconds;
+
+        new[] { After(1), After(1), After(1), After(1), After(1), After(1), After(1) }.Should().Equal(3, 6, 12, 24, 48, 60, 60);
+        After(600).Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(null, false, true, false)] // loading: faded, and not the person's doing
+    [InlineData("starting", false, true, false)]
+    [InlineData("listening", false, false, false)]
+    [InlineData("reading", false, false, false)]
+    [InlineData("off", true, true, true)]
+    [InlineData("listening", true, true, true)]
+    [InlineData("denied", false, true, true)]
+    [InlineData("unavailable", false, true, true)]
+    public void The_bubble_is_whole_only_while_the_assistant_hears(string? state, bool muted, bool faded, bool mark)
+    {
+        var standing = VoiceStanding.Of(state is null ? null : new FromPage("state", state), muted);
+
+        (standing.Faded, standing.Mark).Should().Be((faded, mark));
+    }
+
+    [Fact]
+    public void The_page_and_the_app_read_each_other_s_messages()
+    {
+        JsonSerializer.Deserialize("""{"kind":"state","state":"capturing","muted":false,"talking":true}""", AppJson.Default.FromPage)
+            .Should().Be(new FromPage("state", "capturing", Talking: true));
+        JsonSerializer.Deserialize("""{"kind":"level","level":0.25}""", AppJson.Default.FromPage)!.Level.Should().Be(0.25);
+        JsonSerializer.Serialize(ToPage.Mute(true), AppJson.Default.ToPage).Should().Be("""{"kind":"mute","muted":true}""");
+    }
+
+    [Fact]
+    public void A_press_counts_on_the_core_and_not_beside_it()
+    {
+        var spot = new BubbleSpot(100, 50, 24);
+
+        spot.Holds(100, 50).Should().BeTrue();
+        spot.Holds(100, 74).Should().BeTrue();
+        spot.Holds(118, 68).Should().BeFalse("the corner of the square is outside the circle");
+    }
+
+    [Fact]
+    public void A_muted_bubble_shows_the_crossed_microphone_and_a_loading_one_does_not()
+    {
+        var model = new SpeakingPresence();
+        model.Start(reduced: true);
+        model.Mute(true);
+        var state = model.Step(0.016, 0);
+        var (muted, loading) = (new byte[164 * 164 * 4], new byte[164 * 164 * 4]);
+
+        new BubblePainter().Paint(state, 164, (0x40, 0xA0, 0xC0), muted, mark: true);
+        new BubblePainter().Paint(state, 164, (0x40, 0xA0, 0xC0), loading, mark: false);
+
+        // The middle of the line that crosses the icon out, which is light, and a place of the core that no line touches.
+        const int centre = (82 * 164 + 82) * 4, beside = ((82 - 30) * 164 + 82) * 4;
+        muted[centre].Should().BeGreaterThan(200);
+        muted[centre + 3].Should().Be(255);
+        loading[centre + 3].Should().BeInRange(110, 120, "the faded bubble alone is there");
+        muted[beside + 3].Should().BeGreaterThan(200, "the icon stands on a ground of its own, over whatever is on the desktop");
+    }
+}

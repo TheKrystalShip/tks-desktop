@@ -121,6 +121,23 @@ public sealed class Frame(int width, int height, byte[] pixels)
         return result;
     }
 
+    /// <summary>The most a picture may weigh: under the 8 MB past which the harness shows the model none.</summary>
+    public const int MostBytes = 7_500_000;
+
+    /// <summary>The frame as a PNG file of at most <paramref name="bytes"/>: made smaller where a busy screen weighs more.</summary>
+    public byte[] PngWithin(int bytes)
+    {
+        var frame = this;
+        while (true)
+        {
+            var png = frame.Png();
+            if (png.Length <= bytes || (frame.Width <= 320 && frame.Height <= 240))
+                return png;
+            var scale = Math.Min(0.9, Math.Sqrt((double)bytes / png.Length) * 0.95);
+            frame = frame.FitIn(Math.Max(1, (int)(frame.Width * scale)), Math.Max(1, (int)(frame.Height * scale)));
+        }
+    }
+
     /// <summary>The frame as a PNG file, which keeps small text as it is on the screen.</summary>
     public byte[] Png()
     {

@@ -22,9 +22,25 @@ public interface IBubbleSurface : IDisposable
     Area WorkArea(MonitorInfo monitor);
 }
 
+/// <summary>Where on the monitor the bubble stands.</summary>
+public enum BubblePlace
+{
+    /// <summary>At the lower right: an agent at work, out of the way.</summary>
+    LowerRight,
+
+    /// <summary>At the top, in the middle: the app itself, there all the time.</summary>
+    TopCentre,
+}
+
+/// <summary>The core of the bubble as it stands on the desktop, in its pixels.</summary>
+public sealed record BubbleSpot(int X, int Y, int Radius)
+{
+    public bool Holds(int x, int y) => (long)(x - X) * (x - X) + (long)(y - Y) * (y - Y) <= (long)Radius * Radius;
+}
+
 /// <summary>
-/// The speaking bubble at the lower right of the monitor the agent works on, the size of Pocket's floating one. It has a
-/// thread of its own, which sleeps while the bubble is not shown, so nothing waits for its drawing.
+/// The speaking bubble on a monitor, the size of Pocket's floating one. It has a thread of its own, which sleeps while the
+/// bubble is not shown, so nothing waits for its drawing.
 /// </summary>
 public sealed class BubbleThread : IBubble, IDisposable
 {
@@ -34,16 +50,20 @@ public sealed class BubbleThread : IBubble, IDisposable
 
     private readonly IBubbleSurface _surface;
     private readonly (byte R, byte G, byte B) _accent;
+    private readonly BubblePlace _place;
     private readonly Lock _gate = new();
     private readonly AutoResetEvent _asked = new(false);
     private readonly Thread _thread;
     private MonitorInfo? _on;
     private bool _shown;
     private bool _ended;
+    private (bool Faded, bool Mark, bool Talking) _pose;
+    private double _level;
+    private volatile BubbleSpot? _spot;
 
-    public BubbleThread(IBubbleSurface surface, (byte R, byte G, byte B) accent)
+    public BubbleThread(IBubbleSurface surface, (byte R, byte G, byte B) accent, BubblePlace place = BubblePlace.LowerRight)
     {
-        (_surface, _accent) = (surface, accent);
+        (_surface, _accent, _place) = (surface, accent, place);
         _thread = new Thread(Run) { IsBackground = true, Name = "bubble" };
         _thread.Start();
     }
@@ -59,6 +79,25 @@ public sealed class BubbleThread : IBubble, IDisposable
     {
         lock (_gate)
             _shown = false;
+        _asked.Set();
+    }
+
+    /// <summary>Where the bubble's core is, or null while it is not shown.</summary>
+    public BubbleSpot? Spot => _spot;
+
+    /// <summary>The pose of the voice: faded while it hears nothing, with the crossed microphone or without, and drawn back while the person talks.</summary>
+    public void Pose(bool faded, bool mark, bool talking)
+    {
+        lock (_gate)
+            _pose = (faded, mark, talking);
+        _asked.Set();
+    }
+
+    /// <summary>The loudness of the voice now, 0 to 1.</summary>
+    public void Level(double level)
+    {
+        lock (_gate)
+            _level = level;
         _asked.Set();
     }
 
@@ -94,11 +133,13 @@ public sealed class BubbleThread : IBubble, IDisposable
             _asked.WaitOne(!visible ? Timeout.Infinite : state.Calm ? 50 : 16);
             MonitorInfo? on;
             bool shown;
+            double level;
+            (bool Faded, bool Mark, bool Talking) pose;
             lock (_gate)
             {
                 if (_ended)
                     return;
-                (on, shown) = (_on, _shown);
+                (on, shown, level, pose) = (_on, _shown, _level, _pose);
             }
 
             var now = clock.Elapsed;
@@ -108,7 +149,9 @@ public sealed class BubbleThread : IBubble, IDisposable
                 model.Start(reduced: !_surface.Animates);
             else
                 model.Stop();
-            model.Step(step, 0);
+            model.Mute(pose.Faded);
+            model.DrawBack(pose.Talking);
+            model.Step(step, level);
 
             // Out of sight once it has risen out: what the reference still settles then is the shadow, which is not drawn here.
             if (on is not null && state.Phase != PresencePhase.Idle)
@@ -117,14 +160,19 @@ public sealed class BubbleThread : IBubble, IDisposable
                 var margin = (int)(Margin * on.Scale);
                 if (pixels.Length != size * size * 4)
                     pixels = new byte[size * size * 4];
-                painter.Paint(state, size, _accent, pixels);
+                painter.Paint(state, size, _accent, pixels, pose.Mark);
                 var room = _surface.WorkArea(on);
-                _surface.Draw(room.Right - size - margin, room.Bottom - size - margin, size, pixels);
+                var (x, y) = _place == BubblePlace.TopCentre
+                    ? (room.X + (room.Width - size) / 2, room.Y)
+                    : (room.Right - size - margin, room.Bottom - size - margin);
+                _surface.Draw(x, y, size, pixels);
+                _spot = new BubbleSpot(x + size / 2, y + size / 2, (int)Math.Round(size * SpeakingPresence.Core / SpeakingPresence.Box));
                 visible = true;
             }
             else if (visible)
             {
                 _surface.Hide();
+                _spot = null;
                 visible = false;
             }
         }

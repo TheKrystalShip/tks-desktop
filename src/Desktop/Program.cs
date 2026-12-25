@@ -3,10 +3,16 @@ using ModelContextProtocol.Server;
 
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
+using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
+using TheKrystalShip.Desktop.Windows.App;
+
+// The harness starts this program as the agent. Started by a person on Windows it is the app, which runs everything.
+if (args is not [StackPlan.AgentRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+    return DesktopApp.Run();
 
 DesktopSettings settings;
 OffLimits offLimits;
@@ -26,7 +32,8 @@ catch (Exception ex) when (ex is FormatException or PlatformNotSupportedExceptio
 var clock = TimeProvider.System;
 using var desktop = platform.Desktop as IDisposable;
 var stop = new EmergencyStop(clock, platform.Desktop.ReleaseAll);
-using var bubble = new BubbleThread(platform.Bubble, settings.Accent);
+using var drawn = settings.Bubble ? new BubbleThread(platform.Bubble, settings.Accent) : null;
+IBubble bubble = drawn is null ? new NoBubble() : drawn;
 using var http = new HttpClient { BaseAddress = settings.Harness, Timeout = Timeout.InfiniteTimeSpan };
 using var work = new Work(new HarnessLink(http, settings.Agent), bubble, clock);
 stop.Pulled += work.Stopped;
