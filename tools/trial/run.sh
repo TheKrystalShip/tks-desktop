@@ -59,7 +59,7 @@ if [[ "$system" == windows ]]; then
 else
     there 'mkdir -p ~/trial ~/Documents'
     # The browser shows the page it is asked for and nothing of its own.
-    there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
+    there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true, \"Preferences\": {\"browser.sessionstore.resume_from_crash\": {\"Value\": false, \"Status\": \"locked\"}}}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
     [[ -n "$prove" ]] || scp -q "${opts[@]/-p/-P}" "${files[@]}" tester@127.0.0.1:trial/
     reach=(tester@127.0.0.1 'DISPLAY=:0 exec ~/trial/tks-desktop')
     session=(tester@127.0.0.1 'DISPLAY=:0 exec bash -s')
