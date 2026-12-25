@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- **"Mute" and "Unmute", said aloud.** *Mute* leaves the microphone open for *unmute* alone, and nothing else that is said reaches the assistant. The bubble shows
+  it as it shows a click's. A click still closes the microphone, and opens it however it was muted. It needs Harness 19.11 and Front 4.4.
+
 ## 0.6.0
 
 - **The program is an app.** Started by a person on Windows, `tks-desktop.exe` starts the model server, the harness, the front and the speech daemon,

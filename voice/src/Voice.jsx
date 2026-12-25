@@ -22,7 +22,6 @@ const spokenQuestion = (questions) => (questions || [])
  */
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
-  const [muted, setMuted] = React.useState(false);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -30,6 +29,8 @@ export function Voice({ client, app }) {
   const answer = React.useRef("");
   const following = React.useRef(/** @type {AbortController | null} */ (null));
   const talk = useTalkOver();
+  // The press on Mute, for what is written above the session that holds it.
+  const muteRef = React.useRef((/** @type {boolean} */ _on) => {});
 
   const log = (text) => app.tell({ kind: "log", text });
   const hush = () => {
@@ -57,8 +58,8 @@ export function Voice({ client, app }) {
     onOutcome: (outcome) => {
       talk.outcome(outcome.became);
       if (outcome.became === "stop") hush();
-      // "Stop listening" is the person muting by voice: a click on the bubble brings it back.
-      if (outcome.became === "close") setMuted(true);
+      // "Stop listening" closes the microphone, as a click on the bubble does, and a click brings it back.
+      if (outcome.became === "close") muteRef.current(true);
       if (outcome.became === "repeat") { hush(); say(answer.current); }
       if (outcome.say) say(outcome.say);
     },
@@ -66,6 +67,11 @@ export function Voice({ client, app }) {
     onOnset: () => { talk.onset(); setTalking(true); },
     onSpeechEnd: () => { talk.speechEnd(); setTalking(false); },
   });
+
+  // "Mute" said aloud leaves the microphone open for "unmute" alone; a click closes it. The bubble shows both the same.
+  muteRef.current = voice.mute;
+  const muted = voice.muted !== null;
+  const closed = voice.muted === "press";
 
   // Each turn of the conversation is followed as it begins, and its answer spoken as it is written.
   const follow = async (turnId) => {
@@ -104,10 +110,10 @@ export function Voice({ client, app }) {
   });
 
   // The session stands from the start and for as long as the app does: one that ended (the assistant started again) is
-  // opened again, unless the person is muted.
+  // opened again, unless the microphone is closed. It stays as muted as it was.
   const { offered, mine } = voice;
   React.useEffect(() => {
-    if (!offered || mine || muted) return undefined;
+    if (!offered || mine || closed) return undefined;
     let gone = false;
     let timer = 0;
     (async () => {
@@ -117,19 +123,15 @@ export function Voice({ client, app }) {
     })();
     return () => { gone = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
-  }, [offered, mine, muted, retry]);
+  }, [offered, mine, closed, retry]);
 
-  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !muted, playing: saying, session: voice.mic });
+  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic });
 
-  const micRef = React.useRef(voice.mic);
-  micRef.current = voice.mic;
   React.useEffect(() => app.listen((message) => {
     if (message.kind === "hush") hush();
     if (message.kind === "mute") {
-      // A turn held open for more words is settled as the microphone stops.
-      if (message.muted && micRef.current.onQuiet) micRef.current.onQuiet();
       if (message.muted) setTalking(false);
-      setMuted(message.muted);
+      muteRef.current(message.muted);
     }
   }), [app]);
 

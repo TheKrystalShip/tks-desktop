@@ -17,7 +17,8 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 | smaller | it hears the person talk |
 | with a crossed microphone | muted, or Windows gives it no microphone |
 
-- **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. **A right click**, or the
+- **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*
+  leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, or the
   icon beside the clock, opens a menu with *Mute microphone* and *Close TKS Assistant*.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.

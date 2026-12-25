@@ -103,6 +103,26 @@ it("is muted by a spoken close, and opens a new session when unmuted", async () 
   await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
 });
 
+it("is muted by voice with the microphone open for the word that opens it, and through a session that was lost", async () => {
+  const client = await begun();
+
+  await said(client, { became: "mute" });
+  expect(state()).toMatchObject({ state: "listening", muted: true, talking: false });
+  await client.emit({ type: "voice.closed", sessionId: "s1", reason: "gone" });
+  await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(state()).toMatchObject({ state: "listening", muted: true }));
+
+  await said(client, { became: "muted", heard: "" });
+  expect(client.utterance).toHaveBeenLastCalledWith(expect.any(ArrayBuffer), { muted: true });
+  await said(client, { became: "unmute" });
+  expect(state()).toMatchObject({ state: "listening", muted: false });
+
+  // A click on a bubble muted by voice opens the microphone.
+  await said(client, { became: "mute" });
+  await toPage({ kind: "mute", muted: false });
+  expect(state()).toMatchObject({ state: "listening", muted: false });
+});
+
 it("opens the session again when the assistant lost it", async () => {
   const client = await begun();
 
