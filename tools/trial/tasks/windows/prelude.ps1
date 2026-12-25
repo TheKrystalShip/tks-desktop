@@ -26,8 +26,7 @@ function Keys($title, $keys) {
     $window = [IntPtr](Seen $title).Current.NativeWindowHandle
     $shell = New-Object -ComObject WScript.Shell
     # Windows lets a program that just sent a key choose what comes to the front.
-    if ($front::GetForegroundWindow() -ne $window) { $shell.SendKeys('+'); [void]$front::SetForegroundWindow($window) }
-    Until { $front::GetForegroundWindow() -eq $window }
+    Until { if ($front::GetForegroundWindow() -ne $window) { $shell.SendKeys('+'); [void]$front::SetForegroundWindow($window) }; $front::GetForegroundWindow() -eq $window }
     $shell.SendKeys($keys)
     Start-Sleep -Milliseconds 300
 }

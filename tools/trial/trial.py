@@ -25,6 +25,10 @@ def load(system, names):
     return {n: t for n, t in tasks.items() if (n in names if names else 'check' in t)}
 
 
+class ScriptFailed(Exception):
+    """A script of the trial's own, and nothing the assistant did."""
+
+
 class Machine:
     """The signed-in session of the test machine, which a script runs in."""
 
@@ -42,7 +46,7 @@ class Machine:
         done = subprocess.run(self.way, input=script, capture_output=True, timeout=120)
         said = done.stdout.decode(errors='replace').replace('\r', '')
         if done.returncode or 'SCRIPT FAILED' in said:
-            sys.exit(f'A script failed in the machine:\n{said}\n{done.stderr.decode(errors="replace")}')
+            raise ScriptFailed(f'A script failed in the machine:\n{said}\n{done.stderr.decode(errors="replace")}')
         return [part.strip('\n') for part in said.split(mark)[1:]]
 
 
@@ -174,7 +178,11 @@ class Wire:
 
 def attempt(machine, harness, wire, name, task, folder):
     folder.mkdir()
-    machine.run(machine.reset, '\n'.join(task.get('start', [])))
+    try:
+        machine.run(machine.reset, '\n'.join(task.get('start', [])))
+    except ScriptFailed as failed:
+        print(f'{name} could not be set up, and is once more. {failed}', flush=True)
+        machine.run(machine.reset, '\n'.join(task.get('start', [])))
     with (folder / 'turn.jsonl').open('w', buffering=1) as log:
         conversation, ended, answer, calls, seconds = harness.turn(task['ask'], log)
     time.sleep(1)  # a program told to save or to close is given a moment to
