@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- **The picture and the names are of the screen as it is after the action.** After a click in Windows' Settings the assistant was shown the page before it, beside the
+  names of the page after it: the button lights up at once, and the page comes up to a second later. A click that only lit its button is now waited past, a window that
+  suddenly names next to nothing is given time to fill, and a screen that changed while its names were read is taken anew.
+- **A page just opened comes with its names.** A browser answers the first question about a page with its own buttons alone, so a window met for the first time is asked twice.
+- **A video no longer holds every action up.** What never comes to rest is waited for once, for two seconds, and passed over from then on: an action beside it takes no longer
+  than elsewhere, and one that did nothing is said so and not done again. What an action itself set in motion is always shown, and so is a click on the video.
+- **A change too small to see is known by its name.** A button that turns 1 into 2 was said to have done nothing, and a second press was refused.
+- `desktop-checks moments` writes down when the screen moves after an action and when its names do.
+
 ## 0.7.0
 
 - **"Mute" and "Unmute", said aloud.** *Mute* leaves the microphone open for *unmute* alone, and nothing else that is said reaches the assistant. The bubble shows

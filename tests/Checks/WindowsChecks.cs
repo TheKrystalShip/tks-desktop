@@ -105,6 +105,55 @@ internal static class WindowsChecks
             await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", default));
         });
 
+        await b.Check("moments", async () =>
+        {
+            var call = b.Ask();
+            await PowerShell("Stop-Process -Name SystemSettings -Force -ErrorAction SilentlyContinue");
+            await b.See("settings-home", b.Hands.OpenAsync(call, "Settings", default));
+            foreach (var page in (string[])["Personalization", "Colors", "Themes", "Home", "System", "Display", "Home", "Personalization"])
+            {
+                var shown = await b.See(page, b.Hands.ClickAsync(call, page, null, MouseButton.Left, 1, "Clicked.", default));
+                await Task.Delay(1500);
+                // What came later than the picture is what the model would not have seen.
+                var again = await b.See(page + "-later", b.Hands.LookAsync(call, default));
+                b.Say(shown.Pictures.Count == 1 && Names(shown) == Names(again), $"{page} is shown as it still is a second and a half later");
+            }
+
+            await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", default));
+        });
+
+        await b.Check("pages", async () =>
+        {
+            await PowerShell("Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force");
+            var took = new Dictionary<string, long>();
+            foreach (var page in (string[])["moving", "still"])
+            {
+                var file = Path.Combine(b.Folder, page + ".html");
+                File.WriteAllText(file, Page(page, moves: page == "moving"));
+                var call = b.Ask();
+                var shown = await b.See(page, b.Hands.OpenPathAsync(call, file, default));
+                b.Say(shown.Content.Contains("Do nothing"), $"a page just opened comes with its names: {page}");
+                await b.See("nothing", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));
+                var nothing = await b.See("nothing-again", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));
+                b.Say(nothing.Pictures.Count == 0, $"a click that did nothing is said so: {page}");
+                var watch = Stopwatch.StartNew();
+                for (var i = 1; i <= 10; i++)
+                {
+                    var from = watch.ElapsedMilliseconds;
+                    await b.Hands.ClickAsync(call, $"Count {i}", null, MouseButton.Left, 1, "Clicked.", default);
+                    b.Note($"click {i}: {watch.ElapsedMilliseconds - from} ms");
+                }
+
+                took[page] = watch.ElapsedMilliseconds;
+                var counted = await b.See("counted", b.Hands.LookAsync(call, default));
+                b.Say(counted.Content.Contains("Counted 10"), $"each of ten clicks arrives: {page}");
+            }
+
+            b.Say(took["moving"] < took["still"] * 1.5, $"ten clicks take about as long beside a moving picture, {took["moving"]} ms, as on a still page, {took["still"]} ms");
+            var last = b.Ask();
+            await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", default));
+        });
+
         await b.Check("off limits", async () =>
         {
             var call = b.Ask();
@@ -123,6 +172,22 @@ internal static class WindowsChecks
         await b.StopAsync(call => b.See("open-notepad", b.Hands.OpenAsync(call, "Notepad", default)));
         await PowerShell("Stop-Process -Name notepad,SystemSettings -Force -ErrorAction SilentlyContinue");
     }
+
+    private static string Names(ToolOutcome outcome) => outcome.Content[(outcome.Content.IndexOf("<on_screen>", StringComparison.Ordinal) + 1)..];
+
+    // A page with a button that does nothing, ten that count, and a picture beside them that never rests.
+    private static string Page(string title, bool moves) => $$"""
+        <!doctype html><meta charset="utf-8"><title>{{title}}</title>
+        <style>button { display: block; margin: 8px; padding: 8px 24px; } canvas { float: right }</style>
+        {{(moves ? "<canvas width=640 height=360></canvas>" : "")}}<button>Do nothing</button>
+        {{string.Concat(Enumerable.Range(1, 10).Select(i => $"<button onclick=\"said.value = 'Counted ' + ++n\">Count {i}</button>"))}}
+        <input id="said" aria-label="Said">
+        <script>
+        let n = 0; const film = document.querySelector('canvas')?.getContext('2d');
+        if (film) setInterval(() => { for (let x = 0; x < 640; x += 40) for (let y = 0; y < 360; y += 40) {
+            film.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`; film.fillRect(x, y, 40, 40); } }, 60);
+        </script>
+        """;
 
     private static Task<string> PowerShell(string command) => Bench.RunAsync("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command);
 }

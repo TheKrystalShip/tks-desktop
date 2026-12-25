@@ -61,6 +61,15 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>The shade of the whole desktop: another one is another screen.</summary>
     public byte Shade { get; set; } = 10;
 
+    /// <summary>Parts of the desktop with a shade of their own.</summary>
+    public Dictionary<Area, byte> Patches { get; } = [];
+
+    /// <summary>Called each time the screen is looked at, before it is.</summary>
+    public Action? OnSight { get; set; }
+
+    /// <summary>Called each time a window is asked what stands in it, before it answers.</summary>
+    public Action? OnAsked { get; set; }
+
     /// <summary>Called with each input's words, before it is written down.</summary>
     public Action<string>? OnInput { get; set; }
 
@@ -87,7 +96,11 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>What each window says stands in it.</summary>
     public Dictionary<nint, List<ControlInfo>> Says { get; } = [];
 
-    public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => Says.TryGetValue(window.Id, out var said) ? [.. said] : [];
+    public IReadOnlyList<ControlInfo> Controls(WindowInfo window)
+    {
+        OnAsked?.Invoke();
+        return Says.TryGetValue(window.Id, out var said) ? [.. said] : [];
+    }
 
     private void Did(string what)
     {
@@ -103,8 +116,16 @@ internal sealed class FakeDesktop : IDesktop
 
     public Frame Capture(Area area)
     {
+        OnSight?.Invoke();
         var pixels = new byte[area.Width * area.Height * 4];
         Array.Fill(pixels, Shade);
+        foreach (var (patch, shade) in Patches)
+        {
+            var part = patch.Within(area);
+            for (var y = part.Y; y < part.Bottom; y++)
+                pixels.AsSpan(((y - area.Y) * area.Width + part.X - area.X) * 4, part.Width * 4).Fill(shade);
+        }
+
         return new Frame(area.Width, area.Height, pixels);
     }
 

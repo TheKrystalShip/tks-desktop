@@ -28,6 +28,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // How long a program may take before what it was given counts as having done nothing.
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan SettleAtMost = TimeSpan.FromSeconds(2);
+    // How long a window that names next to nothing, or a browser that names no page, is given to say what is on it.
+    private static readonly TimeSpan NamedWithin = TimeSpan.FromMilliseconds(1500);
     private static readonly TimeSpan OpensWithin = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ComesForwardWithin = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BetweenCharacters = TimeSpan.FromMilliseconds(8);
@@ -46,8 +48,23 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What one click last selected, until another action.
     private string? _selected;
 
-    // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), and a glance at it then.
-    private sealed record View(Area Area, WindowInfo? Window, Frame Seen);
+    // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), a glance at it then, and
+    // the names that came with it (null when none were asked for).
+    private sealed record View(Area Area, WindowInfo? Window, Frame Seen, OnScreen? Names);
+
+    // The windows that have said what is on them before.
+    private readonly HashSet<nint> _asked = [];
+
+    // The cells of a window that never come to rest, such as a video's. They are no reaction to what the agent does.
+    private sealed record Moving(nint? Window, Area Area, HashSet<int> Cells);
+
+    private Moving? _moving;
+
+    // Those that moved before the action that runs: what it set in motion is its doing.
+    private HashSet<int>? _before;
+
+    // Where the last click went, and the one before it, which loses its light as the pointer leaves.
+    private Area _touched, _left;
 
     // The window the model has read a picture of, whatever was shown to it since in the same step.
     private nint? _read;
@@ -104,6 +121,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var before = _selected;
             _selected = null;
             var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
+            _touched = clicked?.Control.Area ?? Boxed(box);
             // One click has selected it already, so whoever clicks it once more wants it open.
             if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == before)
                 (count, done) = (2, "Double-clicked.");
@@ -224,6 +242,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 _ => throw new NotDone($"The direction is up or down, not '{direction}'."),
             };
             var (px, py) = Point(x, y);
+            _moving = null;
             pass.Do(() =>
             {
                 desktop.MoveTo(px, py);
@@ -468,7 +487,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (!await Task.Run(() => desktop.OpenAddress(uri), token))
                 throw new NotDone("This computer has nothing set to open web addresses with. Open a browser with open_app and type the address there.");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
-        }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."));
+        }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."), page: true);
 
     public Task<ToolOutcome> WaitAsync(CallMeta call, int seconds, CancellationToken cancellationToken) =>
         ActAsync(call, seconds > MostWait ? $"Waited {MostWait} seconds, the most one call waits." : "Waited.", cancellationToken,
@@ -488,7 +507,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
-                (_turn, _view, _didNothing, _selected) = (call.TurnId, null, null, null);
+                (_turn, _view, _didNothing, _selected, _moving) = (call.TurnId, null, null, null, null);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -521,45 +540,105 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
     private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null,
-        Func<OnScreen, string?>? came = null) =>
+        Func<OnScreen, string?>? came = null, bool page = false) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
             // A small model makes a call that did nothing again and again until something stops it.
             if (vain is not null && vain.What == _didNothing)
                 throw new NotDone($"You did exactly this a moment ago and it changed nothing, so it was not done again.{vain.Hint}");
             _didNothing = null;
-            // What changed is told against the picture the model has, not against the moment before the action: a program that
-            // was slow to answer the last one is seen now.
-            bool AsSeen() => _view is { } view && AreaOf(desktop.Focused(), view) == view.Area && !desktop.Glance(view.Area).DiffersFrom(view.Seen);
+            (_left, _touched) = (_touched, default);
+            _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
             await act(pass, token);
-            await SettleAsync(token);
-            if (AsSeen() && await UntilAsync(() => !AsSeen(), AnswersWithin, token))
-                await SettleAsync(token);
-            if (AsSeen())
+            var still = await SettleAsync(token);
+            // A button lights up under the pointer long before its program answers, so that alone is waited past as nothing is.
+            if (Changed(butTheTouch: true) == 0 && !SaysElse(await NamesAsync(token)) && await UntilAsync(() => Changed(butTheTouch: true) != 0, AnswersWithin, token))
+                still = await SettleAsync(token);
+            if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names))
             {
                 _didNothing = vain?.What;
-                var same = came is null ? null : came(await NamesAsync(token));
-                return ToolOutcome.Text($"{same ?? done} The screen did not change.{vain?.Hint}");
+                var same = came?.Invoke(names);
+                var what = Already is null ? "The screen did not change." : "Nothing changed but the part that was moving already.";
+                return ToolOutcome.Text($"{same ?? done} {what}{vain?.Hint}");
             }
 
-            return await LookAsync(token, before: done, came: came);
+            return await LookAsync(token, before: done, came: came, page: page, still: still);
         });
 
-    private async Task SettleAsync(CancellationToken cancellationToken)
+    // How many cells changed since the picture the model has, zero for a caret's few. It is told against that picture and not against
+    // the moment before the action: a program that was slow to answer the last one is seen now.
+    private int Changed(bool butTheTouch = false)
+    {
+        if (_view is not { } view || AreaOf(desktop.Focused(), view) != view.Area)
+            return int.MaxValue;
+        var now = desktop.Glance(view.Area);
+        var touched = Cells(now, _touched, view.Area);
+        // What is done to a video itself is never taken for nothing.
+        var over = Already is { } moving && !touched.Overlaps(moving) ? moving : [];
+        if (butTheTouch)
+            over = [.. over, .. touched, .. Cells(now, _left, view.Area)];
+        var changed = now.CellsFrom(view.Seen).Count(c => !over.Contains(c));
+        return changed < Frame.CellsThatCount ? 0 : changed;
+    }
+
+    // Whether the window names something else than it did to the model: a count that went up by one is too small to see.
+    private bool SaysElse(OnScreen names) => _view is { Names: { } before } && names.List() != before.List();
+
+    // What moved before the action and has not come to rest since.
+    private HashSet<int>? Already => _moving is null ? null : _before;
+
+    // The cells of a part of the desktop on a picture of an area, with the edge a button's light may have.
+    private static HashSet<int> Cells(Frame frame, Area part, Area area) =>
+        part.IsEmpty ? [] : [.. frame.CellsIn(part with { X = part.X - area.X, Y = part.Y - area.Y }, around: 1)];
+
+    private HashSet<int>? PassedOver(nint? window, Area area) => _moving is { } moving && moving.Window == window && moving.Area == area ? moving.Cells : null;
+
+    // Waits until the screen is still, but for what never is. False when it was not within the time: what moved throughout is passed
+    // over from then on.
+    private async Task<bool> SettleAsync(CancellationToken cancellationToken)
     {
         await Task.Delay(Poll, clock, cancellationToken);
         var until = clock.GetUtcNow() + SettleAtMost;
-        var (area, _) = Showing(null);
+        var (area, window) = Showing(null);
         var last = desktop.Glance(area);
+        var moved = new Dictionary<int, int>();
         while (clock.GetUtcNow() < until)
         {
             await Task.Delay(Poll, clock, cancellationToken);
-            var (now, _) = Showing(null);
+            var (now, front) = Showing(null);
             var next = desktop.Glance(now);
-            if (now == area && !next.DiffersFrom(last))
-                return;
-            (area, last) = (now, next);
+            if (now == area && front?.Id == window?.Id)
+            {
+                var over = PassedOver(window?.Id, area);
+                var others = 0;
+                foreach (var cell in next.CellsFrom(last))
+                {
+                    moved[cell] = moved.GetValueOrDefault(cell) + 1;
+                    others += over?.Contains(cell) == true ? 0 : 1;
+                }
+
+                if (others < Frame.CellsThatCount)
+                {
+                    // A video that ended moves no more, and what shows in its place counts.
+                    if (over is not null && !moved.Keys.Any(over.Contains))
+                        _moving = null;
+                    return true;
+                }
+            }
+            else
+            {
+                moved.Clear();
+            }
+
+            (area, window, last) = (now, front, next);
         }
+
+        // Its neighbours with it: what moves in one place now moves beside it next.
+        const int often = 3, around = 2;
+        var cells = last.CellsAround(moved.Where(m => m.Value >= often).Select(m => m.Key), around);
+        cells.UnionWith(PassedOver(window?.Id, area) ?? []);
+        _moving = cells.Count > 0 && cells.Count <= last.Cells / 2 ? new Moving(window?.Id, area, cells) : null;
+        return false;
     }
 
     private async Task<bool> UntilAsync(Func<bool> holds, TimeSpan atMost, CancellationToken cancellationToken)
@@ -577,21 +656,61 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // ---- what is shown -------------------------------------------------------------------------
 
-    private async Task<ToolOutcome> LookAsync(CancellationToken cancellationToken, MonitorInfo? monitor = null, string? before = null, Func<OnScreen, string?>? came = null)
+    private async Task<ToolOutcome> LookAsync(CancellationToken cancellationToken, MonitorInfo? monitor = null, string? before = null, Func<OnScreen, string?>? came = null,
+        bool page = false, bool still = true)
     {
-        var (area, window) = Showing(monitor);
-        var shown = desktop.Capture(area);
-        _view = new View(area, window, desktop.Glance(area));
+        const int most = 3;
+        Area area;
+        WindowInfo? window;
+        Frame shown, seen;
+        OnScreen names;
+        for (var taken = 1; ; taken++)
+        {
+            (area, window) = Showing(monitor);
+            (shown, seen) = (desktop.Capture(area), desktop.Glance(area));
+            // A monitor asked for shows more windows than the one that is named.
+            names = monitor is null ? await SaidAsync(page, cancellationToken) : OnScreen.Nothing;
+            // A program answers with its names once it has the time, and may have drawn something else until then: the picture and the
+            // names are taken anew until they are of one screen.
+            if (monitor is not null || !still || taken == most || !Moved())
+                break;
+            still = await SettleAsync(cancellationToken);
+
+            bool Moved()
+            {
+                var (now, front) = Showing(null);
+                return now != area || front?.Id != window?.Id || desktop.Glance(area).DiffersFrom(seen, PassedOver(window?.Id, area));
+            }
+        }
+
+        _view = new View(area, window, seen, monitor is null ? names : null);
         _unread = true;
         var focused = window ?? desktop.Focused();
         var what = window is not null
             ? $"The picture shows the window in front, {Named(window)}."
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
-        // A monitor asked for shows more windows than the one that is named.
-        var names = monitor is null ? await NamesAsync(cancellationToken) : OnScreen.Nothing;
         before = came?.Invoke(names) ?? before;
         return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List()).WithPicture(picture, "image/png");
+    }
+
+    // What is on the screen, once it says so. A browser answers the first question it is ever asked with its own buttons alone, and the
+    // next with its page; a window whose next page is on its way names next to nothing.
+    private async Task<OnScreen> SaidAsync(bool page, CancellationToken cancellationToken)
+    {
+        const int many = 12, share = 4;
+        var until = clock.GetUtcNow() + NamedWithin;
+        while (true)
+        {
+            var names = await NamesAsync(cancellationToken);
+            var first = !names.IsEmpty && desktop.Focused() is { } front && _asked.Add(front.Id);
+            var emptied = _view is { Names.Count: >= many and var before } view && view.Window?.Id == desktop.Focused()?.Id && names.Count * share < before;
+            // A system that names nothing names no page either.
+            var coming = first || emptied || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage);
+            if (!coming || clock.GetUtcNow() >= until)
+                return names;
+            await Task.Delay(Poll, clock, cancellationToken);
+        }
     }
 
     // What the window in front, or the empty desktop, says stands in it. A window that is off limits is asked nothing.
@@ -631,6 +750,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     }
 
     // ---- what is allowed -----------------------------------------------------------------------
+
+    // The part of the desktop a box on the newest picture covers.
+    private Area Boxed(int[]? box)
+    {
+        if (box is not [var top, var left, var bottom, var right] || _view is not { Area: var area })
+            return default;
+        var (x, y) = (area.X + left * area.Width / Scale, area.Y + top * area.Height / Scale);
+        return new Area(x, y, (right - left) * area.Width / Scale + 1, (bottom - top) * area.Height / Scale + 1);
+    }
 
     private (int X, int Y) Point(int[] box) => box is [var top, var left, var bottom, var right]
         ? Point((left + right) / 2, (top + bottom) / 2)

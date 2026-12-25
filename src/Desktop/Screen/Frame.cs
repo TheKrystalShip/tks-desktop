@@ -7,10 +7,11 @@ namespace TheKrystalShip.Desktop.Screen;
 /// <summary>A picture of part of the screen: four bytes a pixel (blue, green, red, unused), row by row.</summary>
 public sealed class Frame(int width, int height, byte[] pixels)
 {
-    // A caret that blinks, a clock that ticks or a cursor's shade is not the screen changing: this many of the cells a
-    // frame is compared in have to differ.
+    // The side of the squares a frame is compared in.
     private const int Cell = 16;
-    private const int CellsThatCount = 3;
+
+    /// <summary>A caret that blinks, a clock that ticks or a cursor's shade is not the screen changing: this many cells have to differ.</summary>
+    public const int CellsThatCount = 3;
 
     // How far a colour moves before it is another colour: past the noise of a gradient redrawn.
     private const int Shade = 24;
@@ -26,25 +27,43 @@ public sealed class Frame(int width, int height, byte[] pixels)
     /// <summary>The part of the frame that something of this program's own covered, which no comparison counts.</summary>
     public Area Covered { get; init; }
 
-    /// <summary>Whether the frame shows something else than <paramref name="other"/>, past a blinking caret.</summary>
-    public bool DiffersFrom(Frame other)
-    {
-        if (Width != other.Width || Height != other.Height)
-            return true;
+    /// <summary>Whether the frame shows something else than <paramref name="other"/>, past a blinking caret and outside the cells to pass over.</summary>
+    public bool DiffersFrom(Frame other, IReadOnlySet<int>? but = null) =>
+        Width != other.Width || Height != other.Height || CellsFrom(other).Where(c => but?.Contains(c) != true).Take(CellsThatCount).Count() == CellsThatCount;
 
-        var differing = 0;
-        for (var top = 0; top < Height; top += Cell)
+    /// <summary>The cells in which the frame shows something else than <paramref name="other"/>, one of the same size, numbered row by row.</summary>
+    public IEnumerable<int> CellsFrom(Frame other)
+    {
+        for (int top = 0, number = 0; top < Height; top += Cell)
         {
-            for (var left = 0; left < Width; left += Cell)
+            for (var left = 0; left < Width; left += Cell, number++)
             {
                 var cell = new Area(left, top, Cell, Cell);
-                if (cell.Within(Covered).IsEmpty && cell.Within(other.Covered).IsEmpty && CellDiffers(other, left, top) && ++differing >= CellsThatCount)
-                    return true;
+                if (cell.Within(Covered).IsEmpty && cell.Within(other.Covered).IsEmpty && CellDiffers(other, left, top))
+                    yield return number;
             }
         }
-
-        return false;
     }
+
+    /// <summary>How many cells the frame is compared in.</summary>
+    public int Cells => Across * ((Height + Cell - 1) / Cell);
+
+    private int Across => (Width + Cell - 1) / Cell;
+
+    /// <summary>The cells that stand in a part of the frame, with <paramref name="around"/> more on each side.</summary>
+    public IEnumerable<int> CellsIn(Area part, int around = 0)
+    {
+        var within = part.Within(new Area(0, 0, Width, Height));
+        if (within.IsEmpty)
+            yield break;
+        for (var row = Math.Max(0, within.Y / Cell - around); row <= Math.Min((Height - 1) / Cell, (within.Bottom - 1) / Cell + around); row++)
+            for (var column = Math.Max(0, within.X / Cell - around); column <= Math.Min(Across - 1, (within.Right - 1) / Cell + around); column++)
+                yield return row * Across + column;
+    }
+
+    /// <summary>The cells given and those within <paramref name="around"/> of one.</summary>
+    public HashSet<int> CellsAround(IEnumerable<int> cells, int around) =>
+        [.. cells.SelectMany(c => CellsIn(new Area(c % Across * Cell, c / Across * Cell, 1, 1), around))];
 
     private bool CellDiffers(Frame other, int left, int top)
     {

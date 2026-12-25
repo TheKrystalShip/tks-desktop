@@ -45,6 +45,15 @@ internal sealed class OnScreen
 
     public bool IsEmpty => _things.Count == 0;
 
+    /// <summary>How many things have a name.</summary>
+    public int Count => _things.Count;
+
+    /// <summary>Whether a page stands in the window, with something on it: a browser names the page itself before what it holds.</summary>
+    public bool HasPage { get; private init; }
+
+    /// <summary>Whether a page stands in the window and nothing on it.</summary>
+    public bool HasEmptyPage { get; private init; }
+
     /// <summary>Takes what a program says stands in its window, as far as it is within <paramref name="shown"/>.</summary>
     public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown)
     {
@@ -79,7 +88,8 @@ internal sealed class OnScreen
         }));
         var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => Same(u.Name, c.Name) || (u.Kind != ControlKind.Field && Holds(u.Area, c.Area)))).Distinct();
 
-        var screen = new OnScreen();
+        var filled = pages.Any(p => seen.Any(c => c.Kind != ControlKind.Page && Holds(p, c.Area)));
+        var screen = new OnScreen { HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled };
         var all = usable.Concat(words).ToList();
         var alike = all.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         foreach (var control in all)
