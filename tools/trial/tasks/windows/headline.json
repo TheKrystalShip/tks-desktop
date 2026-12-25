@@ -1,0 +1,12 @@
+{
+  "ask": "Open http://localhost:18193/science and tell me the whole headline of the article about bees.",
+  "check": {
+    "answer": {
+      "means": "the headline to its end",
+      "has": "third more honey than country bees"
+    }
+  },
+  "solve": {
+    "answer": "\"After eleven years of counting, researchers in Tarragona say that city bees make a third more honey than country bees\"."
+  }
+}

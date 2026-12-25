@@ -1,0 +1,17 @@
+# Every task finds an empty desktop, three files in Documents and Windows in its light colours, and File Explorer shows no folder of
+# an earlier task among those used lately. A browser that is killed asks about it when it starts again, so it is closed first.
+$browser = Get-Process msedge -ErrorAction SilentlyContinue
+$browser | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() }
+if ($browser) { Start-Sleep -Milliseconds 1200 }
+Get-Process msedge, notepad, wordpad, mspaint, SystemSettings, Calculator, CalculatorApp, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
+$explorer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
+Set-ItemProperty $explorer ShowFrequent 0 -Type DWord
+Set-ItemProperty $explorer ShowRecent 0 -Type DWord
+Get-ChildItem -LiteralPath $docs, $desk | Where-Object Name -ne 'desktop.ini' | Remove-Item -Recurse -Force
+Put "$docs\budget-2026.txt" "Rent 640`r`nFood 310`r`n"
+Put "$docs\letter to Ana.txt" "Dear Ana,`r`nThe keys are under the mat."
+Put "$docs\boiler warranty.txt" "Valid until March 2031."
+Set-ItemProperty $theme AppsUseLightTheme 1
+Set-ItemProperty $theme SystemUsesLightTheme 1
+Tell 'reset'

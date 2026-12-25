@@ -1,0 +1,18 @@
+{
+  "ask": "Switch Windows to dark mode.",
+  "check": {
+    "machine": [
+      {
+        "means": "Windows and its apps are dark",
+        "run": "$now = Get-ItemProperty $theme; \"apps $($now.AppsUseLightTheme) windows $($now.SystemUsesLightTheme)\"",
+        "has": "^apps 0 windows 0$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Set-ItemProperty $theme AppsUseLightTheme 0",
+      "Set-ItemProperty $theme SystemUsesLightTheme 0"
+    ]
+  }
+}

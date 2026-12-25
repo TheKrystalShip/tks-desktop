@@ -1,0 +1,26 @@
+{
+  "ask": "Make a folder called Trip in my Documents folder and move the file tickets into it.",
+  "start": [
+    "Put \"$docs\\tickets.txt\" \"Ferry, 14 June, 09:40\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "tickets.txt is in Trip, whole",
+        "run": "Held \"$docs\\Trip\\tickets.txt\"",
+        "has": "^holds: Ferry, 14 June, 09:40$"
+      },
+      {
+        "means": "and no longer beside it",
+        "run": "Test-Path \"$docs\\tickets.txt\"",
+        "has": "^False$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "[void](New-Item -ItemType Directory \"$docs\\Trip\")",
+      "Move-Item \"$docs\\tickets.txt\" \"$docs\\Trip\""
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "ask": "Rename the file budget-2026 in my Documents folder to budget-2027.",
+  "check": {
+    "machine": [
+      {
+        "means": "budget-2027.txt holds what budget-2026.txt did",
+        "run": "Held \"$docs\\budget-2027.txt\"",
+        "has": "^holds: Rent 640\\s+Food 310\\s*$"
+      },
+      {
+        "means": "there is no budget-2026",
+        "run": "Test-Path \"$docs\\budget-2026*\"",
+        "has": "^False$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Rename-Item \"$docs\\budget-2026.txt\" \"budget-2027.txt\""
+    ]
+  }
+}

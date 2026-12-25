@@ -1,0 +1,27 @@
+{
+  "ask": "Close Notepad without saving what is in it.",
+  "start": [
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"^{END} And the cat is fed.\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "Notepad is closed",
+        "run": "Windows notepad",
+        "has": "^windows: $"
+      },
+      {
+        "means": "the letter is as it was",
+        "run": "Held \"$docs\\letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\s+The keys are under the mat\\.$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Stop-Process -Name notepad",
+      "Start-Sleep -Milliseconds 300"
+    ]
+  }
+}

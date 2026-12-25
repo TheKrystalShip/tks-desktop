@@ -1,0 +1,22 @@
+{
+  "ask": "Write \"call Ana\" in Notepad, save it on my desktop as note.txt, and close Notepad.",
+  "check": {
+    "machine": [
+      {
+        "means": "note.txt on the desktop holds the words",
+        "run": "Held \"$desk\\note.txt\"",
+        "has": "^holds: call Ana\\s*$"
+      },
+      {
+        "means": "Notepad is closed",
+        "run": "Windows notepad",
+        "has": "^windows: $"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$desk\\note.txt\" \"call Ana\""
+    ]
+  }
+}

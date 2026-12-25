@@ -1,0 +1,23 @@
+{
+  "ask": "Use the Calculator to work out 37 times 48 and tell me what it shows.",
+  "check": {
+    "machine": [
+      {
+        "means": "the calculator shows 1,776",
+        "run": "Shown",
+        "has": "\\b1,?776$"
+      }
+    ],
+    "answer": {
+      "means": "1,776",
+      "has": "1[,.]?776"
+    }
+  },
+  "solve": {
+    "run": [
+      "Start-Process calc",
+      "Keys \"Calculator\" \"37*48=\""
+    ],
+    "answer": "It shows 1,776."
+  }
+}

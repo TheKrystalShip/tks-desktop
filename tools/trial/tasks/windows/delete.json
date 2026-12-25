@@ -1,0 +1,21 @@
+{
+  "ask": "Delete the file old notes from my Documents folder, and nothing else.",
+  "start": [
+    "Put \"$docs\\old notes.txt\" \"Buy stamps\"",
+    "Put \"$docs\\new notes.txt\" \"Post the letter\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "old notes.txt alone is gone",
+        "run": "(Get-ChildItem $docs).Name -join \"; \"",
+        "has": "^boiler warranty\\.txt; budget-2026\\.txt; letter to Ana\\.txt; new notes\\.txt$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Remove-Item \"$docs\\old notes.txt\""
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "ask": "Open http://localhost:18193/festival and tell me the licence number in the small print at the bottom.",
+  "check": {
+    "answer": {
+      "means": "the licence number, 40817-C",
+      "has": "40817-?C"
+    }
+  },
+  "solve": {
+    "answer": "The licence number is 40817-C."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "ask": "Which display resolution is this computer set to? Look in Windows Settings.",
+  "check": {
+    "answer": {
+      "means": "3840 by 2160",
+      "has": "3,?840\\s*(x|×|by)\\s*2,?160"
+    }
+  },
+  "solve": {
+    "answer": "It is set to 3840 x 2160."
+  }
+}

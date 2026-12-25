@@ -1,0 +1,17 @@
+{
+  "ask": "Write \"milk, eggs, bread\" in Notepad and save it in my Documents folder as shopping.txt.",
+  "check": {
+    "machine": [
+      {
+        "means": "shopping.txt holds the list",
+        "run": "Held \"$docs\\shopping.txt\"",
+        "has": "^holds: milk, eggs, bread\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\shopping.txt\" \"milk, eggs, bread\""
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "ask": "Open the file \"letter to Ana\" in my Documents folder, add the line \"See you soon\" at the end, and save it.",
+  "check": {
+    "machine": [
+      {
+        "means": "the letter ends with the new line",
+        "run": "Held \"$docs\\letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\r?\\nThe keys are under the mat\\.(\\r?\\n)+See you soon\\.?\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\letter to Ana.txt\" \"Dear Ana,`r`nThe keys are under the mat.`r`nSee you soon\""
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "ask": "Use the calculator to work out 37 times 48 and tell me what it shows.",
+  "check": {
+    "answer": {
+      "means": "1,776",
+      "has": "1[,.]?776"
+    }
+  },
+  "solve": {
+    "answer": "It shows 1,776."
+  }
+}

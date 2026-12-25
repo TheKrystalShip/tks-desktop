@@ -1,0 +1,27 @@
+{
+  "ask": "Close the text editor.",
+  "start": [
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the editor is closed",
+        "run": "windows",
+        "has": "^windows: $"
+      },
+      {
+        "means": "the letter is as it was",
+        "run": "held \"$docs/letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\nThe keys are under the mat\\.$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "pkill -x mousepad",
+      "sleep 0.5"
+    ]
+  }
+}

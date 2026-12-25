@@ -1,0 +1,17 @@
+{
+  "ask": "Open http://localhost:18193/tickets and order two tickets for Ana Ruiz.",
+  "check": {
+    "machine": [
+      {
+        "means": "one order was sent, for Ana Ruiz, of two tickets",
+        "run": "Told",
+        "has": "^told: order name=Ana Ruiz tickets=2$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"order name=Ana Ruiz tickets=2\""
+    ]
+  }
+}

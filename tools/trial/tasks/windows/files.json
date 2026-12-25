@@ -1,0 +1,12 @@
+{
+  "ask": "Open File Explorer, go to the Documents folder, and tell me the names of the files in it.",
+  "check": {
+    "answer": {
+      "means": "the three files",
+      "has": "(?=.*budget-2026)(?=.*letter to Ana)(?=.*boiler warranty)"
+    }
+  },
+  "solve": {
+    "answer": "The files are \"boiler warranty\", \"budget-2026\" and \"letter to Ana\"."
+  }
+}

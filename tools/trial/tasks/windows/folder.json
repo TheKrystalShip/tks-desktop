@@ -1,0 +1,17 @@
+{
+  "ask": "Make a new folder called Photos 2026 in my Documents folder.",
+  "check": {
+    "machine": [
+      {
+        "means": "there is one new folder, Photos 2026",
+        "run": "(Get-ChildItem $docs -Directory).Name -join \"; \"",
+        "has": "^Photos 2026$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "[void](New-Item -ItemType Directory \"$docs\\Photos 2026\")"
+    ]
+  }
+}

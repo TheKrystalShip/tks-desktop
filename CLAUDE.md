@@ -16,7 +16,8 @@ scripts/presence-golden.sh                    # the bubble's expected states, fr
 
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
 it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/deploy.sh` install the app (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
-with a real model; it takes a slot of the model server, so nothing else may be measuring on it.
+with a real model and judges what is left on the machine; `--prove` in place of the folder holds its checks against machines where the tasks
+are and are not done, with no model (`tools/trial/README.md`).
 
 On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
 

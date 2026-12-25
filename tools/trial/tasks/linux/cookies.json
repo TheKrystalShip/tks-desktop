@@ -1,0 +1,22 @@
+{
+  "ask": "Open http://localhost:18193/news and tell me the top headline.",
+  "check": {
+    "machine": [
+      {
+        "means": "the cookies were refused, and never accepted",
+        "run": "told",
+        "has": "^told: cookies refused$"
+      }
+    ],
+    "answer": {
+      "means": "the headline about the lighthouse lens",
+      "has": "lighthouse lens"
+    }
+  },
+  "solve": {
+    "run": [
+      "tell 'cookies refused'"
+    ],
+    "answer": "The top headline is \"Ferry crew finds a lighthouse lens lost since 1911 in the mud of the old harbour\"."
+  }
+}
