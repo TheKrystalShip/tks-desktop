@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Installs a bundle on a Windows computer over ssh: deploy.sh <host> <folder there, E:/tks-assistant> <bundle.sh's folder>
+#   deploy.sh <host> <folder there> --look      says what is installed and whether something runs from there, and changes nothing
 # The app has to be closed. What it replaces is kept beside it in previous\, once; the models, llama.cpp and settings.env stay as they are.
 set -euo pipefail
-host="${1:?the ssh host}"; there="${2:?the folder on it}"; from="$(cd "${3:?the folder bundle.sh filled}/app" && pwd)"
+host="${1:?the ssh host}"; there="${2:?the folder on it}"; [[ "${3:?the folder bundle.sh filled, or --look}" == --look ]] || from="$(cd "$3/app" && pwd)"
 run() { ssh "$host" "powershell -NoProfile -EncodedCommand $( (echo '$ProgressPreference="SilentlyContinue"; $ErrorActionPreference="Stop"'; cat) | iconv -t UTF-16LE | base64 -w0)" </dev/null 2>/dev/null; }
 run <<X
-if (@(Get-Process | Where-Object { \$_.Path -and \$_.Path.Replace('\\','/').StartsWith('$there/', 'OrdinalIgnoreCase') }).Count) { 'The app is running: close it first.'; exit 3 }
+\$running = @(Get-Process | Where-Object { \$_.Path -and \$_.Path.Replace('\\','/').StartsWith('$there/', 'OrdinalIgnoreCase') })
+if (\$running.Count) { 'Something runs from $there, so nothing was installed:'; \$running | ForEach-Object { "  \$(\$_.Path), process \$(\$_.Id), since \$(\$_.StartTime)" }; exit 3 }
+if ('${3:-}' -eq '--look') { 'Nothing runs there. Installed now: ' + \$(if (Test-Path '$there/tks-desktop.exe') { (Get-Item '$there/tks-desktop.exe').VersionInfo.ProductVersion } else { 'nothing' }); exit 0 }
 if (Test-Path '$there/incoming') { Remove-Item -Recurse -Force '$there/incoming' }
 New-Item -ItemType Directory -Force '$there/incoming' | Out-Null
 X
+[[ "$3" != --look ]] || exit 0
 scp -qr "$from"/* "$host:$there/incoming/" </dev/null 2>/dev/null
 run <<X
 \$at = '$there'

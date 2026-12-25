@@ -38,8 +38,9 @@ Its folder holds everything, and nothing else is installed:
 | `settings.env` | the settings of every program, from `settings.env.example`; read as the app starts | |
 | `logs\` | `app.log` and each program's output, the run before as `.log.1` | |
 
-To install or update: `scripts/publish-in-vm.sh <folder>/build app harness front`, `scripts/bundle.sh <folder>`, and
-`scripts/deploy.sh <host> <folder there> <folder>`, which also puts the shortcut on the desktop.
+To install or update: `scripts/install.sh <host> <folder there> [all]`, with the app closed. It builds the program, tries it in the test machine, copies it and checks
+what landed; `all` brings the harness, the front and the voice too, as a first install needs. Its steps are scripts of their own: `publish-in-vm.sh`, `bundle.sh` and
+`deploy.sh`, which also puts the shortcut on the desktop.
 
 It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps current, and leave for desktop apps to use the microphone.
 
