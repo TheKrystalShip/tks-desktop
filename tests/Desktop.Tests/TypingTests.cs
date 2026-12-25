@@ -179,7 +179,10 @@ public class TypingTests
         var call = await bench.LookedAsync();
         bench.Desktop.OnInput = _ => bench.Desktop.Patches[new Area(100, 100, 64, 64)] = 90;
 
-        (await Click(bench, call, "Documents", [120, 100, 200, 170])).Content.Should().StartWith("Clicked once. One click selects a file or a folder, and does not open it. The picture");
+        (await Click(bench, call, "Documents", [120, 100, 200, 170])).Content.Should().StartWith("Clicked once. One click only selects a file or a folder: open_item opens it. The picture");
+        bench.Reads();
+        (await Click(bench, call, "Documents", [120, 100, 200, 170])).Content.Should().StartWith(
+            "Clicked. The screen did not change. If 'Documents' is a file or a folder, it is selected and not open: open_item opens it.");
         bench.Reads();
         bench.Desktop.OnInput = _ => bench.Desktop.Shade = 200;
 

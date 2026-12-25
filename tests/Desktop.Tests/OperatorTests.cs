@@ -169,7 +169,7 @@ public class OperatorTests
 
         var again = await Click(bench, call, 504, 503);
         again.IsError.Should().BeTrue();
-        again.Content.Should().Contain("not done again").And.Contain("'Save' is probably open");
+        again.Content.Should().Contain("not done again").And.Contain("If 'Save' is a file or a folder, it is selected and not open");
         Clicks().Should().Be(1);
 
         bench.Reads();

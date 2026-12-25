@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- **On Linux, one click on a file or a folder says how it is opened.** The answer said what one click does not do, and after a second click that the folder was "probably open",
+  so the assistant took it for empty. Both name `open_item` now.
+
 ## 0.9.0
 
 - **A typed text is read back.** The answer says when the field holds something else than was typed, and what; and a text the field holds already from the last action is

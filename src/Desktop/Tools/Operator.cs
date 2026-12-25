@@ -128,6 +128,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, CancellationToken cancellationToken)
     {
         OnScreen.Thing? clicked = null;
+        // Where nothing has a name, nobody can say that a thing is chosen: a file that is selected looks to a small model like one that is open.
+        var hint = (_view?.Names is { IsEmpty: true } && count == 1 && button == MouseButton.Left
+                ? $" If '{target}' is a file or a folder, it is selected and not open: open_item opens it."
+                : $" '{target}' is probably open or chosen already, or is no button.")
+            + " What you look for may be further down the page: scroll with the point on the page's own text.";
         return ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
             var before = _selected;
@@ -151,12 +156,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 desktop.Click(button, count);
             });
             _clicked = new Clicked(desktop.Focused()?.Id, target);
-        }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)}",
-            $" '{target}' is probably open or chosen already, or is no button. What you look for may be further down the page: scroll with the point on the page's own text."),
+        }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)}", hint),
             now =>
             {
                 if (clicked is null)
-                    return now.IsEmpty && count == 1 && button == MouseButton.Left && _little ? "Clicked once. One click selects a file or a folder, and does not open it." : null;
+                    return now.IsEmpty && count == 1 && button == MouseButton.Left && _little ? "Clicked once. One click only selects a file or a folder: open_item opens it." : null;
                 if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true, Opens: true })
                     _selected = clicked.Called;
                 return Came(clicked, now, count, done);
