@@ -242,6 +242,18 @@ internal sealed unsafe class XDesktop : IDesktop, IDisposable
 
     public void Key(string key, bool down) => Act(() => _keyboard.Set(key, down));
 
+    public unsafe IReadOnlyList<string> Held()
+    {
+        nint root, child;
+        int rootX, rootY, x, y;
+        uint mask;
+        lock (_hands)
+            X.XQueryPointer(_act, _root, &root, &child, &rootX, &rootY, &x, &y, &mask);
+        var held = mask;
+        // By X's masks: Mod1 is Alt and Mod4 the Windows key, on every keyboard map a desktop ships.
+        return [.. new[] { (4u, "Ctrl"), (8u, "Alt"), (1u, "Shift"), (64u, "the Windows key") }.Where(k => (held & k.Item1) != 0).Select(k => k.Item2)];
+    }
+
     public void Type(Rune character) => Act(() => _keyboard.Type(character));
 
     public void ReleaseAll() => Act(() =>

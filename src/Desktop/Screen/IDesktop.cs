@@ -106,6 +106,9 @@ public interface IDesktop
 
     void Key(string key, bool down);
 
+    /// <summary>The keys held now that turn others into shortcuts, by name: the person's, while this program holds none.</summary>
+    IReadOnlyList<string> Held();
+
     /// <summary>Types one character, whatever the keyboard's layout.</summary>
     void Type(System.Text.Rune character);
 

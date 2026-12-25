@@ -89,9 +89,10 @@ public class SettlingTests
         After(bench, 0, () =>
         {
             bench.Desktop.Shade = 60;
-            bench.Desktop.Says[window.Id] = [Colors];
+            // The window's own buttons and its title stay.
+            bench.Desktop.Says[window.Id] = Many("Home")[..5];
         });
-        After(bench, 1200, () =>
+        After(bench, 2000, () =>
         {
             bench.Desktop.Shade = 200;
             bench.Desktop.Says[window.Id] = Many("Colour");
@@ -219,7 +220,32 @@ public class SettlingTests
 
         (await bench.Hands.OpenAddressAsync(call, "example.com", default)).Content.Should().Contain("Back");
 
-        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromSeconds(3));
+        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromSeconds(4));
+    }
+
+    [Fact]
+    public async Task A_page_that_left_is_waited_for_until_the_next_one_is_there()
+    {
+        using var bench = new Bench();
+        var window = bench.Desktop.Put("Edge", "msedge", Place);
+        ControlInfo back = A("Back", ControlKind.Button, 0, 0), page = A("News", ControlKind.Page, 0, 32, 640, 440), more = A("More", ControlKind.Link, 100, 200);
+        bench.Desktop.Says[window.Id] = [back, page, more];
+        var call = await bench.LookedAsync();
+        After(bench, 0, () =>
+        {
+            bench.Desktop.Shade = 60;
+            bench.Desktop.Says[window.Id] = [back];
+        });
+        After(bench, 1500, () =>
+        {
+            bench.Desktop.Shade = 200;
+            bench.Desktop.Says[window.Id] = [back, page, more with { Name = "Less" }];
+        });
+
+        var outcome = await Click(bench, call, "More");
+
+        Shows(outcome, 200).Should().BeTrue();
+        outcome.Content.Should().Contain("Less");
     }
 
     [Fact]

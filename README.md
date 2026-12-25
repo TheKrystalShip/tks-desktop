@@ -48,6 +48,9 @@ It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps c
 - **Tools:** `look`, `look_at_monitor`, `list_windows`, `switch_window`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Every action answers with
   the screen after it, or says that the screen did not change.
+- **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What never rests, such as a
+  video, is waited for once, for two seconds, and passed over by the actions after it.
+- **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
   has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A window that
   is off limits is not asked, and a password is never read.

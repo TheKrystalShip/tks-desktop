@@ -16,7 +16,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(1500);
 
     private const int Name = 30005, Type = 30003, Bounds = 30001, Focus = 30008, Enabled = 30010, Password = 30019, OffScreen = 30022;
-    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031;
+    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043;
 
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _asked = new(0);
@@ -102,7 +102,7 @@ internal sealed unsafe partial class Automation : IDisposable
         nint request, seen, all, both;
         if (((delegate* unmanaged<nint, nint*, int>)Call(automation, 20))(automation, &request) != 0) // CreateCacheRequest
             return default;
-        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes])
+        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes, HasValue])
             ((delegate* unmanaged<nint, int, int>)Call(request, 3))(request, property); // AddProperty
         ((delegate* unmanaged<nint, int, int>)Call(request, 11))(request, 0); // put_AutomationElementMode: what was read, and no way back to the program
         var no = new Variant { Type = Variant.Bool };
@@ -158,7 +158,8 @@ internal sealed unsafe partial class Automation : IDisposable
         return new ControlInfo(
             Text(element, Name) ?? "", kind, area, Number(element, Enabled) != 0, Number(element, Focus) == 1, Number(element, Selected) == 1,
             kind is ControlKind.Check or ControlKind.Button && Number(element, Toggled) is var on and (0 or 1) && (kind == ControlKind.Check || on == 1) ? on == 1 : null,
-            secret || kind is not (ControlKind.Field or ControlKind.Choice or ControlKind.Slider) ? null : Text(element, Value),
+            // What has no value to give answers with an empty one all the same.
+            secret || kind is not (ControlKind.Field or ControlKind.Choice or ControlKind.Slider) || Number(element, HasValue) != 1 ? null : Text(element, Value),
             Number(element, Invokes) == 1);
     }
 

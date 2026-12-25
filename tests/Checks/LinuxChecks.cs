@@ -83,6 +83,7 @@ internal static class LinuxChecks
             await Bench.RunAsync("pkill", "-x", "alacritty");
         });
 
+        await b.HeldAsync();
         await b.BubbleAsync();
         await b.StopAsync(call => b.See("open-editor", b.Hands.OpenAsync(call, "Mousepad", default)));
         await Bench.RunAsync("pkill", "-x", "mousepad|pcmanfm");

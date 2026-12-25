@@ -86,6 +86,22 @@ internal sealed class Bench : IDisposable
         }
     }
 
+    /// <summary>The keys that are held, which the system tells whoever holds them.</summary>
+    public Task HeldAsync() => Check("held keys", async () =>
+    {
+        foreach (var (key, name) in ((string, string)[])[("ctrl", "Ctrl"), ("shift", "Shift")])
+        {
+            Say(Desktop.Held().Count == 0, $"no key is held (held: {string.Join(", ", Desktop.Held())})");
+            Desktop.Key(key, true);
+            await Task.Delay(100);
+            Say(Desktop.Held().SequenceEqual([name]), $"{name} is known to be held");
+            var refused = await See("while-held", Hands.PressAsync(Ask(), "a", default));
+            Say(refused.Content.Contains($"holding {name}"), "and nothing is pressed meanwhile");
+            Desktop.Key(key, false);
+            await Task.Delay(100);
+        }
+    });
+
     /// <summary>The bubble in the corner of the main monitor: seen from outside, and by nothing of the agent's.</summary>
     public Task BubbleAsync() => Check("the bubble", async () =>
     {

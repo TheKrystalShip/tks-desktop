@@ -289,6 +289,12 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 
     public void Key(string key, bool down) => _keyboard.Set(key, down);
 
+    public IReadOnlyList<string> Held()
+    {
+        static bool Down(int key) => Native.GetAsyncKeyState(key) < 0;
+        return [.. new[] { (Down(0x11), "Ctrl"), (Down(0x12), "Alt"), (Down(0x10), "Shift"), (Down(0x5B) || Down(0x5C), "the Windows key") }.Where(k => k.Item1).Select(k => k.Item2)];
+    }
+
     public void Type(Rune character) => Keyboard.Type(character);
 
     public void ReleaseAll()

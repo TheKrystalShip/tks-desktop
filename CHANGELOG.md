@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- **A typed text is read back.** The answer says when the field holds something else than was typed, and what; and a text the field holds already from the last action is
+  not typed a second time. A password, and a field whose program gives no value, are not doubted.
+- **A new folder can be named, and a file renamed.** The box its name is changed in was kept from the assistant, which was told that it "is no field". It is found by the
+  file's name and by the title of its column.
+- **Where nothing on the screen has a name, as on Linux, a field is typed into once it was clicked.** The refusal asked for a `box_2d` that `type_text` does not take, and the
+  assistant went in circles. One click there says that it opens no file and no folder.
+- **A key the person holds turns nothing into a shortcut.** While Ctrl, Alt, Shift or the Windows key is held, clicks, keys and typing wait up to two seconds, and then say so.
+- A window that is still filling is told by a third of its names being left, or its page being gone, and is given 2.5 seconds: on a busy computer Settings was shown empty.
+- `press_keys` knows `Left Arrow`, `Page Down` and `{Enter}`.
+
 ## 0.8.0
 
 - **The picture and the names are of the screen as it is after the action.** After a click in Windows' Settings the assistant was shown the page before it, beside the

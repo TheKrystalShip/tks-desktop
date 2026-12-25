@@ -9,7 +9,7 @@ decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../
 ```bash
 dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
-tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>
+tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>. CHECKS_ONLY names one check
 (cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```

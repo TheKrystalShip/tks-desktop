@@ -154,6 +154,58 @@ internal static class WindowsChecks
             await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", default));
         });
 
+        await b.Check("renaming", async () =>
+        {
+            var folder = Path.Combine(b.Folder, "renaming");
+            Directory.CreateDirectory(folder);
+            var call = b.Ask();
+            await b.See("open-folder", b.Hands.OpenPathAsync(call, folder, default));
+            foreach (var (name, field) in ((string, string?)[])[("Trip", "Name"), ("Boat", "New folder"), ("Train", null)])
+            {
+                await b.See("new-folder", b.Hands.PressAsync(call, "Ctrl+Shift+N", default));
+                await b.See("rename-" + name, b.Hands.TypeAsync(call, name, field, default));
+                await b.See("enter", b.Hands.PressAsync(call, "{Enter}", default));
+                b.Say(Directory.Exists(Path.Combine(folder, name)), $"a new folder takes its name, typed into {field ?? "no field by name"}: {string.Join(", ", Directory.GetDirectories(folder).Select(Path.GetFileName))}");
+            }
+
+            await b.See("close-folder", b.Hands.PressAsync(call, "Alt+F4", default));
+        });
+
+        await b.Check("typing", async () =>
+        {
+            var text = string.Join(' ', Enumerable.Range(0, 120).Select(i => $"Word {i:000}."));
+            var file = Path.Combine(b.Folder, "typing.html");
+            File.WriteAllText(file, "<!doctype html><title>typing</title><input aria-label=Name><br><input aria-label=Day maxlength=4><br><input aria-label=Secret type=password><br><textarea aria-label=Letter rows=20 cols=80></textarea>");
+            foreach (var where in (string[])["Notepad", "WordPad", file])
+            {
+                var call = b.Ask();
+                await b.See("open-to-type", where == file ? b.Hands.OpenPathAsync(call, where, default) : b.Hands.OpenAsync(call, where, default));
+                var watch = Stopwatch.StartNew();
+                var typed = await b.See("typed", b.Hands.TypeAsync(call, text, where == file ? "Letter" : null, default));
+                b.Note($"{(double)watch.ElapsedMilliseconds / text.Length:0.0} ms a character");
+                await b.Hands.PressAsync(call, "Ctrl+A", default);
+                await b.Hands.PressAsync(call, "Ctrl+C", default);
+                var arrived = (await PowerShell("Get-Clipboard -Raw")).TrimEnd();
+                b.Say(arrived == text, $"{text.Length} characters arrive as they were typed ({arrived.Length} did): {where}");
+                // WordPad gives no value for its page.
+                b.Say(typed.Content.StartsWith("Typed it", StringComparison.Ordinal) && !typed.Content.Contains(" now"), "and the answer does not doubt it");
+                if (where != file)
+                {
+                    await PowerShell("Stop-Process -Name notepad,wordpad -Force -ErrorAction SilentlyContinue");
+                    continue;
+                }
+
+                await b.See("name", b.Hands.TypeAsync(call, "Ana", "Name", default));
+                var again = await b.See("name-again", b.Hands.TypeAsync(call, "Ana", "Name", default));
+                b.Say(again.Content.Contains("holds this text already"), "the same text is not typed twice");
+                var cut = await b.See("day", b.Hands.TypeAsync(call, "25/12/2026", "Day", default));
+                b.Say(cut.Content.Contains("which now holds \"25/1\""), "a field that made something else of it is quoted");
+                var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", default));
+                b.Say(secret.Content.StartsWith("Typed it into 'Secret'. ", StringComparison.Ordinal), "a password is not doubted, and not told");
+                await b.See("close-typing", b.Hands.PressAsync(call, "Alt+F4", default));
+            }
+        });
+
         await b.Check("off limits", async () =>
         {
             var call = b.Ask();
@@ -168,6 +220,7 @@ internal static class WindowsChecks
             await PowerShell("Stop-Process -Name cmd -Force");
         });
 
+        await b.HeldAsync();
         await b.BubbleAsync();
         await b.StopAsync(call => b.See("open-notepad", b.Hands.OpenAsync(call, "Notepad", default)));
         await PowerShell("Stop-Process -Name notepad,SystemSettings -Force -ErrorAction SilentlyContinue");

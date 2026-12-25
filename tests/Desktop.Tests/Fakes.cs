@@ -184,6 +184,11 @@ internal sealed class FakeDesktop : IDesktop
 
     public void Type(Rune character) => Did($"type {character}");
 
+    /// <summary>The keys the person holds, asked for each time.</summary>
+    public Func<IReadOnlyList<string>> Holds { get; set; } = () => [];
+
+    IReadOnlyList<string> IDesktop.Held() => Holds();
+
     public void ReleaseAll()
     {
         lock (_gate)

@@ -84,6 +84,7 @@ internal static unsafe partial class X
     [LibraryImport(X11)] public static partial int XTranslateCoordinates(nint display, nint from, nint to, int x, int y, out int toX, out int toY, out nint child);
     [LibraryImport(X11)] public static partial int XQueryTree(nint display, nint window, out nint root, out nint parent, out nint* children, out uint count);
     [LibraryImport(X11)] public static partial int XSendEvent(nint display, nint window, int propagate, nint mask, ref Event e);
+    [LibraryImport(X11)] public static partial int XQueryPointer(nint display, nint window, nint* root, nint* child, int* rootX, int* rootY, int* x, int* y, uint* mask);
     [LibraryImport(X11)] public static partial Image* XGetImage(nint display, nint drawable, int x, int y, uint width, uint height, nuint planes, int format);
     [LibraryImport(X11)] public static partial Image* XCreateImage(nint display, nint visual, uint depth, int format, int offset, byte* data, uint width, uint height, int pad, int bytesPerLine);
     [LibraryImport(X11)] public static partial int XPutImage(nint display, nint drawable, nint gc, Image* image, int fromX, int fromY, int x, int y, uint width, uint height);

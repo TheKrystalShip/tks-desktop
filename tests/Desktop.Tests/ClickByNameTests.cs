@@ -202,7 +202,7 @@ public class ClickByNameTests
         var window = bench.Desktop.Put("Google", "msedge", Place);
         bench.Desktop.Says[window.Id] = [A("Search", ControlKind.Choice, 200, 200, 100) with { Focused = true, Value = "" }];
         var call = await bench.LookedAsync();
-        bench.Desktop.OnInput = _ => bench.Desktop.Shade = 60;
+        bench.Desktop.OnInput = _ => bench.Desktop.Says[window.Id] = [A("Search", ControlKind.Choice, 200, 200, 100) with { Focused = true, Value = "ab" }];
 
         (await bench.Hands.TypeAsync(call, "ab", "Search", default)).Content.Should().StartWith("Typed it into 'Search'.");
     }

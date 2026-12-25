@@ -27,9 +27,9 @@ internal sealed class OnScreen
         ["*"] = ["multiply by", "multiply", "times"], ["÷"] = ["divide by", "divide"], ["/"] = ["divide by", "divide"], ["="] = ["equals"], ["%"] = ["percent"],
     };
 
-    private readonly List<Thing> _things = [];
+    private readonly List<Thing> _things;
 
-    private OnScreen() { }
+    private OnScreen(IEnumerable<Thing>? things = null) => _things = [.. things ?? []];
 
     /// <summary>A thing and what it is called here.</summary>
     public sealed record Thing(string Called, ControlInfo Control);
@@ -82,7 +82,8 @@ internal sealed class OnScreen
         usable.RemoveAll(c => usable.Any(other => !ReferenceEquals(other, c) && Holds(other.Area, c.Area) && other.Area != c.Area && (other.Kind, c.Kind) switch
         {
             (ControlKind.Choice, ControlKind.Button or ControlKind.Field) => true,
-            (ControlKind.Item, ControlKind.Field) => other.Opens,
+            // The box a file's name is changed in stands in its line too, and has the keyboard.
+            (ControlKind.Item, ControlKind.Field) => other.Opens && !c.Focused,
             (ControlKind.Button, ControlKind.Button) => Same(other.Name, c.Name),
             _ => false,
         }));
@@ -145,10 +146,13 @@ internal sealed class OnScreen
 
     /// <summary>
     /// The thing a name means: the name itself, or the name without what a person or a program adds to it. A name that is only a
-    /// part of another means nothing here: "Save" is not "Don't Save". Of several, the one nearest <paramref name="near"/>.
+    /// part of another means nothing here: "Save" is not "Don't Save". Of several, the one nearest <paramref name="near"/>. Where text is
+    /// to go, <paramref name="fields"/>, a field of the name comes before anything else that has it.
     /// </summary>
-    public Found Find(string name, (int X, int Y)? near = null)
+    public Found Find(string name, (int X, int Y)? near = null, bool fields = false)
     {
+        if (fields && new OnScreen(_things.Where(t => TakesText(t.Control))).Find(name, near) is { } field && (field.One is not null || field.Several.Count > 0))
+            return field;
         var wanted = Plain(OneLine(name, 200));
         var bare = Bare(wanted);
         Func<Thing, bool>[] ways =
@@ -184,6 +188,30 @@ internal sealed class OnScreen
 
     /// <summary>What has the keyboard, when its program says.</summary>
     public Thing? WithKeyboard => _things.FirstOrDefault(t => t.Control.Focused);
+
+    /// <summary>Whether a thing is one that text is typed into.</summary>
+    public static bool TakesText(ControlInfo control) => control.Kind is ControlKind.Field or ControlKind.Choice;
+
+    /// <summary>
+    /// The field with the keyboard that a name of another thing means: it stands in that thing, as the box a file's name is changed in
+    /// stands in the file's line, or in a line of the column that thing is the title of.
+    /// </summary>
+    public Thing? FieldIn(Thing thing)
+    {
+        if (WithKeyboard is not { Control: var field } at || !TakesText(field))
+            return null;
+        var (title, box) = (thing.Control.Area, field.Area);
+        var under = title.Bottom <= box.Y + box.Height / 2 && title.X <= box.X + box.Width / 2 && box.X + box.Width / 2 < title.Right
+            && _things.Any(t => t.Control is { Kind: ControlKind.Item, Opens: true } && Holds(t.Control.Area, box));
+        return under || Holds(title, box) ? at : null;
+    }
+
+    /// <summary>Whether two names a small model gives may well be of one thing: "Name" and "Name input field".</summary>
+    public static bool MayBeOne(string a, string b) =>
+        (Words(Bare(Plain(a))), Words(Bare(Plain(b)))) is var (one, other) && (one.Contains(other, StringComparison.OrdinalIgnoreCase) || other.Contains(one, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What a field holds, on one line and cut as the list has it.</summary>
+    public static string Shown(string value) => OneLine(value, LongestValue);
 
     /// <summary>The same thing as one of another reading.</summary>
     public Thing? Again(Thing thing) => _things.FirstOrDefault(t => t.Called == thing.Called && t.Control.Kind == thing.Control.Kind);

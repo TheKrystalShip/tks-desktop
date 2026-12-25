@@ -80,6 +80,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial short VkKeyScanExW(ushort character, nint layout);
     [LibraryImport("user32")] public static partial uint MapVirtualKeyExW(uint code, uint kind, nint layout);
     [LibraryImport("user32")] public static partial nint GetKeyboardLayout(uint thread);
+    [LibraryImport("user32")] public static partial short GetAsyncKeyState(int key);
 
     [LibraryImport("user32", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint CreateWindowExW(uint extended, string type, string? title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint data);
