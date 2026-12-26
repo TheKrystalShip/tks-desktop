@@ -4,6 +4,7 @@ using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
@@ -227,11 +228,12 @@ internal sealed class Bench : IDisposable
         Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
-        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Clock);
+        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock);
     }
 
     public JumpingClock Clock { get; } = new();
     public FakeDesktop Desktop { get; } = new();
+    public PageSignals Pages { get; } = new();
     public FakeHarness Harness { get; } = new();
     public FakeBubble Bubble { get; } = new();
     public EmergencyStop Stop { get; }

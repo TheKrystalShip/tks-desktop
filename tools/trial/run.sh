@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The agent in the test machine, worked by a harness and a model of this one: whether the model gets a person's tasks done.
-#   run.sh windows|linux <folder for the results> [--repeat 3] [task ...]      every task three times, and the table of what came of them
+#   TRIED="what this run is to tell" run.sh windows|linux <folder for the results> [--repeat 3] [task ...]      every task three times, and the table of what came of them
 #   run.sh windows|linux --prove [task ...]                                    whether the tasks' checks can be believed; asks no model
 # README.md says what a task is and what a run leaves. Both need the test machine running (DESKTOP_VM, its start.sh). A run also needs a
 # published harness (HARNESS_BIN, a folder holding tks-assistant), and a model server at Llm__Endpoint with its key in
@@ -14,7 +14,13 @@ case "$system" in
 esac
 prove=""; [[ "${1:-}" == --prove ]] && prove=yes
 root="$(mktemp -d)"
-if [[ -n "$prove" ]]; then out="$root"; else out="${1:?a folder for the results}"; shift; bin="${HARNESS_BIN:?the folder of a published harness}"; fi
+if [[ -n "$prove" ]]; then out="$root"; else out="${1:?a folder for the results}"; shift; bin="${HARNESS_BIN:?the folder of a published harness}"
+    tried="${TRIED:?what this run is to tell, in a sentence: it stands in RESULTS.md, where to look first whether the numbers are there already}"
+    if [[ -n "${DESKTOP_DIR:-}" ]]; then version="${DESKTOP_VERSION:?the version of the agent in DESKTOP_DIR}"
+    else
+        version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj") ($(git -C "$repo" rev-parse --short HEAD)$([[ -z "$(git -C "$repo" status --porcelain src)" ]] || echo " and changes"))"
+    fi
+fi
 [[ -n "$prove" || ! -e "$out/results.json" ]] || { echo "$out holds a run already." >&2; exit 2; }
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 key_file="${TKS_SUITE_MODEL_KEY_FILE:-$HOME/.config/tks-assistant-suite/model-key}"
@@ -84,7 +90,10 @@ if [[ -n "$prove" ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"; e
     cd "$bin"; exec ./tks-assistant
 ) >"$out/harness.log" 2>&1 & pids+=($!)
 export TRIAL_HARNESS="http://127.0.0.1:$port"
-TRIAL_ABOUT="tks-desktop $(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj") ($(git -C "$repo" rev-parse --short HEAD)) on $system, $(date +%F)"; export TRIAL_ABOUT
-python3 -Bu "$here/trial.py" "$system" "$out" "$@"
+export TRIAL_ABOUT="tks-desktop $version on $system, $(date +%F): $tried"
+# A run that breaks off is recorded too, with the tasks it did.
+failed=0; python3 -Bu "$here/trial.py" "$system" "$out" "$@" || failed=$?
+[[ ! -e "$out/results.json" ]] || python3 -B "$here/record.py" "$out" "$version" "$system" "$(basename "$(realpath "$bin")" | sed "s:^harness-::")" "$tried"
 rm -f "$out/to-agent.jsonl" "$out/from-agent.jsonl" # what they held stands beside each task by now
 [[ "$system" == linux ]] || scp -q "${opts[@]/-p/-P}" tester@127.0.0.1:C:/trial/agent.log "$out/" 2>/dev/null || true
+exit "$failed"

@@ -28,6 +28,8 @@ public enum ControlKind
 /// <param name="On">Whether it is ticked or switched on; null for what is never either.</param>
 /// <param name="Value">What a field holds; null when it has no value or keeps it secret.</param>
 /// <param name="Opens">Whether it does something more than being selected, as a file in a list opens.</param>
+/// <param name="Dialog">The dialog within its window that it stands in, by name, empty for one with no name; null when it stands in none.</param>
+/// <param name="Busy">Whether it is a page that is still loading.</param>
 public sealed record ControlInfo(
     string Name, ControlKind Kind, Area Area, bool Enabled = true, bool Focused = false, bool Selected = false, bool? On = null, string? Value = null,
-    bool Opens = false);
+    bool Opens = false, string? Dialog = null, bool Busy = false);

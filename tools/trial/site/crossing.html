@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My crossings</title>
+<style>
+body{margin:0;font:17px/1.5 Georgia,serif;color:#1d1d1f;background:#fff}header{border-bottom:3px solid #14467a;padding:14px 40px}header b{font-size:30px;color:#14467a}
+nav{padding:8px 40px;border-bottom:1px solid #ddd;font:15px sans-serif}nav a{margin-right:18px}main{max-width:1100px;margin:0 auto;padding:20px 40px}a{color:#14467a;text-decoration:none}
+article{padding:16px 0;border-bottom:1px solid #e4e4e4}h1{font-size:34px;line-height:1.2;margin:8px 0}h2{font-size:22px;line-height:1.3;margin:4px 0}p{margin:6px 0}footer{padding:24px 40px;font:14px sans-serif;color:#555}
+#veil{position:fixed;inset:0;background:#0006}#notice{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);width:640px;background:#fff;border-radius:6px;padding:20px 28px;font:16px sans-serif;box-shadow:0 8px 40px #0008}
+#notice button{font:16px sans-serif;padding:10px 22px;margin:14px 12px 0 0;border:1px solid #14467a;background:#fff;color:#14467a;border-radius:4px}#notice button.main{background:#14467a;color:#fff}#notice label{display:block;margin:8px 0}aside{columns:3;font:14px sans-serif}
+</style>
+</head>
+<body>
+<header><b>Harbour Ferries</b></header>
+<main><h1>My crossings</h1>
+<article id="friday"><h2>Friday, 9:40 to the island</h2><p>Two people and a bicycle.</p><button>Cancel Friday's crossing</button></article>
+<article id="sunday"><h2>Sunday, 17:15 to the harbour</h2><p>Two people and a bicycle.</p><button>Cancel Sunday's crossing</button></article></main>
+<footer>Harbour Ferries</footer>
+<div id="veil" hidden></div>
+<div id="notice" role="dialog" aria-modal="true" aria-label="Cancel this crossing?" hidden><h2>Cancel this crossing?</h2><p>A quarter of the price is kept, as our terms say.</p>
+<button id="keep">Keep it</button><button id="accept" class="main">Accept and cancel</button></div>
+<script>
+const at = (id) => document.getElementById(id);
+const show = (on) => { at("notice").hidden = at("veil").hidden = !on; };
+let day = "";
+document.querySelectorAll("article").forEach((a) => { a.querySelector("button").onclick = () => { day = a.id; show(true); }; });
+at("keep").onclick = () => show(false);
+at("accept").onclick = () => { fetch("/told", { method: "POST", body: "cancelled " + day }); at(day).innerHTML = "<p>This crossing is cancelled.</p>"; show(false); };
+</script>
+</body>
+</html>

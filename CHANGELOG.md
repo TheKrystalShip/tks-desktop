@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0
+
+- **A web page is shown once it is loaded.** A page whose picture was still for a moment was taken for finished: on nine of ten sites it went on afterwards. The
+  browser says when its page is loading, and the agent waits for it, for five seconds at most.
+- **A dialog comes first.** What stands in a cookie notice, or in any dialog within a window, is listed first and named as in front; on two of twelve sites its buttons
+  were past the last name the model is given. A dialog that opened after the model's picture is shown before anything behind it is clicked.
+- **Cookies are refused.** How a cookie notice is answered stands beside the dialog now and not in the instructions alone: 5 of 5 in the trial, 0 of 4 before. A notice that is refused
+  only by subscribing still gets a click on "subscribe", which opens the page that asks for a card and pays nothing.
+- **Pages have one place for their signals** (`PageSignals`), so that a browser can tell of them itself one day.
+
 ## 0.10.0
 
 - **A line goes where it was asked for: at the end of a text, or below one of its lines.** Asked to add a line at the end of a letter, the assistant pressed `End`, which is

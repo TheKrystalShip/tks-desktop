@@ -17,7 +17,7 @@ scripts/presence-golden.sh                    # the bubble's expected states, fr
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
 it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/deploy.sh` install the app (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model and judges what is left on the machine; `--prove` in place of the folder holds its checks against machines where the tasks
-are and are not done, with no model (`tools/trial/README.md`).
+are and are not done, with no model (`tools/trial/README.md`). **What came of every run is in `tools/trial/RESULTS.md`: a "before" that stands there is not run again.**
 
 On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
 
@@ -45,6 +45,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
   reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.
+- `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
+  them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's two routes, and `Work`, whether the agent has a task.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.

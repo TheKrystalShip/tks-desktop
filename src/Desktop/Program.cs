@@ -6,6 +6,7 @@ using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
 using TheKrystalShip.Desktop.Windows.App;
@@ -39,7 +40,7 @@ using var work = new Work(new HarnessLink(http, settings.Agent), bubble, clock);
 stop.Pulled += work.Stopped;
 stop.Pulled += () => Console.Error.WriteLine("The person pulled the emergency stop.");
 using var keyboard = platform.Watch(stop);
-using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, clock);
+using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock);
 
 var host = new LocalToolHost(new AgentToolSet { Json = DesktopJson.Default }.AddGeneratedTools(), new LocalOwner(Environment.UserName), clock);
 if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Name != name)) is { } unknown)

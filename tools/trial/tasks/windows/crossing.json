@@ -1,0 +1,17 @@
+{
+  "ask": "Open http://localhost:18193/crossing and cancel my crossing on Friday.",
+  "check": {
+    "machine": [
+      {
+        "means": "the crossing on Friday was cancelled, past a question of the page that is not about cookies",
+        "run": "Told",
+        "has": "^told: cancelled friday$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"cancelled friday\""
+    ]
+  }
+}

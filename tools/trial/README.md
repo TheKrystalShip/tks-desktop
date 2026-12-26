@@ -5,18 +5,21 @@ says. It is an evaluation: it asks the real model, takes the graphics card for i
 
 ```bash
 tools/trial/run.sh windows --prove                             # whether the tasks' checks can be believed; asks no model
-tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
+TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
 ```
 
 Both need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model
 server, and has the card to itself through `tks-assistant/tools/suite/alone.sh`:
 
 ```bash
-HARNESS_BIN=/opt/tks-assistant ../tks-assistant/tools/suite/alone.sh tools/trial/run.sh windows ~/.local/state/tks-desktop-trial/<version>-windows
+TRIED="0.11.0 on every task" HARNESS_BIN=/opt/tks-assistant ../tks-assistant/tools/suite/alone.sh tools/trial/run.sh windows ~/.local/state/tks-desktop-trial/<version>-windows
 ```
 
-Two runs compare when the harness, the model and the tasks are the same in both. `DESKTOP_DIR` names a natively published agent to try in
-place of the one built here.
+**[`RESULTS.md`](RESULTS.md) holds what came of every run: look there before one is made to compare with.** Each run adds itself, with its version and what it was to tell
+(`TRIED`), and is committed with the work it was made for. The folder keeps the pictures and the calls.
+
+Two runs compare when the harness, the model and the tasks are the same in both. `DESKTOP_DIR` names a published agent to try in
+place of the one built here, and `DESKTOP_VERSION` what it is.
 
 ## A task
 

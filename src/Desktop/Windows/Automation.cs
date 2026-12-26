@@ -16,7 +16,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(1500);
 
     private const int Name = 30005, Type = 30003, Bounds = 30001, Focus = 30008, Enabled = 30010, Password = 30019, OffScreen = 30022;
-    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043;
+    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043, IsDialog = 30174, IsModal = 30077, PageState = 30102;
 
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _asked = new(0);
@@ -51,12 +51,16 @@ internal sealed unsafe partial class Automation : IDisposable
     private void Run()
     {
         CoInitializeEx(0, 0);
-        nint automation = 0, request = 0, condition = 0;
+        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0;
         try
         {
             automation = Create();
             if (automation != 0)
+            {
                 (request, condition) = Prepare(automation);
+                (dialogs, dialog) = PrepareDialogs(automation, condition);
+            }
+
             while (true)
             {
                 _asked.Wait();
@@ -66,7 +70,7 @@ internal sealed unsafe partial class Automation : IDisposable
                 var found = new List<ControlInfo>();
                 if (request != 0 && condition != 0)
                     foreach (var window in question.Windows)
-                        Find(automation, window, request, condition, found);
+                        Read(automation, window, request, condition, dialogs, dialog, found);
                 lock (_gate)
                     _busy = false;
                 question.Answer.TrySetResult(found);
@@ -74,6 +78,8 @@ internal sealed unsafe partial class Automation : IDisposable
         }
         finally
         {
+            Release(dialog);
+            Release(dialogs);
             Release(condition);
             Release(request);
             Release(automation);
@@ -102,7 +108,7 @@ internal sealed unsafe partial class Automation : IDisposable
         nint request, seen, all, both;
         if (((delegate* unmanaged<nint, nint*, int>)Call(automation, 20))(automation, &request) != 0) // CreateCacheRequest
             return default;
-        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes, HasValue])
+        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes, HasValue, IsDialog, IsModal, PageState])
             ((delegate* unmanaged<nint, int, int>)Call(request, 3))(request, property); // AddProperty
         ((delegate* unmanaged<nint, int, int>)Call(request, 11))(request, 0); // put_AutomationElementMode: what was read, and no way back to the program
         var no = new Variant { Type = Variant.Bool };
@@ -115,29 +121,85 @@ internal sealed unsafe partial class Automation : IDisposable
         return (request, both);
     }
 
-    private static void Find(nint automation, nint window, nint request, nint condition, List<ControlInfo> found)
+    // Asks for the dialogs of a window, with the way back to each: what stands in one is asked of it.
+    private static (nint Request, nint Condition) PrepareDialogs(nint automation, nint seen)
     {
-        const int descendants = 4;
-        nint root, array;
+        nint request, dialog, modal, either, both;
+        if (seen == 0 || ((delegate* unmanaged<nint, nint*, int>)Call(automation, 20))(automation, &request) != 0) // CreateCacheRequest
+            return default;
+        ((delegate* unmanaged<nint, int, int>)Call(request, 3))(request, Name); // AddProperty
+        var yes = new Variant { Type = Variant.Bool, Data = 0xFFFF };
+        if (((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, IsDialog, yes, &dialog) != 0 // CreatePropertyCondition
+            || ((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, IsModal, yes, &modal) != 0
+            || ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 28))(automation, dialog, modal, &either) != 0 // CreateOrCondition
+            || ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 25))(automation, either, seen, &both) != 0) // CreateAndCondition
+            return default;
+        Release(dialog);
+        Release(modal);
+        Release(either);
+        return (request, both);
+    }
+
+    private static void Read(nint automation, nint window, nint request, nint condition, nint dialogs, nint dialog, List<ControlInfo> found)
+    {
+        nint root;
         if (((delegate* unmanaged<nint, nint, nint*, int>)Call(automation, 6))(automation, window, &root) != 0 || root == 0) // ElementFromHandle
             return;
-        var asked = ((delegate* unmanaged<nint, int, nint, nint, nint*, int>)Call(root, 8))(root, descendants, condition, request, &array); // FindAllBuildCache
+        var controls = new List<ControlInfo>();
+        var asks = false;
+        foreach (var element in Find(root, condition, request))
+        {
+            asks |= Number(element, IsDialog) == 1 || Number(element, IsModal) == 1;
+            if (Describe(element) is { } control)
+                controls.Add(control);
+            Release(element);
+        }
+
+        // The list does not say what stands in what. A thing in two dialogs, one around the other, is the outer one's.
+        if (asks && dialog != 0)
+        {
+            var within = new Dictionary<(ControlKind, string, Area), string>();
+            foreach (var element in Find(root, dialog, dialogs))
+            {
+                var name = Text(element, Name) ?? "";
+                foreach (var part in Find(element, condition, request))
+                {
+                    if (Describe(part) is { } control)
+                        within.TryAdd((control.Kind, control.Name, control.Area), name);
+                    Release(part);
+                }
+
+                Release(element);
+            }
+
+            for (var i = 0; i < controls.Count; i++)
+                if (within.TryGetValue((controls[i].Kind, controls[i].Name, controls[i].Area), out var name))
+                    controls[i] = controls[i] with { Dialog = name };
+        }
+
         Release(root);
-        if (asked != 0 || array == 0)
-            return;
+        found.AddRange(controls);
+    }
+
+    // What stands under an element, each to be released.
+    private static List<nint> Find(nint under, nint condition, nint request)
+    {
+        const int descendants = 4;
+        nint array;
+        var found = new List<nint>();
+        if (((delegate* unmanaged<nint, int, nint, nint, nint*, int>)Call(under, 8))(under, descendants, condition, request, &array) != 0 || array == 0) // FindAllBuildCache
+            return found;
         int count;
         ((delegate* unmanaged<nint, int*, int>)Call(array, 3))(array, &count); // get_Length
         for (var i = 0; i < count; i++)
         {
             nint element;
-            if (((delegate* unmanaged<nint, int, nint*, int>)Call(array, 4))(array, i, &element) != 0 || element == 0) // GetElement
-                continue;
-            if (Describe(element) is { } control)
-                found.Add(control);
-            Release(element);
+            if (((delegate* unmanaged<nint, int, nint*, int>)Call(array, 4))(array, i, &element) == 0 && element != 0) // GetElement
+                found.Add(element);
         }
 
         Release(array);
+        return found;
     }
 
     private static ControlInfo? Describe(nint element)
@@ -160,7 +222,8 @@ internal sealed unsafe partial class Automation : IDisposable
             kind is ControlKind.Check or ControlKind.Button && Number(element, Toggled) is var on and (0 or 1) && (kind == ControlKind.Check || on == 1) ? on == 1 : null,
             // What has no value to give answers with an empty one all the same.
             secret || kind is not (ControlKind.Field or ControlKind.Choice or ControlKind.Slider) || Number(element, HasValue) != 1 ? null : Text(element, Value),
-            Number(element, Invokes) == 1);
+            Number(element, Invokes) == 1,
+            Busy: kind == ControlKind.Page && Text(element, PageState)?.Contains("busy=true", StringComparison.Ordinal) == true);
     }
 
     // By UI Automation's control types; what only holds others, or decorates, is none.

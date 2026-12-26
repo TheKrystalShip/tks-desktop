@@ -4,6 +4,7 @@ using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
@@ -32,7 +33,7 @@ internal sealed class Bench : IDisposable
         Work = new Work(Harness, _bubble, TimeProvider.System);
         Stop.Pulled += Work.Stopped;
         _watch = platform.Watch(Stop);
-        Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), TimeProvider.System);
+        Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), new PageSignals(), TimeProvider.System);
     }
 
     public string Folder { get; }

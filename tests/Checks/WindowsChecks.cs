@@ -122,6 +122,37 @@ internal static class WindowsChecks
             await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", default));
         });
 
+        await b.Check("loading", async () =>
+        {
+            // A page that comes in two parts with the picture still in between, and a notice of its own a second and a half after that.
+            using var site = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            site.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    using var one = await site.AcceptTcpClientAsync();
+                    await using var line = one.GetStream();
+                    var asked = new byte[4096];
+                    var length = await line.ReadAsync(asked);
+                    async Task Send(string text) { await line.WriteAsync(System.Text.Encoding.UTF8.GetBytes(text)); await line.FlushAsync(); }
+                    if (!System.Text.Encoding.ASCII.GetString(asked, 0, length).StartsWith("GET /page", StringComparison.Ordinal)) { await Send("HTTP/1.1 404 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); continue; }
+                    await Send("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<!doctype html><title>Slow</title><h1>Slow</h1><a href='#'>First part</a>" + new string(' ', 4096));
+                    await Task.Delay(2500);
+                    await Send(string.Concat(Enumerable.Range(1, 80).Select(i => $"<a href='#'>Link number {i}</a> "))
+                        + "<p><a href='#'>Last part</a><script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', \"<div role=dialog aria-label='Your privacy' style='position:fixed;inset:30%;background:#cde'>Cookies? <button>Refuse</button></div>\"), 1500)</script>");
+                }
+            });
+            var call = b.Ask();
+            var shown = await b.See("slow", b.Hands.OpenAddressAsync(call, $"http://127.0.0.1:{((System.Net.IPEndPoint)site.LocalEndpoint).Port}/page", default));
+            b.Say(shown.Content.Contains("Link number 40"), "a page that comes in parts is shown whole");
+            await Task.Delay(2500);
+            var late = await b.See("late", b.Hands.ClickAsync(call, "First part", null, MouseButton.Left, 1, "Clicked.", default));
+            b.Say(late.Content.Contains("has opened since your picture"), "a notice that came after the picture is shown before anything is clicked");
+            b.Say(late.Content.Contains("In front, the dialog \"Your privacy\":\nButtons: Refuse\nBehind it:"), "and is the first in the list, past 80 links");
+            await b.See("close-slow", b.Hands.PressAsync(call, "Ctrl+W", default));
+        });
+
         await b.Check("pages", async () =>
         {
             await PowerShell("Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force");

@@ -54,6 +54,12 @@ internal sealed class OnScreen
     /// <summary>Whether a page stands in the window and nothing on it.</summary>
     public bool HasEmptyPage { get; private init; }
 
+    /// <summary>Whether the page in the window is still loading; null when no page stands in it.</summary>
+    public bool? Loading { get; private init; }
+
+    /// <summary>The dialogs that are open within the window, by name.</summary>
+    public IReadOnlyList<string> Dialogs => [.. _things.Select(t => t.Control.Dialog).OfType<string>().Distinct()];
+
     /// <summary>Takes what a program says stands in its window, as far as it is within <paramref name="shown"/>.</summary>
     public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown)
     {
@@ -90,8 +96,14 @@ internal sealed class OnScreen
         var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => Same(u.Name, c.Name) || (u.Kind != ControlKind.Field && Holds(u.Area, c.Area)))).Distinct();
 
         var filled = pages.Any(p => seen.Any(c => c.Kind != ControlKind.Page && Holds(p, c.Area)));
-        var screen = new OnScreen { HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled };
-        var all = usable.Concat(words).ToList();
+        var screen = new OnScreen
+        {
+            HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled,
+            // A page holds others, such as its advertisements, that may load for ever.
+            Loading = seen.Where(c => c.Kind == ControlKind.Page).MaxBy(c => (long)c.Area.Width * c.Area.Height)?.Busy,
+        };
+        // What stands in a dialog is in front of the rest, wherever its program has it.
+        var all = usable.Concat(words).OrderBy(c => c.Dialog is null).ToList();
         var alike = all.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         foreach (var control in all)
             screen._things.Add(new Thing(alike.TryGetValue(control.Name, out var these) ? $"{control.Name} #{these.FindIndex(c => ReferenceEquals(c, control)) + 1}" : control.Name, control));
@@ -107,8 +119,17 @@ internal sealed class OnScreen
         if (listed.Count == 0)
             return "";
         var text = new StringBuilder("\n<on_screen>");
-        foreach (var sort in listed.GroupBy(t => t.Control.Kind).OrderBy(g => g.Key))
-            text.Append('\n').Append(Plural(sort.Key)).Append(": ").AppendJoin("; ", sort.Select(Written));
+        var dialogs = listed.GroupBy(t => t.Control.Dialog).ToList();
+        foreach (var layer in dialogs)
+        {
+            if (layer.Key is { } dialog)
+                text.Append("\nIn front, ").Append(OneLine(dialog, LongestName) is { Length: > 0 } name ? $"the dialog \"{name}\":" : "a dialog:");
+            else if (dialogs.Count > 1)
+                text.Append("\nBehind it:");
+            foreach (var sort in layer.GroupBy(t => t.Control.Kind).OrderBy(g => g.Key))
+                text.Append('\n').Append(Plural(sort.Key)).Append(": ").AppendJoin("; ", sort.Select(Written));
+        }
+
         var more = _things.Count(t => t.Control.Enabled) - listed.Count;
         if (more > 0)
             text.Append($"\n{more} more are on it and not listed.");
@@ -147,7 +168,7 @@ internal sealed class OnScreen
     /// <summary>
     /// The thing a name means: the name itself, or the name without what a person or a program adds to it. A name that is only a
     /// part of another means nothing here: "Save" is not "Don't Save". Of several, the one nearest <paramref name="near"/>. Where text is
-    /// to go, <paramref name="fields"/>, a field of the name comes before anything else that has it.
+    /// to go, <paramref name="fields"/>, a field of the name comes before anything else that has it. What stands in a dialog comes before what is behind it.
     /// </summary>
     public Found Find(string name, (int X, int Y)? near = null, bool fields = false)
     {
@@ -170,6 +191,8 @@ internal sealed class OnScreen
             // Words are clicked only when nothing that can be used has the name.
             if (found.Any(t => t.Control.Kind != ControlKind.Text))
                 found.RemoveAll(t => t.Control.Kind == ControlKind.Text);
+            if (found.Any(t => t.Control.Dialog is not null))
+                found.RemoveAll(t => t.Control.Dialog is null);
             if (found.Count == 1)
                 return new Found(found[0], []);
             if (found.Count > 1)

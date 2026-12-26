@@ -3,6 +3,7 @@ using System.Text;
 
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 
@@ -12,7 +13,7 @@ namespace TheKrystalShip.Desktop.Tools;
 /// The agent's eyes and hands: every tool runs through here, one at a time. It passes the emergency stop before each input,
 /// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
 /// </summary>
-public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, TimeProvider clock) : IDisposable
+public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock) : IDisposable
 {
     /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
     public const int Scale = 1000;
@@ -31,6 +32,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private static readonly TimeSpan SettleAtMost = TimeSpan.FromSeconds(2);
     // How long a window that names next to nothing, or a browser that names no page, is given to say what is on it.
     private static readonly TimeSpan NamedWithin = TimeSpan.FromMilliseconds(2500);
+    // How long a page that is loading is waited for.
+    private static readonly TimeSpan LoadsWithin = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan OpensWithin = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ComesForwardWithin = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LetsGoWithin = TimeSpan.FromSeconds(2);
@@ -63,8 +66,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private sealed record Typed(nint? Window, string Into, string Text);
 
     // What the model was last shown: the part of the desktop, the window it is (null for a whole monitor), a glance at it then, and
-    // the names that came with it (null when none were asked for).
-    private sealed record View(Area Area, WindowInfo? Window, Frame Seen, OnScreen? Names);
+    // the names that came with it (null when none were asked for) and the dialogs that were open over its page.
+    private sealed record View(Area Area, WindowInfo? Window, Frame Seen, OnScreen? Names, IReadOnlyList<string> Dialogs);
+
+    // The window whose page was waited for in vain: some never say that they are loaded. It is waited for again once it did.
+    private nint? _endless;
 
     // The windows that have said what is on them before.
     private readonly HashSet<nint> _asked = [];
@@ -178,6 +184,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         if (_view is null)
             throw new NotDone("You have not seen the screen in this turn, so there is nothing to click yet. Look at the picture first.", look: true);
         var names = await NamesAsync(cancellationToken);
+        // A page's notice may come seconds after the page, while the model reads the picture without it.
+        if (_view.Window is { } shown && pages.Dialogs(shown.Id).Except(_view.Dialogs).FirstOrDefault() is { } opened
+            && names.Find(target, fields: fields).One?.Control.Dialog is null)
+            throw new NotDone($"{(opened.Length > 0 ? $"The dialog '{opened}'" : "A dialog")} has opened since your picture, so nothing was clicked.", look: true);
         if (names.IsEmpty)
             return Point(box ?? throw new NotDone($"This window does not say what stands in it, so nothing was clicked. Give box_2d, the box around '{target}' in the newest picture."));
 
@@ -741,9 +751,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             await act(pass, token);
             var still = await SettleAsync(token);
             // A button lights up under the pointer long before its program answers, so that alone is waited past as nothing is.
-            if (Changed(butTheTouch: true) == 0 && !SaysElse(await NamesAsync(token)) && await UntilAsync(() => Changed(butTheTouch: true) != 0, AnswersWithin, token))
+            if (Changed(butTheTouch: true) == 0 && !SaysElse(await NamesAsync(token)) && !Loads() && await UntilAsync(() => Changed(butTheTouch: true) != 0 || Loads(), AnswersWithin, token))
                 still = await SettleAsync(token);
-            if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names))
+            if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names) && !Loads())
             {
                 _didNothing = vain?.What;
                 var same = came?.Invoke(names);
@@ -773,6 +783,17 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // Whether the window names something else than it did to the model: a count that went up by one is too small to see.
     private bool SaysElse(OnScreen names) => _view is { Names: { } before } && names.List() != before.List();
+
+    // Whether the page in front is on its way, and worth waiting for.
+    private bool Loads()
+    {
+        if (desktop.Focused() is not { } front)
+            return false;
+        var loads = pages.IsLoading(front.Id);
+        if (!loads && _endless == front.Id)
+            _endless = null;
+        return loads && _endless != front.Id;
+    }
 
     // What moved before the action and has not come to rest since.
     private HashSet<int>? Already => _moving is null ? null : _before;
@@ -859,7 +880,14 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             (area, window) = Showing(monitor);
             (shown, seen) = (desktop.Capture(area), desktop.Glance(area));
             // A monitor asked for shows more windows than the one that is named.
-            names = monitor is null ? await SaidAsync(page, cancellationToken) : OnScreen.Nothing;
+            (names, var waited) = monitor is null ? await SaidAsync(page, cancellationToken) : (OnScreen.Nothing, false);
+            // What was drawn while the page was loading is not what it came to, whatever still moves on it.
+            if (waited && taken < most)
+            {
+                still = await SettleAsync(cancellationToken);
+                continue;
+            }
+
             // A program answers with its names once it has the time, and may have drawn something else until then: the picture and the
             // names are taken anew until they are of one screen.
             if (monitor is not null || !still || taken == most || !Moved())
@@ -873,7 +901,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             }
         }
 
-        _view = new View(area, window, seen, monitor is null ? names : null);
+        _view = new View(area, window, seen, monitor is null ? names : null, window is null ? [] : pages.Dialogs(window.Id));
         _unread = true;
         var focused = window ?? desktop.Focused();
         var what = window is not null
@@ -881,15 +909,20 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
         before = came?.Invoke(names) ?? before;
-        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List()).WithPicture(picture, "image/png");
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List() + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "")).WithPicture(picture, "image/png");
     }
 
+    // The instructions say it too, and a small model that reads them pages earlier accepts all the same.
+    private const string CookiesRefused =
+        "\nIf that dialog asks about cookies, do not accept them: click what refuses them or keeps to the necessary ones, and where nothing says so, open its settings and refuse there.";
+
     // What is on the screen, once it says so. A browser answers the first question it is ever asked with its own buttons alone, and the
-    // next with its page; a window whose next page is on its way names next to nothing.
-    private async Task<OnScreen> SaidAsync(bool page, CancellationToken cancellationToken)
+    // next with its page; a window whose next page is on its way names next to nothing. Says too whether a page was waited for that was
+    // loading.
+    private async Task<(OnScreen Names, bool Waited)> SaidAsync(bool page, CancellationToken cancellationToken)
     {
         const int many = 12, share = 3;
-        var until = clock.GetUtcNow() + NamedWithin;
+        var (start, waited) = (clock.GetUtcNow(), false);
         while (true)
         {
             var names = await NamesAsync(cancellationToken);
@@ -898,8 +931,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 && ((before.Count >= many && names.Count * share < before.Count) || (before.HasPage && !names.HasPage));
             // A system that names nothing names no page either.
             var coming = first || emptied || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage);
-            if (!coming || clock.GetUtcNow() >= until)
-                return names;
+            var loads = Loads();
+            if (clock.GetUtcNow() - start is var past && (loads ? past >= LoadsWithin : !coming || past >= NamedWithin))
+            {
+                if (loads)
+                    _endless = desktop.Focused()?.Id;
+                return (names, waited);
+            }
+
+            waited |= loads;
             await Task.Delay(Poll, clock, cancellationToken);
         }
     }
@@ -910,7 +950,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         if (desktop.Focused() is not { Minimized: false } front || offLimits.Reason(front) is not null)
             return OnScreen.Nothing;
         var controls = await Task.Run(() => desktop.Controls(front), CancellationToken.None).WaitAsync(cancellationToken);
-        return OnScreen.Of(controls, Showing(null).Area);
+        var names = OnScreen.Of(controls, Showing(null).Area);
+        pages.Read(front.Id, names.Loading, names.Dialogs);
+        return names;
     }
 
     // The window in front with the menus it has open, on the monitor it stands on; that whole monitor when no window is in
