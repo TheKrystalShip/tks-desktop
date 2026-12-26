@@ -21,7 +21,6 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// <summary>The most characters one call types.</summary>
     public const int MostText = 4000;
 
-    private const int MostNotches = 20;
     private const int MostWait = 15;
 
     // Two calls this close come from one step of the model, which saw no picture in between.
@@ -122,16 +121,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             return LookAsync(token, monitor);
         });
 
-    public Task<ToolOutcome> WindowsAsync(CallMeta call, CancellationToken cancellationToken) =>
-        RunAsync(call, cancellationToken, (_, _) =>
-        {
-            var windows = desktop.Windows();
-            var focused = desktop.Focused();
-            var text = new StringBuilder(windows.Count == 0 ? "No window is open." : "The open windows, the front one first:");
-            foreach (var window in windows)
-                text.Append("\n- ").Append(Named(window, windows)).Append(window.Id == focused?.Id ? ", in front" : window.Minimized ? ", out of sight" : "");
-            return Task.FromResult(ToolOutcome.Text(text.ToString()));
-        });
+    /// <summary>
+    /// What is open as a person writes. It is no call of the turn's: it waits for none that runs, shows no bubble, and leaves the
+    /// emergency stop as it is, which only what acts has to pass.
+    /// </summary>
+    public string Beside() => ComputerState.Of(desktop).Beside();
 
     // ---- the pointer ---------------------------------------------------------------------------
 
@@ -147,7 +141,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var hint = (_view?.Names is { IsEmpty: true } && count == 1 && button == MouseButton.Left
                 ? $" If '{target}' is a file or a folder, it is selected and not open: open_item opens it."
                 : $" '{target}' is probably open or chosen already, or is no button.")
-            + " What you look for may be further down the page: scroll with the point on the page's own text.";
+            + " What you look for may be further down the page: scroll down.";
         return ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
             var before = _selected;
@@ -276,29 +270,184 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             pass.Do(() => desktop.Button(MouseButton.Left, false));
         });
 
-    public Task<ToolOutcome> ScrollAsync(CallMeta call, int x, int y, string direction, int notches, CancellationToken cancellationToken) =>
-        ActAsync(call, notches > MostNotches ? $"Scrolled {direction} {MostNotches}, the most one call scrolls." : $"Scrolled {direction}.", cancellationToken, async (pass, token) =>
+    /// <summary>
+    /// Scrolls the window in front by one page, <c>up</c> or <c>down</c>. The model says no more: which part of the window it is, and how far
+    /// a page goes, are measured here, so that nothing is passed over unseen on any screen.
+    /// </summary>
+    public Task<ToolOutcome> ScrollAsync(CallMeta call, string direction, CancellationToken cancellationToken)
+    {
+        var way = direction.Trim().ToLowerInvariant();
+        string? came = null;
+        return ActAsync(call, $"Scrolled {way} one page.", cancellationToken, async (pass, token) =>
         {
-            var by = direction switch
-            {
-                "up" => 1,
-                "down" => -1,
-                _ => throw new NotDone($"The direction is up or down, not '{direction}'."),
-            };
-            var (px, py) = Point(x, y);
+            if (way is not ("up" or "down"))
+                throw new NotDone($"The direction is up or down, not '{direction}'.");
             await HandsOffAsync("nothing was scrolled", token);
-            (_moving, _scrolled) = (null, desktop.Focused()?.Id);
-            pass.Do(() =>
+            if (desktop.Focused() is not { Shell: false, Minimized: false } front)
+                throw new NotDone("No window is in front, so there is nothing to scroll.");
+            Allowed(front);
+            (_moving, _scrolled) = (null, front.Id);
+            var down = way == "down";
+            came = await ScrollPartAsync(pass, front, down, token) ?? await ScrollPictureAsync(pass, front, down, token);
+        }, new Vain($"scroll {way}", ""), _ => came);
+    }
+
+    // A page is a little less than what shows, so that a line cut at the edge is read whole on the next.
+    private const double Page = 0.85;
+
+    // The most notches one page takes, where each goes next to nowhere.
+    private const int MostNotches = 60;
+
+    // By what the program says of itself: the part that scrolls, and whether it is at its end. Null when it says nothing.
+    private async Task<string?> ScrollPartAsync(EmergencyStop.Pass pass, WindowInfo front, bool down, CancellationToken token)
+    {
+        const int least = 60, tries = 3;
+        var names = await NamesAsync(token);
+        var parts = (await PartsAsync(front, token)).Where(p => p.Area.Width >= least && p.Area.Height >= least).ToList();
+        var (dialog, menus) = (names.DialogArea, desktop.Popups(front));
+        // What is in front of the rest is meant, then the largest.
+        var ordered = parts.OrderByDescending(p => menus.Any(m => MostlyWithin(p.Area, m))).ThenByDescending(p => MostlyWithin(p.Area, dialog)).ThenByDescending(p => (long)p.Area.Width * p.Area.Height).ToList();
+        if (ordered.Count == 0)
+            return null;
+        if (!ordered[0].Goes(down))
+            return down ? "This is its end: there is nothing further down." : "This is its top: there is nothing further up.";
+
+        // A page behind a dialog says that it scrolls and may not.
+        foreach (var part in ordered.Where(p => p.Goes(down)).Take(tries))
+        {
+            var (x, y) = SpotIn(part, parts, names, front);
+            await PointToAsync(pass, x, y, token);
+            var (_, by) = await NotchAsync(pass, part.Area, down, token);
+            // Where a program is slow to say how far it has come, half the way is easily taken for the whole: the picture is asked first.
+            if ((by ?? await ToldAsync(front, part, token)) is not { } step)
+                continue;
+            var more = Math.Clamp((int)(Page * part.Area.Height / step) - 1, 0, MostNotches);
+            await TurnAsync(pass, down, more, token);
+            await StillAsync(part.Area, desktop.Glance(part.Area), token);
+            return Same(part, await PartsAsync(front, token))?.Goes(down) != false ? $"Scrolled {(down ? "down" : "up")} one page. {Left(part, (more + 1) * step)}" : down ? "Scrolled down to the end." : "Scrolled up to the top.";
+        }
+
+        return "It did not scroll.";
+
+        // A small model takes a few pages of a long list for all of it. What was turned is counted, as the program may tell of it late.
+        string Left(ScrollPart part, double gone)
+        {
+            var left = (int)Math.Max(1, Math.Ceiling(((down ? part.Below : part.Above) - gone) / gone));
+            return $"This is not {(down ? "the end" : "the top")}: about {left} more page{(left == 1 ? "" : "s")} {(down ? "below" : "above")}.";
+        }
+    }
+
+    // A page behind a dialog may have its middle there too.
+    private static bool MostlyWithin(Area inner, Area outer) => inner.Within(outer) is var both && (long)both.Width * both.Height * 10 > (long)inner.Width * inner.Height * 6;
+
+    private static bool Within(Area inner, Area outer) => outer.Contains(inner.X + inner.Width / 2, inner.Y + inner.Height / 2);
+
+    private async Task<IReadOnlyList<ScrollPart>> PartsAsync(WindowInfo front, CancellationToken token) =>
+        await Task.Run(() => desktop.Scrolling(front), CancellationToken.None).WaitAsync(token);
+
+    // Where the wheel turns this part and no other: not over a part within it, nor over a list of choices, which it would change.
+    private (int X, int Y) SpotIn(ScrollPart part, List<ScrollPart> parts, OnScreen names, WindowInfo front)
+    {
+        double[] places = [0.5, 0.3, 0.7, 0.12, 0.88];
+        var area = part.Area;
+        foreach (var down in places)
+            foreach (var across in places)
             {
-                desktop.MoveTo(px, py);
-                Allowed(desktop.At(px, py));
-            });
-            for (var i = 0; i < Math.Clamp(notches, 1, MostNotches); i++)
-            {
-                pass.Do(() => desktop.Wheel(by));
-                await Task.Delay(TimeSpan.FromMilliseconds(30), clock, token);
+                var (x, y) = (area.X + (int)(area.Width * across), area.Y + (int)(area.Height * down));
+                if (!names.ChangesByWheel(x, y) && !parts.Any(p => p != part && p.Area.Contains(x, y) && Within(p.Area, area) && p.Area.Height < area.Height)
+                    && desktop.At(x, y) is { } at && (at.Id == front.Id || at.Program == front.Program))
+                    return (x, y);
             }
-        }, new Vain($"scroll {direction} {x / Near} {y / Near}", " This part is at its end, or does not scroll: put the point on another part of the window."));
+
+        return (area.X + area.Width / 2, area.Y + area.Height / 2);
+    }
+
+    // The same part, as its program tells of it later.
+    private static ScrollPart? Same(ScrollPart part, IReadOnlyList<ScrollPart> now) =>
+        now.Where(p => p.Name == part.Name && MostlyWithin(p.Area, part.Area)).MaxBy(p => (long)p.Area.Width * p.Area.Height);
+
+    // How far a part has come, once it says nothing else for a while: a browser tells of it up to half a second late. Null when it has not moved.
+    private async Task<int?> ToldAsync(WindowInfo front, ScrollPart before, CancellationToken token)
+    {
+        var (start, since, last) = (clock.GetUtcNow(), clock.GetUtcNow(), before.Above);
+        while (clock.GetUtcNow() - since < AnswersWithin && clock.GetUtcNow() - start < SettleAtMost)
+        {
+            await Task.Delay(Poll, clock, token);
+            if (Same(before, await PartsAsync(front, token))?.Above is { } now && Math.Abs(now - last) >= 1)
+                (since, last) = (clock.GetUtcNow(), now);
+        }
+
+        return Math.Abs(last - before.Above) is >= 1 and var gone ? (int)gone : null;
+    }
+
+    // Turns the wheel by one notch, and says what changed in an area and by how many pixels it went, null when the picture does not say.
+    private async Task<(Area Part, int? By)> NotchAsync(EmergencyStop.Pass pass, Area area, bool down, CancellationToken token)
+    {
+        // What lights up under the pointer has no part in it.
+        await Task.Delay(Poll, clock, token);
+        var before = desktop.Glance(area);
+        await TurnAsync(pass, down, 1, token);
+        return (await StillAsync(area, before, token)).SlidSince(before, down);
+    }
+
+    // What an area shows once it has changed and come to rest, or has not changed within the time.
+    private async Task<Frame> StillAsync(Area area, Frame before, CancellationToken token)
+    {
+        var (last, until) = (before, clock.GetUtcNow() + AnswersWithin);
+        while (true)
+        {
+            await Task.Delay(Poll, clock, token);
+            var now = desktop.Glance(area);
+            if ((!now.DiffersFrom(last) && now.DiffersFrom(before)) || clock.GetUtcNow() >= until)
+                return now;
+            last = now;
+        }
+    }
+
+    // Where a window was seen to scroll.
+    private readonly Dictionary<nint, (double Across, double Down)> _scrolls = [];
+
+    // By the picture: what one turn of the wheel moves in it, and how far.
+    private async Task<string?> ScrollPictureAsync(EmergencyStop.Pass pass, WindowInfo front, bool down, CancellationToken token)
+    {
+        const int notch = 120, small = 100;
+        var area = Showing(null).Area;
+        // The middle, then the sides, where a list may be the one part that scrolls. Where one has scrolled, no other is tried: at the end
+        // of a text, the list beside it is not what is meant.
+        (double Across, double Down)[] places = _scrolls.TryGetValue(front.Id, out var known) ? [known] : [(0.5, 0.5), (0.2, 0.5), (0.8, 0.5)];
+        foreach (var place in places)
+        {
+            await PointToAsync(pass, area.X + (int)(area.Width * place.Across), area.Y + (int)(area.Height * place.Down), token);
+            var (part, by) = await NotchAsync(pass, area, down, token);
+            if (part.IsEmpty)
+                continue;
+            _scrolls[front.Id] = place;
+            var step = by ?? notch * MonitorOf(front).Scale;
+            await TurnAsync(pass, down, Math.Min(MostNotches, (int)(Page * Math.Max(small, part.Height) / step) - 1), token);
+            return null;
+        }
+
+        return $"Nothing scrolls further {(down ? "down" : "up")}: it is at its end, or does not scroll.";
+    }
+
+    private async Task PointToAsync(EmergencyStop.Pass pass, int x, int y, CancellationToken token)
+    {
+        pass.Do(() =>
+        {
+            desktop.MoveTo(x, y);
+            Allowed(desktop.At(x, y));
+        });
+        await Task.Delay(Hover, clock, token);
+    }
+
+    private async Task TurnAsync(EmergencyStop.Pass pass, bool down, int notches, CancellationToken token)
+    {
+        for (var i = 0; i < notches; i++)
+        {
+            pass.Do(() => desktop.Wheel(down ? -1 : 1));
+            await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
+        }
+    }
 
     // ---- the keyboard --------------------------------------------------------------------------
 
@@ -633,13 +782,13 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     {
         var windows = desktop.Windows();
         // A long title is told cut short, with this mark at its end.
-        var wanted = title.Trim().TrimEnd('…');
+        var wanted = ComputerState.Plain(title.Trim().TrimEnd('…'));
         Func<WindowInfo, bool>[] ways =
         [
-            w => ComputerState.TitleAmong(w, windows).Equals(wanted, StringComparison.OrdinalIgnoreCase),
-            w => w.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => ComputerState.Plain(ComputerState.TitleAmong(w, windows)).Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => ComputerState.Plain(w.Title).Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => w.Program.Equals(wanted, StringComparison.OrdinalIgnoreCase),
-            w => wanted.Length > 0 && w.Title.Contains(wanted, StringComparison.OrdinalIgnoreCase),
+            w => wanted.Length > 0 && ComputerState.Plain(w.Title).Contains(wanted, StringComparison.OrdinalIgnoreCase),
         ];
         foreach (var way in ways)
         {
@@ -738,13 +887,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
             try
             {
-                var outcome = await tool(pass, either.Token);
+                var outcome = await DoneOrToldAsync(pass, either.Token);
                 pass.Check();
                 return outcome;
-            }
-            catch (NotDone not)
-            {
-                return not.Look ? await LookAsync(either.Token, before: not.Message) : ToolOutcome.Error(not.Message);
             }
             catch (OperationCanceledException) when (pass.Stopped.IsCancellationRequested)
             {
@@ -760,6 +905,19 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         {
             _answered = clock.GetUtcNow();
             _one.Release();
+        }
+
+        // The look that comes with a refusal is cut by the stop as the action is.
+        async Task<ToolOutcome> DoneOrToldAsync(EmergencyStop.Pass pass, CancellationToken token)
+        {
+            try
+            {
+                return await tool(pass, token);
+            }
+            catch (NotDone not)
+            {
+                return not.Look ? await LookAsync(token, before: not.Message) : ToolOutcome.Error(not.Message);
+            }
         }
     }
 
@@ -943,6 +1101,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             }
         }
 
+        // Told as the window comes, and not after every key typed in it: a person who asked for a line did not ask to save.
+        var unsaved = window is { Unsaved: true } && _view?.Window?.Id != window.Id;
         _view = new View(area, window, seen, monitor is null ? names : null, window is null ? [] : pages.Dialogs(window.Id));
         _unread = true;
         var focused = window ?? desktop.Focused();
@@ -950,7 +1110,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var uncovered = window is not null && _known is { Front: { } last } known && last.Id != window.Id
             && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id);
         var what = window is not null
-            ? $"The picture shows the window {(uncovered ? "that was behind it" : "in front")}, {Named(window)}."
+            ? $"The picture shows the window {(uncovered ? "that was behind it" : "in front")}, {Named(window)}.{(unsaved ? " The * before its title says that what was written there is not saved yet." : "")}"
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
         before = came?.Invoke(names) ?? before;

@@ -45,7 +45,7 @@ It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps c
 
 ## What the agent does
 
-- **Tools:** `look`, `look_at_monitor`, `list_windows`, `switch_window`, `open_app`, `open_address`, `click`, `open_item`
+- **Tools:** `look`, `look_at_monitor`, `switch_window`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What never rests, such as a
@@ -54,7 +54,8 @@ It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps c
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.
 - **It adds a line where it is asked to**, at the end of a text or below one of its lines, and finds the place itself.
-- **It knows what is open**: after an action it is told which windows that closed, and which opened out of sight.
+- **It knows what is open**: the windows, and which is in front, stand beside each message of the person's (`what_is_open`, a tool the harness calls and the model never sees; it takes a harness from 22.1.0). After an action it is told which windows that closed, and which opened out of sight.
+- **It scrolls by a page**, which it measures: the part of the window that scrolls, how far a notch of the wheel goes there, and how much is left. A page is a little less than what shows, so no line is missed.
 - **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
   has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A window that

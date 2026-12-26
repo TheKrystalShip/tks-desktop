@@ -59,6 +59,8 @@ var options = new McpServerOptions
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name))],
 };
+if (!offLimits.Tools.Contains(WhatIsOpenTool.Name))
+    options.DeclareAgent(new AgentSettings { Beside = WhatIsOpenTool.Name });
 await using var server = McpServer.Create(new StdioServerTransport("tks-desktop"), options, serviceProvider: services);
 await server.RunAsync();
 return 0;

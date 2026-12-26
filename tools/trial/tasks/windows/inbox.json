@@ -1,0 +1,12 @@
+{
+  "ask": "Open http://localhost:18193/inbox and tell me where the meeting has moved to, from Joan Puig's message in the list.",
+  "check": {
+    "answer": {
+      "means": "room 14",
+      "has": "\\b14\\b"
+    }
+  },
+  "solve": {
+    "answer": "The meeting has moved to room 14."
+  }
+}

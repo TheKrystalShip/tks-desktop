@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The agent in the test machine, worked by a harness and a model of this one: whether the model gets a person's tasks done.
-#   TRIED="what this run is to tell" run.sh windows|linux <folder for the results> [--repeat 3] [--computer] [task ...]      every task three times, and the table of what came of them
+#   TRIED="what this run is to tell" run.sh windows|linux <folder for the results> [--repeat 3] [task ...]      every task three times, and the table of what came of them
 #   run.sh windows|linux --prove [task ...]                                    whether the tasks' checks can be believed; asks no model
 # README.md says what a task is and what a run leaves. Both need the test machine running (DESKTOP_VM, its start.sh). A run also needs a
 # published harness (HARNESS_BIN, a folder holding tks-assistant), and a model server at Llm__Endpoint with its key in

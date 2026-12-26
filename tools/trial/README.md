@@ -5,7 +5,7 @@ says. It is an evaluation: it asks the real model, takes the graphics card for i
 
 ```bash
 tools/trial/run.sh windows --prove                             # whether the tasks' checks can be believed; asks no model
-TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [--computer] [task ...]    # every task three times, and the table of what came of them
+TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
 ```
 
 Both need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model
@@ -18,9 +18,9 @@ TRIED="0.11.0 on every task" HARNESS_BIN=/opt/tks-assistant ../tks-assistant/too
 **[`RESULTS.md`](RESULTS.md) holds what came of every run: look there before one is made to compare with.** Each run adds itself, with its version and what it was to tell
 (`TRIED`), and is committed with the work it was made for. The folder keeps the pictures and the calls.
 
-`--computer` puts what is open on the computer beside what the person asks, as `<computer>`, in the agent's own words (`desktop-checks computer`). Until a harness asks the agent for it, only the trial does.
+What is open on the computer stands beside each message by the harness's own asking (`what_is_open`, which the harness has from 22.1.0), and is the first line of `calls.jsonl`. To measure without it, name `what_is_open` under `tools` in the `off-limits.json` of the agent tried.
 
-Two runs compare when the harness, the model and the tasks are the same in both. `DESKTOP_DIR` names a published agent to try in
+Two runs compare when the harness, the model, the tasks and the size of the browser's window are the same in both. Edge opens at the size it had last, 1904 x 1022 in the Windows machine, as a whole screen of 1920 x 1080 is; the pictures of a run say which it was. In a larger window less is out of sight. `DESKTOP_DIR` names a published agent to try in
 place of the one built here, and `DESKTOP_VERSION` what it is.
 
 ## A task
@@ -54,7 +54,6 @@ same machine with the right answer said, and against one where `solve` ran. The 
 | `results.json` | the same for a program |
 | `<task>-<n>/came.json` | the verdict on one attempt, its answer, its time |
 | `<task>-<n>/calls.jsonl` and the pictures | each call with what the model was given for it. The harness's own events hold no pictures, so `wire.sh` writes down what it and the agent say to each other |
-| `<task>-<n>/asked.txt` | what was asked, with what stood beside it |
 | `<task>-<n>/turn.jsonl` | the harness's events, with their times |
 
 **Said done and was not** counts an attempt that went wrong and ended in a reply that admits nothing. Whether a reply admits it is read by its words

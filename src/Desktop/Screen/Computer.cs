@@ -47,9 +47,12 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
         return alike.Count > 1 ? $"{title} #{alike.FindIndex(w => w.Id == window.Id) + 1}" : title;
     }
 
+    /// <summary>A title as it is told: a web page writes its own, and may not end the block it stands in or open another.</summary>
+    public static string Plain(string title) => title.ReplaceLineEndings(" ").Replace('<', '‹').Replace('>', '›');
+
     private string Named(WindowInfo window)
     {
-        var title = TitleAmong(window, Windows).ReplaceLineEndings(" ");
+        var title = Plain(TitleAmong(window, Windows));
         return $"'{(title.Length > LongestTitle ? title[..LongestTitle] + "…" : title)}' ({window.Program})";
     }
 

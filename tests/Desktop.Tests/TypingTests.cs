@@ -153,7 +153,7 @@ public class TypingTests
         using var bench = new Bench();
         Letter(bench, "Dear Ana,\nMilk");
         var call = await bench.LookedAsync();
-        await bench.Hands.ScrollAsync(call, 500, 500, "down", 3, default);
+        await bench.Hands.ScrollAsync(call, "down", default);
         foreach (var key in keys)
         {
             bench.Reads();
@@ -177,7 +177,7 @@ public class TypingTests
         using var bench = new Bench();
         Letter(bench, holds);
         var call = await bench.LookedAsync();
-        await bench.Hands.ScrollAsync(call, 500, 500, "down", 3, default);
+        await bench.Hands.ScrollAsync(call, "down", default);
         bench.Reads();
         if (moved is not null)
             await (moved == "a click" ? Click(bench, call, "Text") : bench.Hands.PressAsync(call, moved, default));
@@ -331,7 +331,7 @@ public class TypingTests
         (await bench.Hands.TypeAsync(call, "Ana", "Name", null, default)).Content.Should().Be("The person is holding Ctrl and Shift, so nothing was typed.");
         (await bench.Hands.PressAsync(call, "Enter", default)).Content.Should().Contain("nothing was pressed");
         (await Click(bench, call, "Tickets")).Content.Should().Contain("nothing was clicked");
-        (await bench.Hands.ScrollAsync(call, 500, 500, "down", 2, default)).Content.Should().Contain("nothing was scrolled");
+        (await bench.Hands.ScrollAsync(call, "down", default)).Content.Should().Contain("nothing was scrolled");
         (await bench.Hands.DragAsync(call, 100, 100, 200, 200, default)).Content.Should().Contain("nothing was dragged");
 
         bench.Desktop.Log.Should().BeEmpty();

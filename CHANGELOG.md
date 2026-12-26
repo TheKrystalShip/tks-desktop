@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0
+
+- **One scroll is one page, and nothing is passed over.** `scroll` takes up or down and nothing else. The agent finds the part of the window that scrolls (what is in a dialog first, then the
+  largest), turns the wheel by one notch, sees in the picture how far that went, and turns the rest of a page: 82 % of what shows, on every page of the checks. The assistant used to choose a point and a number of
+  notches: it took the middle of the window 97 of 104 times, where a list at the side does not move, and ten notches, "about a page", are up to 1.4 pages on a screen of 1920 x 1080.
+- **A scroll says how much is left:** "This is not the end: about 4 more pages below", or that it is the end. A message far down a list was found 3 of 6 times without it, as the assistant took
+  three pages for the whole list, and 6 of 6 with it. Where a program does not tell of its parts, as on Linux, the picture alone says how far a notch goes, and what is left is not known.
+- **`drag` says that it does not scroll.** The assistant dragged a long text as one does on a phone, and wrote its line in the middle: 9 of 12 right before, 10 of 10 now.
+- **A window whose title says that it is not saved is told so as it comes to the front.** "Save what I was writing" reached the letter and said that it was saved: 5 of 8, and 8 of 8 now.
+- **What is open on the computer stands beside every message of the person's.** The harness asks the agent for it as a message starts a turn (`what_is_open`, hidden from the
+  model) and the model reads it as `<computer>`. It needs harness 22.1.0; with an older one the assistant works without it. Asking for it shows no bubble and leaves the emergency stop as it is.
+- **`list_windows` is gone**, as the model knows what it told. An `off-limits.json` of a person's own that names it keeps the agent from starting: take the name out. Naming `what_is_open` there
+  keeps the titles of the open windows from the assistant's messages.
+- **A window's title cannot end the block it is told in.** A web page writes its own title, so `<` and `>` are told as other marks, and such a title still names its window.
+- **A stop pulled while the agent looks again after a refusal is answered as one.** Everything was cut then too, but the call failed and did not say that the person had stopped it.
+
 ## 0.13.0
 
 - **The agent knows what is open on the computer** (`ComputerState`): the windows, the one in front, and which stand behind others or are out of sight. It is read around every action,

@@ -65,6 +65,53 @@ public sealed class Frame(int width, int height, byte[] pixels)
     public HashSet<int> CellsAround(IEnumerable<int> cells, int around) =>
         [.. cells.SelectMany(c => CellsIn(new Area(c % Across * Cell, c / Across * Cell, 1, 1), around))];
 
+    /// <summary>
+    /// What slid in the frame since <paramref name="before"/>, one of the same size: the part that changed, and by how many pixels what is
+    /// in it went up (for <paramref name="down"/>, as a page does that is scrolled down) or down. Null when nothing in it says how many.
+    /// </summary>
+    public (Area Part, int? By) SlidSince(Frame before, bool down)
+    {
+        const int least = 4, enough = 8;
+        var part = CellsFrom(before).Aggregate(default(Area), (all, c) => all.Around(new Area(c % Across * Cell, c / Across * Cell, Cell, Cell)))
+            .Within(new Area(0, 0, Width, Height));
+        if (part.IsEmpty)
+            return (part, null);
+
+        // Told by narrow columns, as a scroll bar beside the text goes its own way and a list beside it none.
+        const int columns = 24;
+        var width = Math.Max(1, part.Width / columns);
+        var told = new List<(ulong[] Was, ulong[] Now, int[] Rows)>();
+        for (var x = part.X; x + width <= part.Right; x += width)
+        {
+            var (was, now) = (Rows(before, x), Rows(this, x));
+            // A row like the one above it, as of an empty part, says nothing of where it came from, nor does one that stayed.
+            int[] moved = [.. Enumerable.Range(1, part.Height - 1).Where(y => now[y] != now[y - 1] && now[y] != was[y])];
+            if (moved.Length > 0)
+                told.Add((was, now, moved));
+        }
+
+        (int By, double Share) best = default;
+        for (var by = least; by < part.Height * 3 / 4; by++)
+        {
+            var (same, all) = (0, 0);
+            foreach (var (was, now, rows) in told)
+                foreach (var y in rows)
+                    if ((down ? y + by : y - by) is var from && from >= 1 && from < part.Height)
+                    {
+                        all++;
+                        // With the row above it, or a thick line is taken for one that lies a pixel off.
+                        same += now[y] == was[from] && now[y - 1] == was[from - 1] ? 1 : 0;
+                    }
+
+            if (same >= enough && (double)same / all is var share && share > best.Share)
+                best = (by, share);
+        }
+
+        return (part, best.Share >= 0.5 ? best.By : null);
+
+        ulong[] Rows(Frame frame, int x) => [.. Enumerable.Range(part.Y, part.Height).Select(y => XxHash3.HashToUInt64(frame.Pixels.AsSpan((y * Width + x) * 4, width * 4)))];
+    }
+
     private bool CellDiffers(Frame other, int left, int top)
     {
         var bottom = Math.Min(top + Cell, Height);

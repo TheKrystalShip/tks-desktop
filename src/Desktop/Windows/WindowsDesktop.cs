@@ -76,6 +76,8 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 
     public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id]);
 
+    public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => _automation.Scrolling([.. PopupsOf(window), window.Id]);
+
     public bool AsksToDeleteForGood(WindowInfo window) => RecycleBin.Asks(window, () => _automation.Read([window.Id]));
 
     // Files are listed by File Explorer, the desktop, and every program's dialog to open or save one.

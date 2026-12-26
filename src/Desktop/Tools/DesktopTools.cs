@@ -28,10 +28,7 @@ public sealed record DragArgs(
     [property: Description("Where it ends down the newest picture, 0 to 1000.")] int ToY);
 
 public sealed record ScrollArgs(
-    [property: Description("Across the newest picture, 0 to 1000: the part to scroll.")] int X,
-    [property: Description("Down the newest picture, 0 to 1000: the part to scroll.")] int Y,
-    [property: Description("up or down.")] string Direction,
-    [property: Description("How far: 3 is a few lines, 10 about a page.")] int Amount);
+    [property: Description("up or down.")] string Direction);
 
 public sealed record TypeArgs(
     [property: Description("The text. A line break presses Enter.")] string Text,
@@ -77,12 +74,15 @@ internal sealed partial class LookAtMonitorTool : AgentTool<LookAtMonitorArgs>
         await context.Operator().LookAtMonitorAsync(context.Call, args.Monitor, context.CancellationToken);
 }
 
-[AgentTool("list_windows", ToolClass.Read, Parallel = false, Order = 3, Title = "List the open windows")]
-[Description("Lists the open windows by title and program.")]
-internal sealed partial class ListWindowsTool : AgentTool<NoArguments>
+/// <summary>The harness calls it as a person's message starts a turn, and puts its text beside the message. The model never sees it.</summary>
+[AgentTool(Name, ToolClass.Read, Hidden = true, Order = 3)]
+[Description("Says what is open on the computer.")]
+internal sealed partial class WhatIsOpenTool : AgentTool<NoArguments>
 {
-    protected override async ValueTask<ToolOutcome> RunAsync(NoArguments args, ToolContext context) =>
-        await context.Operator().WindowsAsync(context.Call, context.CancellationToken);
+    public const string Name = "what_is_open";
+
+    protected override ValueTask<ToolOutcome> RunAsync(NoArguments args, ToolContext context) =>
+        ValueTask.FromResult(ToolOutcome.Text(context.Operator().Beside()));
 }
 
 [AgentTool("switch_window", ToolClass.Write, Parallel = false, Replay = false, Order = 4, Title = "Switch to {window}")]
@@ -138,7 +138,7 @@ internal sealed partial class RightClickTool : AgentTool<PointArgs>
 }
 
 [AgentTool("drag", ToolClass.Write, Parallel = false, Replay = false, Order = 10, Title = "Drag")]
-[Description("Presses at one point, moves to another and lets go: moves a thing, or selects text.")]
+[Description("Takes hold of a thing and moves it to another place, such as a file onto a folder. It does not scroll: scroll does that.")]
 internal sealed partial class DragTool : AgentTool<DragArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(DragArgs args, ToolContext context) =>
@@ -146,11 +146,11 @@ internal sealed partial class DragTool : AgentTool<DragArgs>
 }
 
 [AgentTool("scroll", ToolClass.Write, Parallel = false, Replay = false, Order = 11, Title = "Scroll {direction}")]
-[Description("Scrolls the part of the window at a point.")]
+[Description("Scrolls the window in front one page up or down, and shows you what comes next.")]
 internal sealed partial class ScrollTool : AgentTool<ScrollArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(ScrollArgs args, ToolContext context) =>
-        await context.Operator().ScrollAsync(context.Call, args.X, args.Y, args.Direction, args.Amount, context.CancellationToken);
+        await context.Operator().ScrollAsync(context.Call, args.Direction, context.CancellationToken);
 }
 
 [AgentTool("type_text", ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 12, Title = "Type")]

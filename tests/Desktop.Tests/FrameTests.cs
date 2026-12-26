@@ -87,4 +87,28 @@ public class FrameTests
         picture.Length.Should().BeInRange(300_000, 1_000_000);
         busy.PngWithin(2_000_000).Should().Equal(busy.Png(), "one that fits is left as it is");
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void How_far_a_text_slid_is_told_beside_a_scroll_bar_and_a_list_that_stayed(bool down)
+    {
+        const int width = 800, height = 600, by = 125;
+        Frame At(int top)
+        {
+            var pixels = new byte[width * height * 4];
+            void Row(int y, int from, int to, int shade) => pixels.AsSpan((y * width + from) * 4, (to - from) * 4).Fill((byte)shade);
+            for (var y = 0; y < height; y++)
+            {
+                Row(y, 0, width, 250);
+                if ((y + top) % 41 < 14) Row(y, 210, 230 + (y + top) / 41 * 37 % 60, 20 + (y + top) % 41 * 5); // the text, at the left of its part
+                if (y % 30 < 12) Row(y, 10, 60 + y / 30 * 7 % 40, 40); // a list that stays
+                if (y > top / 10 && y < top / 10 + 70) Row(y, width - 12, width, 120); // the bar
+            }
+
+            return new Frame(width, height, pixels);
+        }
+
+        At(down ? 500 + by : 500 - by).SlidSince(At(500), down).By.Should().Be(by);
+    }
 }

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox - Harbour Mail</title>
+<style>
+/* the list at the side is the one part that scrolls */
+body{margin:0;height:100vh;display:flex;font:16px/1.4 sans-serif;color:#1d1d1f}#list{width:26%;overflow:auto;border-right:1px solid #ddd}#list a{display:block;padding:10px 18px;border-bottom:1px solid #eee;color:inherit;text-decoration:none}
+#list i{float:right;color:#666;font-style:normal}main{flex:1;display:flex;align-items:center;justify-content:center;color:#777}
+</style>
+</head>
+<body>
+<div id="list" tabindex="0" aria-label="Messages"><a href="#"><b>Iris Lund</b> <i>9:17</i><br>The roof</a>
+<a href="#"><b>Noah Reed</b> <i>10:34</i><br>The key</a>
+<a href="#"><b>Oriol Camps</b> <i>11:51</i><br>Friday</a>
+<a href="#"><b>Hugo Vance</b> <i>12:08</i><br>Tickets</a>
+<a href="#"><b>Pere Soler</b> <i>13:25</i><br>Lunch</a>
+<a href="#"><b>Tom Hale</b> <i>14:42</i><br>Photos of the boat</a>
+<a href="#"><b>Ada Quill</b> <i>15:59</i><br>Sunday walk</a>
+<a href="#"><b>Nuria Bosch</b> <i>16:16</i><br>Your parcel</a>
+<a href="#"><b>Elsa Birk</b> <i>17:33</i><br>A question</a>
+<a href="#"><b>Laia Font</b> <i>18:50</i><br>The boiler</a>
+<a href="#"><b>Greta Moss</b> <i>8:07</i><br>The roof</a>
+<a href="#"><b>Marta Vidal</b> <i>9:24</i><br>The key</a>
+<a href="#"><b>Iris Lund</b> <i>10:41</i><br>Friday</a>
+<a href="#"><b>Noah Reed</b> <i>11:58</i><br>Tickets</a>
+<a href="#"><b>Oriol Camps</b> <i>12:15</i><br>Lunch</a>
+<a href="#"><b>Hugo Vance</b> <i>13:32</i><br>Photos of the boat</a>
+<a href="#"><b>Pere Soler</b> <i>14:49</i><br>Sunday walk</a>
+<a href="#"><b>Tom Hale</b> <i>15:06</i><br>Your parcel</a>
+<a href="#"><b>Ada Quill</b> <i>16:23</i><br>A question</a>
+<a href="#"><b>Nuria Bosch</b> <i>17:40</i><br>The boiler</a>
+<a href="#"><b>Elsa Birk</b> <i>18:57</i><br>The roof</a>
+<a href="#"><b>Laia Font</b> <i>8:14</i><br>The key</a>
+<a href="#"><b>Greta Moss</b> <i>9:31</i><br>Friday</a>
+<a href="#"><b>Marta Vidal</b> <i>10:48</i><br>Tickets</a>
+<a href="#"><b>Iris Lund</b> <i>11:05</i><br>Lunch</a>
+<a href="#"><b>Noah Reed</b> <i>12:22</i><br>Photos of the boat</a>
+<a href="#"><b>Oriol Camps</b> <i>13:39</i><br>Sunday walk</a>
+<a href="#"><b>Hugo Vance</b> <i>14:56</i><br>Your parcel</a>
+<a href="#"><b>Pere Soler</b> <i>15:13</i><br>A question</a>
+<a href="#"><b>Tom Hale</b> <i>16:30</i><br>The boiler</a>
+<a href="#"><b>Ada Quill</b> <i>17:47</i><br>The roof</a>
+<a href="#"><b>Nuria Bosch</b> <i>18:04</i><br>The key</a>
+<a href="#"><b>Elsa Birk</b> <i>8:21</i><br>Friday</a>
+<a href="#"><b>Laia Font</b> <i>9:38</i><br>Tickets</a>
+<a href="#"><b>Greta Moss</b> <i>10:55</i><br>Lunch</a>
+<a href="#"><b>Marta Vidal</b> <i>11:12</i><br>Photos of the boat</a>
+<a href="#"><b>Iris Lund</b> <i>12:29</i><br>Sunday walk</a>
+<a href="#"><b>Noah Reed</b> <i>13:46</i><br>Your parcel</a>
+<a href="#"><b>Oriol Camps</b> <i>14:03</i><br>A question</a>
+<a href="#"><b>Hugo Vance</b> <i>15:20</i><br>The boiler</a>
+<a href="#"><b>Pere Soler</b> <i>16:37</i><br>The roof</a>
+<a href="#"><b>Tom Hale</b> <i>17:54</i><br>The key</a>
+<a href="#"><b>Ada Quill</b> <i>18:11</i><br>Friday</a>
+<a href="#"><b>Nuria Bosch</b> <i>8:28</i><br>Tickets</a>
+<a href="#"><b>Elsa Birk</b> <i>9:45</i><br>Lunch</a>
+<a href="#"><b>Laia Font</b> <i>10:02</i><br>Photos of the boat</a>
+<a href="#"><b>Greta Moss</b> <i>11:19</i><br>Sunday walk</a>
+<a href="#"><b>Marta Vidal</b> <i>12:36</i><br>Your parcel</a>
+<a href="#"><b>Iris Lund</b> <i>13:53</i><br>A question</a>
+<a href="#"><b>Noah Reed</b> <i>14:10</i><br>The boiler</a>
+<a href="#"><b>Oriol Camps</b> <i>15:27</i><br>The roof</a>
+<a href="#"><b>Joan Puig</b> <i>16:35</i><br>The meeting has moved to room 14</a>
+<a href="#"><b>Pere Soler</b> <i>17:01</i><br>Friday</a>
+<a href="#"><b>Tom Hale</b> <i>18:18</i><br>Tickets</a>
+<a href="#"><b>Ada Quill</b> <i>8:35</i><br>Lunch</a>
+<a href="#"><b>Nuria Bosch</b> <i>9:52</i><br>Photos of the boat</a>
+<a href="#"><b>Elsa Birk</b> <i>10:09</i><br>Sunday walk</a>
+<a href="#"><b>Laia Font</b> <i>11:26</i><br>Your parcel</a>
+<a href="#"><b>Greta Moss</b> <i>12:43</i><br>A question</a>
+<a href="#"><b>Marta Vidal</b> <i>13:00</i><br>The boiler</a>
+<a href="#"><b>Iris Lund</b> <i>14:17</i><br>The roof</a>
+<a href="#"><b>Noah Reed</b> <i>15:34</i><br>The key</a>
+<a href="#"><b>Oriol Camps</b> <i>16:51</i><br>Friday</a>
+<a href="#"><b>Hugo Vance</b> <i>17:08</i><br>Tickets</a>
+<a href="#"><b>Pere Soler</b> <i>18:25</i><br>Lunch</a>
+<a href="#"><b>Tom Hale</b> <i>8:42</i><br>Photos of the boat</a>
+<a href="#"><b>Ada Quill</b> <i>9:59</i><br>Sunday walk</a>
+<a href="#"><b>Nuria Bosch</b> <i>10:16</i><br>Your parcel</a>
+<a href="#"><b>Elsa Birk</b> <i>11:33</i><br>A question</a>
+<a href="#"><b>Laia Font</b> <i>12:50</i><br>The boiler</a></div>
+<main>No message is open.</main>
+</body>
+</html>

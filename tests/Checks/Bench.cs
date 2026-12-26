@@ -73,9 +73,9 @@ internal sealed class Bench : IDisposable
     public void Computer(params string[] words)
     {
         const int quick = 50;
-        ComputerState.Of(Desktop);
+        Hands.Beside();
         var watch = Stopwatch.StartNew();
-        var told = ComputerState.Of(Desktop).Beside();
+        var told = Hands.Beside();
         var took = watch.Elapsed.TotalMilliseconds;
         Note($"{told} [{took:0.0} ms]");
         Say(words.All(told.Contains), $"the model is told what is open: {string.Join(", ", words)}");

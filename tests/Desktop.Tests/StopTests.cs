@@ -25,6 +25,19 @@ public class StopTests
     }
 
     [Fact]
+    public async Task While_the_screen_is_looked_at_after_a_refusal_it_is_answered_as_a_stop()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Notes", "notepad");
+        bench.Desktop.OnSight = bench.Stop.Pull;
+
+        // Nothing was seen in this turn, so the click is refused and the screen shown.
+        var outcome = await bench.Hands.ClickAsync(bench.Ask(), "Save", null, MouseButton.Left, 1, "Clicked.", default);
+
+        (outcome.Terminate, outcome.Content).Should().Be((true, EmergencyStop.StoppedText));
+    }
+
+    [Fact]
     public async Task In_the_middle_of_a_drag_the_button_is_let_go()
     {
         using var bench = new Bench();

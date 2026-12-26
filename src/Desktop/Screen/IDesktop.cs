@@ -39,7 +39,11 @@ public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double S
 /// <param name="Elevated">Whether it runs as administrator, or could not be asked: the person's keys cannot be heard while it has the focus.</param>
 /// <param name="Shell">Whether it is the desktop itself or the taskbar.</param>
 public sealed record WindowInfo(
-    nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false);
+    nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false)
+{
+    /// <summary>Whether its title says that what was written in it is not saved, as editors do with a star before it.</summary>
+    public bool Unsaved => Title.Length > 1 && Title[0] == '*' && !char.IsWhiteSpace(Title[1]);
+}
 
 public enum MouseButton
 {
@@ -69,6 +73,12 @@ public interface IDesktop
     /// program or the system says nothing of it. It may take a second or two, and nothing is done to the window by asking.
     /// </summary>
     IReadOnlyList<ControlInfo> Controls(WindowInfo window) => [];
+
+    /// <summary>
+    /// The parts of a window and of the menus it has open that scroll up and down, as its program tells of them. Empty when the program or
+    /// the system says nothing of it. It takes as long as <see cref="Controls"/>.
+    /// </summary>
+    IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => [];
 
     /// <summary>Whether a window is the system's question whether to delete files for good, past the recycle bin.</summary>
     bool AsksToDeleteForGood(WindowInfo window) => false;

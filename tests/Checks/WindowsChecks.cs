@@ -80,8 +80,6 @@ internal static class WindowsChecks
                 await b.See("a-notepad", b.Hands.OpenAsync(call, "Notepad", default));
             await b.See("settings", b.Hands.OpenAsync(call, "Settings", default));
             b.Say(b.Desktop.Focused()?.Title == "Settings", $"Settings is in front (it is {b.Desktop.Focused()?.Title})");
-            var listed = await b.See("windows", b.Hands.WindowsAsync(call, default));
-            b.Say(listed.Content.Contains("notepad"), "the open windows are listed");
             await b.See("switch", b.Hands.SwitchAsync(call, "notepad", default));
             b.Say(b.Desktop.Focused()?.Program == "notepad", "a window is brought to the front");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "Settings", default));
@@ -267,6 +265,47 @@ internal static class WindowsChecks
             b.Say(took["moving"] < took["still"] * 1.5, $"ten clicks take about as long beside a moving picture, {took["moving"]} ms, as on a still page, {took["still"]} ms");
             var last = b.Ask();
             await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", default));
+        });
+
+        await b.Check("scrolling", async () =>
+        {
+            await PowerShell("Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force");
+            string Lines(string of, int count) => string.Concat(Enumerable.Range(1, count).Select(i => $"<p>{of} {i}</p>"));
+            const string head = "<!doctype html><meta charset=utf-8><style>body{margin:0;font:16px sans-serif}p{margin:14px}</style>";
+            foreach (var (name, body, scrolls) in ((string, string, string)[])
+            [
+                ("long page", Lines("Line", 200), "long page"),
+                ("list at the side", $"<div style='display:flex;height:100vh'><div tabindex=0 aria-label=Messages style='width:30%;overflow:auto'>{Lines("Message", 200)}</div><h1>Pick one</h1></div>", "Messages"),
+                ("two parts", $"<div style='display:flex;height:100vh'><div tabindex=0 aria-label=Folders style='width:25%;overflow:auto'>{Lines("Folder", 200)}</div><div tabindex=0 aria-label=Letter style='flex:1;overflow:auto'>{Lines("Line", 200)}</div></div>", "Letter"),
+                ("box in a page", $"{Lines("Intro", 8)}<div tabindex=0 aria-label=Terms style='height:420px;overflow:auto'>{Lines("Clause", 100)}</div>{Lines("Line", 100)}", "box in a page"),
+            ])
+            {
+                var file = Path.Combine(b.Folder, name.Replace(' ', '-') + ".html");
+                File.WriteAllText(file, $"{head}<title>{name}</title>{body}");
+                var call = b.Ask();
+                await b.See(name, b.Hands.OpenPathAsync(call, file, default));
+                ScrollPart Part() => b.Desktop.Scrolling(b.Desktop.Focused()!).First(p => p.Name.StartsWith(scrolls, StringComparison.Ordinal));
+                foreach (var turn in (string[])["down", "down again"])
+                {
+                    var before = Part();
+                    var watch = Stopwatch.StartNew();
+                    await b.See($"{name} {turn}", b.Hands.ScrollAsync(call, "down", default));
+                    var share = (Part().Above - before.Above) / before.Area.Height;
+                    b.Say(share is > 0.6 and <= 1, $"{name}, {turn}: one page goes on by {share:0.00} of what shows, in {watch.ElapsedMilliseconds} ms");
+                }
+
+                await b.See("close-" + name, b.Hands.PressAsync(call, "Alt+F4", default));
+            }
+
+            var text = Path.Combine(b.Folder, "long.txt");
+            File.WriteAllText(text, string.Join("\r\n", Enumerable.Range(1, 120).Select(i => $"Line {i}")));
+            var last = b.Ask();
+            await b.See("long-text", b.Hands.OpenPathAsync(last, text, default));
+            var said = "";
+            for (var i = 0; i < 20 && !said.Contains("nothing further") && !said.Contains("Nothing scrolls"); i++)
+                said = (await b.See($"text-{i}", b.Hands.ScrollAsync(last, "down", default))).Content;
+            b.Say(said.Contains("nothing further") || said.Contains("Nothing scrolls"), $"a text is read to its end, which is said: {said}");
+            await b.See("close-text", b.Hands.PressAsync(last, "Alt+F4", default));
         });
 
         await b.Check("renaming", async () =>

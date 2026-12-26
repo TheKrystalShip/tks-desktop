@@ -46,6 +46,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
   reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.
+- `Operator.ScrollAsync`: one page, measured. The system says which parts scroll and where their end is (`ScrollPart`), the picture how far one notch went (`Frame.SlidSince`): a browser tells of its
+  position up to half a second late, with half-way values in between.
 - `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's two routes, and `Work`, whether the agent has a task.

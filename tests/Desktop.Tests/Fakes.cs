@@ -45,6 +45,25 @@ internal sealed class JumpingClock : TimeProvider
     }
 }
 
+/// <summary>A part of the fake desktop that scrolls.</summary>
+internal sealed class Scroller(string name, Area area, int total, int notch)
+{
+    public string Name { get; } = name;
+    public Area Area { get; } = area;
+    public int Total { get; set; } = total;
+    public int Notch { get; } = notch;
+    public int Top { get; set; }
+
+    /// <summary>Whether its program tells of it.</summary>
+    public bool Told { get; init; } = true;
+
+    /// <summary>Whether it says that it scrolls and does not, as a page behind a dialog.</summary>
+    public bool Stuck { get; init; }
+
+    /// <summary>How much more is in it after each notch.</summary>
+    public int Loads { get; init; }
+}
+
 /// <summary>A desktop of scripted windows that writes down every input, in words.</summary>
 internal sealed class FakeDesktop : IDesktop
 {
@@ -135,6 +154,18 @@ internal sealed class FakeDesktop : IDesktop
                 pixels.AsSpan(((y - area.Y) * area.Width + part.X - area.X) * 4, part.Width * 4).Fill(shade);
         }
 
+        // Lines of a shade and a length of their own, two pixels of every twelve, as text has.
+        foreach (var scroller in Scrollers)
+        {
+            var part = scroller.Area.Within(area);
+            for (var y = part.Y; y < part.Bottom; y++)
+            {
+                var at = y - scroller.Area.Y + scroller.Top;
+                if (at % 12 < 2 && at < scroller.Total)
+                    pixels.AsSpan(((y - area.Y) * area.Width + part.X - area.X) * 4, part.Width * (30 + at / 12 * 37 % 60) / 100 * 4).Fill((byte)(60 + at / 12 * 53 % 190));
+            }
+        }
+
         return new Frame(area.Width, area.Height, pixels);
     }
 
@@ -172,7 +203,20 @@ internal sealed class FakeDesktop : IDesktop
         return Browses;
     }
 
-    public void MoveTo(int x, int y) => Did($"move {x},{y}");
+    private (int X, int Y) _pointer;
+
+    /// <summary>What scrolls on this desktop, and is drawn; the wheel turns the innermost one under the pointer.</summary>
+    public List<Scroller> Scrollers { get; } = [];
+
+    public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) =>
+        [.. Scrollers.Where(s => s.Told).Select(s => new ScrollPart(s.Name, s.Area, s.Total <= s.Area.Height ? 0 : 100.0 * s.Top / (s.Total - s.Area.Height), Math.Min(100, 100.0 * s.Area.Height / s.Total)))];
+
+    public void MoveTo(int x, int y)
+    {
+        Did($"move {x},{y}");
+        _pointer = (x, y);
+    }
+
     public void Click(MouseButton button, int count) => Did($"click {button} x{count}");
 
     public void Button(MouseButton button, bool down)
@@ -181,7 +225,16 @@ internal sealed class FakeDesktop : IDesktop
         lock (_gate) _ = down ? _held.Add(button.ToString()) : _held.Remove(button.ToString());
     }
 
-    public void Wheel(int notches) => Did($"wheel {notches}");
+    public void Wheel(int notches)
+    {
+        Did($"wheel {notches}");
+        if (Scrollers.Where(s => s.Area.Contains(_pointer.X, _pointer.Y)).MinBy(s => (long)s.Area.Width * s.Area.Height) is { Stuck: false } under)
+        {
+            under.Top = Math.Clamp(under.Top - notches * under.Notch, 0, Math.Max(0, under.Total - under.Area.Height));
+            under.Total += under.Loads;
+        }
+    }
+
     public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4" or "delete" or "del";
 
     public void Key(string key, bool down)

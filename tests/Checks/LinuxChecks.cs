@@ -48,12 +48,10 @@ internal static class LinuxChecks
             b.Say(b.Desktop.Focused() is null, "an empty workspace has no window in front");
             await b.See("files", b.Hands.OpenAsync(call, "File Manager", default));
             b.Say(b.Desktop.Focused()?.Program == "pcmanfm", $"the file manager is in front (it is {b.Desktop.Focused()})");
-            var listed = await b.See("windows", b.Hands.WindowsAsync(call, default));
-            b.Say(listed.Content.Contains("(mousepad), out of sight"), "a window of another workspace is listed as out of sight");
+            b.Computer("(pcmanfm).", "(mousepad), out of sight");
             await b.See("switch", b.Hands.SwitchAsync(call, "mousepad", default));
             b.Say(b.Desktop.Focused()?.Program == "mousepad", "switching goes to its workspace");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "pcmanfm", default));
-            b.Computer("(pcmanfm).", "(mousepad), out of sight");
         });
 
         await b.Check("the pointer", async () =>
@@ -71,6 +69,23 @@ internal static class LinuxChecks
             b.Say(b.Desktop.Focused()?.Title.Contains("open me") == true, $"a double click opens a folder (in front: {b.Desktop.Focused()?.Title})");
             b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", [600, 600, 600, 600], MouseButton.Right, 1, "Right-clicked.", default))).Pictures.Count == 1, "a right click opens a menu");
             await b.See("close-menu", b.Hands.PressAsync(call, "Escape", default));
+        });
+
+        await b.Check("scrolling", async () =>
+        {
+            var text = Path.Combine(b.Folder, "long.txt");
+            File.WriteAllText(text, string.Join('\n', Enumerable.Range(1, 200).Select(i => $"Line {i} {i * 7919 % 1000}")));
+            var call = b.Ask();
+            await Bench.RunAsync("sh", "-c", $"setsid mousepad '{text}' >/dev/null 2>&1 &");
+            await Task.Delay(2000);
+            // An editor that is open already shows it on the workspace it stands on.
+            await b.See("long-text", b.Hands.SwitchAsync(call, "long.txt", default));
+            var (said, pages) = ("", 0);
+            for (; pages < 20 && !said.Contains("Nothing scrolls"); pages++)
+                said = (await b.See($"text-{pages}", b.Hands.ScrollAsync(call, "down", default))).Content;
+            b.Say(said.Contains("Nothing scrolls") && pages > 3, $"a text is read to its end in {pages} pages, which is said: {said}");
+            await b.See("text-up", b.Hands.ScrollAsync(call, "up", default));
+            await Bench.RunAsync("pkill", "-x", "mousepad");
         });
 
         await b.Check("off limits", async () =>

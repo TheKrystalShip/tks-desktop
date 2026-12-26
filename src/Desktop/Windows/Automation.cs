@@ -16,7 +16,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(1500);
 
     private const int Name = 30005, Type = 30003, Bounds = 30001, Focus = 30008, Enabled = 30010, Password = 30019, OffScreen = 30022;
-    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043, IsDialog = 30174, IsModal = 30077, PageState = 30102, Scrolls = 30058, ScrolledTo = 30055;
+    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043, IsDialog = 30174, IsModal = 30077, PageState = 30102, Scrolls = 30058, ScrolledTo = 30055, ScrollShows = 30056;
 
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _asked = new(0);
@@ -25,12 +25,49 @@ internal sealed unsafe partial class Automation : IDisposable
     private volatile bool _ended;
     private Thread? _thread;
 
-    private sealed record Question(nint[] Windows, TaskCompletionSource<IReadOnlyList<ControlInfo>> Answer);
+    // Asks on the automation's own thread. It gives its answer itself, or none when it is not answered in time.
+    private sealed record Question(Action<Asked> Ask);
+
+    private readonly record struct Asked(nint Automation, nint Request, nint Condition, nint Dialogs, nint Dialog, nint Scrolling);
 
     /// <summary>What stands in the windows, in the order their programs give it; empty when nobody answers in time.</summary>
-    public IReadOnlyList<ControlInfo> Read(nint[] windows)
+    public IReadOnlyList<ControlInfo> Read(nint[] windows) => Ask<ControlInfo>((with, found) =>
     {
-        var question = new Question(windows, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        foreach (var window in windows)
+            Read(with.Automation, window, with.Request, with.Condition, with.Dialogs, with.Dialog, found);
+    });
+
+    /// <summary>What scrolls up and down in the windows; empty when nobody answers in time.</summary>
+    public IReadOnlyList<ScrollPart> Scrolling(nint[] windows) => Ask<ScrollPart>((with, found) =>
+    {
+        nint root;
+        foreach (var window in with.Scrolling == 0 ? [] : windows)
+        {
+            if (((delegate* unmanaged<nint, nint, nint*, int>)Call(with.Automation, 6))(with.Automation, window, &root) != 0 || root == 0) // ElementFromHandle
+                continue;
+            foreach (var element in Find(root, with.Scrolling, with.Request))
+            {
+                if (AreaOf(element) is { IsEmpty: false } area && Percent(element, ScrollShows) is > 0 and <= 100 and var shows && Percent(element, ScrolledTo) is >= 0 and var at)
+                    found.Add(new ScrollPart(Text(element, Name) ?? "", area, at, shows));
+                Release(element);
+            }
+
+            Release(root);
+        }
+    });
+
+    private IReadOnlyList<T> Ask<T>(Action<Asked, List<T>> read)
+    {
+        var answer = new TaskCompletionSource<IReadOnlyList<T>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var question = new Question(with =>
+        {
+            var found = new List<T>();
+            if (with.Request != 0 && with.Condition != 0)
+                read(with, found);
+            lock (_gate)
+                _busy = false;
+            answer.TrySetResult(found);
+        });
         lock (_gate)
         {
             // A program that hangs holds the last question; nothing waits behind it.
@@ -45,13 +82,13 @@ internal sealed unsafe partial class Automation : IDisposable
         }
 
         _asked.Release();
-        return question.Answer.Task.Wait(AnswersWithin) ? question.Answer.Task.Result : [];
+        return answer.Task.Wait(AnswersWithin) ? answer.Task.Result : [];
     }
 
     private void Run()
     {
         CoInitializeEx(0, 0);
-        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0;
+        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0, scrolling = 0;
         try
         {
             automation = Create();
@@ -59,6 +96,7 @@ internal sealed unsafe partial class Automation : IDisposable
             {
                 (request, condition) = Prepare(automation);
                 (dialogs, dialog) = PrepareDialogs(automation, condition);
+                scrolling = PrepareScrolling(automation, condition);
             }
 
             while (true)
@@ -66,18 +104,12 @@ internal sealed unsafe partial class Automation : IDisposable
                 _asked.Wait();
                 if (_ended)
                     return;
-                var question = _question!;
-                var found = new List<ControlInfo>();
-                if (request != 0 && condition != 0)
-                    foreach (var window in question.Windows)
-                        Read(automation, window, request, condition, dialogs, dialog, found);
-                lock (_gate)
-                    _busy = false;
-                question.Answer.TrySetResult(found);
+                _question!.Ask(new Asked(automation, request, condition, dialogs, dialog, scrolling));
             }
         }
         finally
         {
+            Release(scrolling);
             Release(dialog);
             Release(dialogs);
             Release(condition);
@@ -108,7 +140,7 @@ internal sealed unsafe partial class Automation : IDisposable
         nint request, seen, all, both;
         if (((delegate* unmanaged<nint, nint*, int>)Call(automation, 20))(automation, &request) != 0) // CreateCacheRequest
             return default;
-        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes, HasValue, IsDialog, IsModal, PageState, Scrolls, ScrolledTo])
+        foreach (var property in (ReadOnlySpan<int>)[Name, Type, Bounds, Focus, Enabled, Password, OffScreen, Value, ReadOnly, Focusable, Selected, Toggled, Invokes, HasValue, IsDialog, IsModal, PageState, Scrolls, ScrolledTo, ScrollShows])
             ((delegate* unmanaged<nint, int, int>)Call(request, 3))(request, property); // AddProperty
         ((delegate* unmanaged<nint, int, int>)Call(request, 11))(request, 0); // put_AutomationElementMode: what was read, and no way back to the program
         var no = new Variant { Type = Variant.Bool };
@@ -138,6 +170,18 @@ internal sealed unsafe partial class Automation : IDisposable
         Release(modal);
         Release(either);
         return (request, both);
+    }
+
+    // What a person sees that scrolls up and down.
+    private static nint PrepareScrolling(nint automation, nint seen)
+    {
+        nint scrolls, both;
+        var yes = new Variant { Type = Variant.Bool, Data = 0xFFFF };
+        if (seen == 0 || ((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, Scrolls, yes, &scrolls) != 0) // CreatePropertyCondition
+            return 0;
+        var made = ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 25))(automation, scrolls, seen, &both); // CreateAndCondition
+        Release(scrolls);
+        return made == 0 ? both : 0;
     }
 
     private static void Read(nint automation, nint window, nint request, nint condition, nint dialogs, nint dialog, List<ControlInfo> found)
@@ -211,9 +255,7 @@ internal sealed unsafe partial class Automation : IDisposable
         // A field nobody can write in is text its program shows, and a document of the kind is a page.
         if (kind == ControlKind.Field && (type == document ? Number(element, ReadOnly) == 1 : Number(element, Focusable) != 1))
             kind = type == document ? ControlKind.Page : ControlKind.Text;
-        Native.Rect rect;
-        ((delegate* unmanaged<nint, Native.Rect*, int>)Call(element, 75))(element, &rect); // get_CachedBoundingRectangle
-        var area = new Area(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
+        var area = AreaOf(element);
         if (area.IsEmpty)
             return null;
         var secret = Number(element, Password) != 0;
@@ -225,6 +267,13 @@ internal sealed unsafe partial class Automation : IDisposable
             Number(element, Invokes) == 1,
             Busy: kind == ControlKind.Page && Text(element, PageState)?.Contains("busy=true", StringComparison.Ordinal) == true,
             GoesOn: kind == ControlKind.Page && Number(element, Scrolls) == 1 && Percent(element, ScrolledTo) is >= 0 and < AtTheEnd);
+    }
+
+    private static Area AreaOf(nint element)
+    {
+        Native.Rect rect;
+        ((delegate* unmanaged<nint, Native.Rect*, int>)Call(element, 75))(element, &rect); // get_CachedBoundingRectangle
+        return new Area(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
     // By UI Automation's control types; what only holds others, or decorates, is none.

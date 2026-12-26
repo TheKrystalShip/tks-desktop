@@ -63,6 +63,12 @@ internal sealed class OnScreen
     /// <summary>The dialogs that are open within the window, by name.</summary>
     public IReadOnlyList<string> Dialogs => [.. _things.Select(t => t.Control.Dialog).OfType<string>().Distinct()];
 
+    /// <summary>What the dialogs that are open within the window cover, as far as what stands in them says; empty when none is.</summary>
+    public Area DialogArea => _things.Where(t => t.Control.Dialog is not null).Aggregate(default(Area), (all, t) => all.Around(t.Control.Area));
+
+    /// <summary>Whether the wheel would change what stands at a point, as it does a list of choices, and not scroll.</summary>
+    public bool ChangesByWheel(int x, int y) => _things.Any(t => t.Control.Kind is ControlKind.Choice or ControlKind.Slider && t.Control.Area.Contains(x, y));
+
     /// <summary>Takes what a program says stands in its window, as far as it is within <paramref name="shown"/>.</summary>
     public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown)
     {

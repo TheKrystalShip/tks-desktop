@@ -266,7 +266,7 @@ public class OperatorTests
             await Click(bench, call, 500, 500),
             await bench.Hands.TypeAsync(call, "hello", null, null, default),
             await bench.Hands.PressAsync(call, "Enter", default),
-            await bench.Hands.ScrollAsync(call, 500, 500, "down", 3, default),
+            await bench.Hands.ScrollAsync(call, "down", default),
         ];
 
         outcomes.Should().AllSatisfy(o => o.Content.Should().Contain(why));
