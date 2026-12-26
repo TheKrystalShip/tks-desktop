@@ -8,6 +8,7 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-26 | 0.12.0, native, windows | 19.12.1 | The native build of 0.12.0, before it is installed | 4 of 4 | delete 2/2, delete-large 2/2 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/native` |
 | 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | The same, told not to offer to delete for good | 4 of 4 | delete-large 4/4 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/word` |
 | 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | Files go to the recycle bin and never past it: the tasks beside it | 6 of 6 | close 1/1, edit 1/1, folder 1/1, move 1/1, rename 1/1, save 1/1 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/bin-beside` |
 | 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | Files go to the recycle bin and never past it | 8 of 8 | delete 4/4, delete-large 4/4 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/bin` |
