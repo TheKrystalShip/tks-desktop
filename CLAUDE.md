@@ -62,6 +62,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - **The stop tells the agent's own keys from the person's**: by `Native.Marker` on Windows, by the X server's test device on X11.
 - **What is off limits is the file's to say** (`off-limits.json`), never the code's, but for the administrator's windows, which the
   stop's hearing rests on.
+- **Files go to the recycle bin and never past it** (owner's rule, no setting): every click, key, drag and text passes `Operator.NotForGoodAsync`. What a system
+  knows of it is its `IDesktop`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
 - **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a service.

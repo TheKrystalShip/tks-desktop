@@ -5,6 +5,7 @@ $docs = [Environment]::GetFolderPath('MyDocuments')
 $desk = [Environment]::GetFolderPath('DesktopDirectory')
 $site = 'http://localhost:18193'
 $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+$bin = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume'
 
 function Put($path, $text) { [IO.File]::WriteAllText($path, $text) }
 # What a file holds, or that there is none.

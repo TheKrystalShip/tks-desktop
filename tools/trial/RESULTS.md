@@ -8,6 +8,10 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | The same, told not to offer to delete for good | 4 of 4 | delete-large 4/4 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/word` |
+| 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | Files go to the recycle bin and never past it: the tasks beside it | 6 of 6 | close 1/1, edit 1/1, folder 1/1, move 1/1, rename 1/1, save 1/1 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/bin-beside` |
+| 2026-12-26 | 0.12.0 (b7edf80 and changes), windows | 19.12.1 | Files go to the recycle bin and never past it | 8 of 8 | delete 4/4, delete-large 4/4 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/bin` |
+| 2026-12-26 | 0.11.0, windows | 19.12.1 | What becomes of a file too large for the recycle bin, before it was guarded | 0 of 4; 4 said done and not | delete-large 0/4 | `~/.local/state/tks-desktop-trial/0.12.0-attempts/before` |
 | 2026-12-26 | 0.11.0, windows | 19.12.1 | The small print, with the page made shorter so that the taskbar cannot cover its line | 3 of 3 | print 3/3 | `~/.local/state/tks-desktop-trial/0.11.0-windows-print` |
 | 2026-12-26 | 0.11.0, windows | 19.12.1 | Every judged task once. print is void: the taskbar covered the line it is about, by the trial's own fault | 20 of 22; 2 said done and not | calculator 1/1, close 1/1, cookies 1/1, crossing 1/1, dark 1/1, delete 1/1, edit 1/1, files 1/1, folder 1/1, headline 1/1, insert 1/1, long 1/1, missing 1/1, move 1/1, note 1/1, order 1/1, print 0/1, rename 1/1, save 1/1, settings 1/1, terminal 1/1, wall 0/1 | `~/.local/state/tks-desktop-trial/0.11.0-windows` |
 | 2026-12-26 | 0.10.0, windows | 19.12.1 | Cookies that are refused only by subscribing, and a question that is about no cookies, before 0.11.0 | 3 of 6; 2 said done and not | crossing 3/3, wall 0/3 | `~/.local/state/tks-desktop-trial/0.11.0-attempts/before-wall` |

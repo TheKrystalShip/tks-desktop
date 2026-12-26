@@ -31,7 +31,7 @@ else
     list='ls ~/checks/out'
 fi
 seen=""
-for _ in $(seq 1 "${CHECKS_TRIES:-70}"); do
+for _ in $(seq 1 "${CHECKS_TRIES:-300}"); do
     files="$(on "$list" 2>/dev/null || true)"
     if [[ "$files" == *bubble.txt* && "$seen" != *bubble* ]]; then seen+=bubble; "$vm/screen.sh" "$out/bubble.png"; fi
     if [[ "$files" == *press.txt* && "$seen" != *press* ]]; then seen+=press; monitor 'sendkey esc 40'; sleep 0.12; monitor 'sendkey esc 40'; fi

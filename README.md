@@ -64,6 +64,9 @@ It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps c
   go, the harness cancels its turn and drops what waits behind it, and only something the person asks afterwards is done.
   With nobody listening for the stop, nothing acts. The agent's own Escapes do not count.
 - **It never starts on its own:** a call of a turn no person started is refused.
+- **Files go to the recycle bin and never past it.** It does not press `Shift+Delete`, answers Windows' question whether to delete for good with Escape alone, and
+  deletes nothing while the bin is switched off. A file that is only in OneDrive is left, since Windows does not put it in the bin. On Linux nothing stops a
+  click on a menu's "Delete permanently"; the assistant is told not to.
 - **It does not use** what stands in `off-limits.json` (below), nor, on Windows, a window that runs as administrator, where the
   person's Escape cannot be heard.
 - **The speaking bubble** stands at the lower right of the monitor while it has a task, when no app shows it

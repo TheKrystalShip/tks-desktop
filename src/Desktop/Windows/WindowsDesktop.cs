@@ -76,6 +76,12 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 
     public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id]);
 
+    public bool AsksToDeleteForGood(WindowInfo window) => RecycleBin.Asks(window, () => _automation.Read([window.Id]));
+
+    // Files are listed by File Explorer, the desktop, and every program's dialog to open or save one.
+    public bool DeletesUnasked(WindowInfo window, string what) =>
+        (window.Program == "explorer" || window.Class == "#32770") && (what is "delete" or "del" or "ctrl+d" || RecycleBin.Deletes(what)) && RecycleBin.IsOff();
+
     private static List<nint> PopupsOf(WindowInfo window)
     {
         Native.GetWindowThreadProcessId(window.Id, out var process);

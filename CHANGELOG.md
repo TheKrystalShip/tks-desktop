@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- **Files go to the recycle bin and never past it.** `Shift+Delete` is not pressed. Where Windows asks whether to delete for good (a file too large for the bin, a network
+  folder, a file that is only in OneDrive, emptying the bin), nothing but Escape is pressed, and the answer tells the assistant to leave it and say so. The question is
+  known by Windows' own words in the person's language, read from Windows. With the bin switched off Windows does not ask at all, so there `Delete`, `Ctrl+D` and a menu's
+  "Delete" are refused.
+- **On Linux** `Shift+Delete` is refused too. A menu's "Delete permanently" is only seen in the picture there, so the assistant is told not to use it and nothing stops it.
+
 ## 0.11.0
 
 - **A web page is shown once it is loaded.** A page whose picture was still for a moment was taken for finished: on nine of ten sites it went on afterwards. The

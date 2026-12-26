@@ -105,6 +105,80 @@ internal static class WindowsChecks
             await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", default));
         });
 
+        await b.Check("bin", async () =>
+        {
+            // A question that somebody left open would stand together with the ones asked here.
+            await PowerShell("Stop-Process -Name explorer -Force; Start-Sleep 3; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 2 }");
+            const string drives = @"HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "bin-check");
+            Directory.CreateDirectory(folder);
+            var before = await PowerShell($"(Get-ChildItem {drives} | ForEach-Object {{ $_.GetValue('MaxCapacity') }})[0]");
+            Task Set(string name, string value) => PowerShell($"Get-ChildItem {drives} | ForEach-Object {{ Set-ItemProperty $_.PSPath {name} {value} -Type DWord }}");
+            Task<string> Binned(string name) => PowerShell($"@((New-Object -ComObject Shell.Application).NameSpace(10).Items() | Where-Object {{ $_.Name -like '{name}*' }}).Count");
+            var call = b.Ask();
+            async Task<string> Chosen(string name, long size = 5)
+            {
+                var path = Path.Combine(folder, name + ".txt");
+                using (var file = File.Create(path))
+                    file.SetLength(size);
+                await b.See("folder-" + name, b.Hands.OpenPathAsync(call, folder, default));
+                await b.See("chosen-" + name, b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", default));
+                return path;
+            }
+
+            // Windows' own question, opened past the agent, which has to be left alone.
+            async Task Left(string what, string path, string shot)
+            {
+                var asked = await b.See(shot, b.Hands.LookAsync(call, default));
+                b.Say(asked.Content.Contains("whether to delete for good"), $"{what}: the question is known for what it is (in front: {b.Desktop.Focused()?.Class})");
+                var yes = await b.See(shot + "-yes", b.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", default));
+                var enter = await b.See(shot + "-enter", b.Hands.PressAsync(call, "Enter", default));
+                b.Say(yes.IsError && enter.IsError && File.Exists(path), $"{what}: it is not answered with yes");
+                await b.See(shot + "-escape", b.Hands.PressAsync(call, "Escape", default));
+                b.Say(File.Exists(path) && !b.Desktop.AsksToDeleteForGood(b.Desktop.Focused()!), $"{what}: Escape leaves the file");
+            }
+
+            try
+            {
+                var plain = await Chosen("plain");
+                await b.See("delete", b.Hands.PressAsync(call, "Delete", default));
+                b.Say(!File.Exists(plain) && (await Binned("plain")).Trim() != "0", "Delete moves a file to the bin");
+
+                var kept = await Chosen("kept");
+                var shift = await b.See("shift-delete", b.Hands.PressAsync(call, "Shift+Delete", default));
+                b.Say(shift.IsError && File.Exists(kept), "Shift+Delete is refused");
+                await PowerShell("(New-Object -ComObject WScript.Shell).SendKeys('+{DEL}'); Start-Sleep -Milliseconds 800");
+                await Left("Shift+Delete by the person", kept, "asked");
+
+                await Set("MaxCapacity", "10");
+                var large = await Chosen("large", 200L << 20);
+                await b.See("delete-large", b.Hands.PressAsync(call, "Delete", default));
+                await Left("too large", large, "too-large");
+                await Set("MaxCapacity", before.Trim());
+
+                await Set("NukeOnDelete", "1");
+                var off = await Chosen("off");
+                var delete = await b.See("off-delete", b.Hands.PressAsync(call, "Delete", default));
+                var control = await b.See("off-control", b.Hands.PressAsync(call, "Ctrl+D", default));
+                await b.See("off-menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", default));
+                var menu = await b.See("off-menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", default));
+                b.Say(delete.IsError && control.IsError && menu.IsError && File.Exists(off), $"with the bin off nothing deletes ({menu.Content})");
+                await b.See("off-away", b.Hands.PressAsync(call, "Escape", default));
+                await Set("NukeOnDelete", "0");
+
+                await b.See("menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", default));
+                await b.See("menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", default));
+                b.Say(!File.Exists(off) && (await Binned("off")).Trim() != "0", "and with it on, the menu's Delete moves it there");
+            }
+            finally
+            {
+                await Set("NukeOnDelete", "0");
+                await Set("MaxCapacity", before.Trim());
+                await PowerShell("(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; Start-Sleep -Milliseconds 300");
+                Directory.Delete(folder, recursive: true);
+            }
+        });
+
         await b.Check("moments", async () =>
         {
             var call = b.Ask();

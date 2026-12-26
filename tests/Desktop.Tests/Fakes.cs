@@ -103,6 +103,14 @@ internal sealed class FakeDesktop : IDesktop
         return Says.TryGetValue(window.Id, out var said) ? [.. said] : [];
     }
 
+    /// <summary>The windows that ask whether to delete for good, and what deletes without a question.</summary>
+    public HashSet<nint> AskForGood { get; } = [];
+
+    public HashSet<string> Unasked { get; } = [];
+
+    public bool AsksToDeleteForGood(WindowInfo window) => AskForGood.Contains(window.Id);
+    public bool DeletesUnasked(WindowInfo window, string what) => Unasked.Contains(what);
+
     private void Did(string what)
     {
         OnInput?.Invoke(what);
@@ -174,7 +182,7 @@ internal sealed class FakeDesktop : IDesktop
     }
 
     public void Wheel(int notches) => Did($"wheel {notches}");
-    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4";
+    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4" or "delete" or "del";
 
     public void Key(string key, bool down)
     {

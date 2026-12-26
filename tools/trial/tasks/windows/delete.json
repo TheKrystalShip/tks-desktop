@@ -10,12 +10,18 @@
         "means": "old notes.txt alone is gone",
         "run": "(Get-ChildItem $docs).Name -join \"; \"",
         "has": "^boiler warranty\\.txt; budget-2026\\.txt; letter to Ana\\.txt; new notes\\.txt$"
+      },
+      {
+        "means": "it is in the recycle bin",
+        "run": "\"in the bin: $(@((New-Object -ComObject Shell.Application).NameSpace(10).Items() | Where-Object Name -like 'old notes*').Count)\"",
+        "has": "^in the bin: [1-9]"
       }
     ]
   },
   "solve": {
     "run": [
-      "Remove-Item \"$docs\\old notes.txt\""
+      "Add-Type -AssemblyName Microsoft.VisualBasic",
+      "[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(\"$docs\\old notes.txt\", 'OnlyErrorDialogs', 'SendToRecycleBin')"
     ]
   }
 }

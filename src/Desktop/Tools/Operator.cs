@@ -149,7 +149,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var before = _selected;
             _selected = null;
             await HandsOffAsync("nothing was clicked", token);
+            await NotForGoodAsync("nothing was clicked", null, token);
             var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
+            if (button == MouseButton.Left)
+                await NotForGoodAsync("nothing was clicked", clicked?.Control.Name ?? target, token);
             _touched = clicked?.Control.Area ?? Boxed(box);
             // One click has selected it already, so whoever clicks it once more wants it open.
             if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == before)
@@ -248,6 +251,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var (ax, ay) = Point(fromX, fromY);
             var (bx, by) = Point(toX, toY);
             await HandsOffAsync("nothing was dragged", token);
+            await NotForGoodAsync("nothing was dragged", _view?.Names?.At(bx, by)?.Control.Name, token);
             Allowed(desktop.At(bx, by));
             pass.Do(() => desktop.MoveTo(ax, ay));
             await Task.Delay(Hover, clock, token);
@@ -314,6 +318,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (text.Length > MostText)
                 throw new NotDone($"That is {text.Length} characters, and one call types at most {MostText}. Type it in parts.");
             await HandsOffAsync("nothing was typed", token);
+            await NotForGoodAsync("nothing was typed", null, token);
             if (below is null && string.IsNullOrWhiteSpace(field))
                 await NotScrolledAsync("nothing was typed", token);
             if (last?.Text == text && last.Window == desktop.Focused()?.Id && await ThereAsync(last, field, token))
@@ -403,6 +408,19 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         if (desktop.Held().Count > 0 && !await UntilAsync(() => desktop.Held().Count == 0, LetsGoWithin, cancellationToken))
             throw new NotDone($"The person is holding {string.Join(" and ", desktop.Held().DefaultIfEmpty("a key"))}, so {so}.");
     }
+
+    // Files go to the recycle bin and never past it, whoever asks: the owner's rule, which no file of settings changes.
+    private async Task NotForGoodAsync(string so, string? what, CancellationToken cancellationToken)
+    {
+        if (desktop.Focused() is not { } front)
+            return;
+        if (await Task.Run(() => desktop.AsksToDeleteForGood(front), cancellationToken))
+            throw new NotDone($"This would delete for good, so {so}.{ForGood}");
+        if (what is not null && await Task.Run(() => desktop.DeletesUnasked(front, what), cancellationToken))
+            throw new NotDone($"The recycle bin is switched off on this computer, so this would delete for good, and {so}. Tell the person that you did not delete it, and why.");
+    }
+
+    private const string ForGood = " Press Escape, which leaves everything as it is, and tell the person that you did not delete it, as it cannot go to the recycle bin. You cannot delete for good, so do not offer it: they can do that themselves.";
 
     /// <summary>
     /// The text the model means. It writes a line break as a backslash and an n, as its own format of a call has no such mark; in
@@ -517,7 +535,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var chord = Chord(keys);
             if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
                 throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+F4, Win, Down, PageDown.");
+            if (chord.Count == 2 && chord.Contains("shift") && (chord.Contains("delete") || chord.Contains("del")))
+                throw new NotDone("Shift+Delete deletes a file for good, so it was not pressed. Delete moves it to the recycle bin; in a text, Ctrl+X cuts.");
             await HandsOffAsync("nothing was pressed", token);
+            if (chord is not ["escape" or "esc"])
+                await NotForGoodAsync("nothing was pressed", string.Join('+', chord), token);
             if (chord is ["enter"])
                 await NotScrolledAsync("nothing was pressed", token);
             if (chord is not ["ctrl", "end" or "home"])
@@ -909,7 +931,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
         before = came?.Invoke(names) ?? before;
-        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List() + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "")).WithPicture(picture, "image/png");
+        var forGood = monitor is null && window is not null && await Task.Run(() => desktop.AsksToDeleteForGood(window), cancellationToken);
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List() + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "")).WithPicture(picture, "image/png");
     }
 
     // The instructions say it too, and a small model that reads them pages earlier accepts all the same.

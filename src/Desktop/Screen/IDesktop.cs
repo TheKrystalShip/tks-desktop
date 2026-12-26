@@ -70,6 +70,15 @@ public interface IDesktop
     /// </summary>
     IReadOnlyList<ControlInfo> Controls(WindowInfo window) => [];
 
+    /// <summary>Whether a window is the system's question whether to delete files for good, past the recycle bin.</summary>
+    bool AsksToDeleteForGood(WindowInfo window) => false;
+
+    /// <summary>
+    /// Whether pressing or clicking <paramref name="what"/> in a window would delete files for good with no question asked, as it does
+    /// where the recycle bin is switched off. <paramref name="what"/> is a chord of keys or the name of the thing clicked.
+    /// </summary>
+    bool DeletesUnasked(WindowInfo window, string what) => false;
+
     /// <summary>What an area of the desktop shows, for the model: without this program's own bubble.</summary>
     Frame Capture(Area area);
 
