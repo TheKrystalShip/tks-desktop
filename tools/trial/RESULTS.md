@@ -8,6 +8,7 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-26 | 0.15.0 (307aa06), linux | 22.1.0 | Every judged task once: actions name their window, no switch_window | 11 of 15; 3 said done and not | calculator 1/1, close 1/1, close-this 0/1, cookies 0/1, files 0/1, go-back 1/1, headline 1/1, no-screen 1/1, no-screen-2 1/1, order 1/1, print 1/1, save 0/1, save-this 1/1, terminal 1/1, which 1/1 | `~/.local/state/tks-desktop-trial/0.15.0-linux` |
 | 2026-12-26 | 0.15.0, native, windows | 22.1.0 | The native build of 0.15.0 | 6 of 6 | close-all 1/1, close-this 1/1, close-this-again 1/1, inbox 1/1, save-this 1/1, scroll-behind 1/1 | `~/.local/state/tks-desktop-trial/0.15.0-attempts/native` |
 | 2026-12-26 | 0.15.0 (d93f406 and changes), windows | 22.1.0 | After one window is closed the next close is held back once | 3 of 4; 1 said done and not | close-all 1/2, close-this-again 2/2 | `~/.local/state/tks-desktop-trial/0.15.0-attempts/close-held` |
 | 2026-12-26 | 0.15.0 (d93f406 and changes), windows | 22.1.0 | A closed window says to leave the others open | 5 of 6; 1 said done and not | close-this 2/2, close-this-again 1/2, save-this 2/2 | `~/.local/state/tks-desktop-trial/0.15.0-attempts/close` |
