@@ -27,7 +27,7 @@ internal static class LinuxChecks
             await b.See("open", b.Hands.OpenAsync(call, "Mousepad", default));
             b.Say(b.Desktop.Focused()?.Program == "mousepad", $"Mousepad is in front (it is {b.Desktop.Focused()})");
             const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b ~^`'\"";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, default));
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, default));
             b.Say(typed.Pictures.Count == 1, "typing changed the screen");
             await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
             await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
@@ -61,7 +61,7 @@ internal static class LinuxChecks
             Directory.CreateDirectory(Path.Combine(folder, "open me"));
             var call = b.Ask();
             await b.See("address", b.Hands.PressAsync(call, "Ctrl+L", default));
-            await b.See("go", b.Hands.TypeAsync(call, folder + "\n", null, default));
+            await b.See("go", b.Hands.TypeAsync(call, folder + "\n", null, null, default));
             await b.See("look", b.Hands.LookAsync(call, default));
             // The only thing in the folder is the first in the list, below the bars and right of the side pane.
             var window = b.Desktop.Focused()!.Bounds;
@@ -77,7 +77,7 @@ internal static class LinuxChecks
             var call = b.Ask();
             await Bench.RunAsync("sh", "-c", "setsid alacritty >/dev/null 2>&1 &");
             await Task.Delay(2500);
-            var typed = await b.See("type-terminal", b.Hands.TypeAsync(call, "echo no", null, default));
+            var typed = await b.See("type-terminal", b.Hands.TypeAsync(call, "echo no", null, null, default));
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
             b.Say((await b.Hands.OpenAsync(call, "Alacritty", default)).Content.Contains("is a terminal"), "and is not opened");
             await Bench.RunAsync("pkill", "-x", "alacritty");

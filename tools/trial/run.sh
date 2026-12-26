@@ -52,6 +52,8 @@ if [[ "$system" == windows ]]; then
     # The browser shows the page it is asked for and nothing of its own: no welcome, no tab of news, no question about its last end.
     edge='HKLM\SOFTWARE\Policies\Microsoft\Edge'
     there "reg add $edge /f /v HideFirstRunExperience /t REG_DWORD /d 1 & reg add $edge /f /v PromotionalTabsEnabled /t REG_DWORD /d 0 & reg add $edge /f /v HideRestoreDialogEnabled /t REG_DWORD /d 1 & reg add $edge /f /v ShowRecommendationsEnabled /t REG_DWORD /d 0 & reg add $edge /f /v RestoreOnStartup /t REG_DWORD /d 5" >/dev/null
+    # While a notification waits for an answer, Windows brings no window forward. This holds from the machine's next start.
+    there 'reg add HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications /f /v ToastEnabled /t REG_DWORD /d 0' >/dev/null
     # Only a program of the signed-in session sees its desktop, so one runs there: it lends the agent to a connection, and runs scripts.
     there "schtasks /Create /F /TN serve /SC ONCE /ST 00:00 /IT /RL LIMITED /TR \"C:\\trial\\desktop-checks.exe serve $agent_port C:\\trial\\tks-desktop.exe\" & schtasks /Run /TN serve" >/dev/null 2>&1
     reach=(-W "127.0.0.1:$agent_port" tester@127.0.0.1)

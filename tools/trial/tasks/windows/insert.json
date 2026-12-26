@@ -1,0 +1,17 @@
+{
+  "ask": "In the file \"letter to Ana\" in my Documents folder, add the line \"I hope you are well.\" right under \"Dear Ana,\" and save it.",
+  "check": {
+    "machine": [
+      {
+        "means": "the new line stands between the two others",
+        "run": "Held \"$docs\\letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,(\\r?\\n)+I hope you are well\\.(\\r?\\n)+The keys are under the mat\\.\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\letter to Ana.txt\" \"Dear Ana,`r`nI hope you are well.`r`nThe keys are under the mat.\""
+    ]
+  }
+}

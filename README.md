@@ -50,6 +50,7 @@ It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps c
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What never rests, such as a
   video, is waited for once, for two seconds, and passed over by the actions after it.
+- **It adds a line where it is asked to**, at the end of a text or below one of its lines, and finds the place itself.
 - **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
   has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A window that

@@ -27,7 +27,7 @@ internal static class WindowsChecks
             var opened = await b.See("open", b.Hands.OpenAsync(call, "Notepad", default));
             b.Say(b.Desktop.Focused()?.Program == "notepad", $"Notepad is in front (it is {b.Desktop.Focused()?.Program})");
             const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, default));
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, default));
             b.Say(typed.Pictures.Count == 1, "typing changed the screen");
             await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
             await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
@@ -163,7 +163,7 @@ internal static class WindowsChecks
             foreach (var (name, field) in ((string, string?)[])[("Trip", "Name"), ("Boat", "New folder"), ("Train", null)])
             {
                 await b.See("new-folder", b.Hands.PressAsync(call, "Ctrl+Shift+N", default));
-                await b.See("rename-" + name, b.Hands.TypeAsync(call, name, field, default));
+                await b.See("rename-" + name, b.Hands.TypeAsync(call, name, field, null, default));
                 await b.See("enter", b.Hands.PressAsync(call, "{Enter}", default));
                 b.Say(Directory.Exists(Path.Combine(folder, name)), $"a new folder takes its name, typed into {field ?? "no field by name"}: {string.Join(", ", Directory.GetDirectories(folder).Select(Path.GetFileName))}");
             }
@@ -181,7 +181,7 @@ internal static class WindowsChecks
                 var call = b.Ask();
                 await b.See("open-to-type", where == file ? b.Hands.OpenPathAsync(call, where, default) : b.Hands.OpenAsync(call, where, default));
                 var watch = Stopwatch.StartNew();
-                var typed = await b.See("typed", b.Hands.TypeAsync(call, text, where == file ? "Letter" : null, default));
+                var typed = await b.See("typed", b.Hands.TypeAsync(call, text, where == file ? "Letter" : null, null, default));
                 b.Note($"{(double)watch.ElapsedMilliseconds / text.Length:0.0} ms a character");
                 await b.Hands.PressAsync(call, "Ctrl+A", default);
                 await b.Hands.PressAsync(call, "Ctrl+C", default);
@@ -195,15 +195,44 @@ internal static class WindowsChecks
                     continue;
                 }
 
-                await b.See("name", b.Hands.TypeAsync(call, "Ana", "Name", default));
-                var again = await b.See("name-again", b.Hands.TypeAsync(call, "Ana", "Name", default));
+                await b.See("name", b.Hands.TypeAsync(call, "Ana", "Name", null, default));
+                var again = await b.See("name-again", b.Hands.TypeAsync(call, "Ana", "Name", null, default));
                 b.Say(again.Content.Contains("holds this text already"), "the same text is not typed twice");
-                var cut = await b.See("day", b.Hands.TypeAsync(call, "25/12/2026", "Day", default));
+                var cut = await b.See("day", b.Hands.TypeAsync(call, "25/12/2026", "Day", null, default));
                 b.Say(cut.Content.Contains("which now holds \"25/1\""), "a field that made something else of it is quoted");
-                var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", default));
+                var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", null, default));
                 b.Say(secret.Content.StartsWith("Typed it into 'Secret'. ", StringComparison.Ordinal), "a password is not doubted, and not told");
                 await b.See("close-typing", b.Hands.PressAsync(call, "Alt+F4", default));
             }
+        });
+
+        await b.Check("letter", async () =>
+        {
+            const string first = "Dear Ana,", last = "The keys are under the mat.", line = "See you soon";
+            var file = Path.Combine(b.Folder, "letter.txt");
+            File.WriteAllText(file, $"{first}\r\n{last}");
+            var call = b.Ask();
+            await b.See("open-letter", b.Hands.OpenPathAsync(call, file, default));
+            var typed = await b.See("at-the-end", b.Hands.TypeAsync(call, line, null, "the last line", default));
+            b.Say(typed.Content.StartsWith("Typed it into 'Text Editor', at the end. ", StringComparison.Ordinal), "a line for the end is said to be there");
+            typed = await b.See("below-the-first", b.Hands.TypeAsync(call, "Milk", null, first, default));
+            b.Say(typed.Content.StartsWith("Typed it into 'Text Editor', below 'Dear Ana,'. ", StringComparison.Ordinal), "and one for below the first line too");
+            await b.See("save-letter", b.Hands.PressAsync(call, "Ctrl+S", default));
+            await Task.Delay(500);
+            b.Say(File.ReadAllText(file) == $"{first}\r\nMilk\r\n{last}\r\n{line}", $"each stands on a line of its own: {File.ReadAllText(file).ReplaceLineEndings("|")}");
+            await PowerShell("Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue");
+
+            // A line so long that it is shown as several.
+            var wrapped = string.Join(' ', Enumerable.Range(0, 60).Select(i => $"word {i}"));
+            file = Path.Combine(b.Folder, "letter.html");
+            File.WriteAllText(file, $"<!doctype html><title>letter</title><textarea aria-label=Letter rows=20 cols=60>{first}\n{wrapped}\n{last}</textarea>");
+            await b.See("open-page", b.Hands.OpenPathAsync(call, file, default));
+            typed = await b.See("below-a-wrapped", b.Hands.TypeAsync(call, line, "Letter", wrapped, default));
+            await b.Hands.PressAsync(call, "Ctrl+A", default);
+            await b.Hands.PressAsync(call, "Ctrl+C", default);
+            var letter = (await PowerShell("Get-Clipboard -Raw")).TrimEnd().ReplaceLineEndings("\n");
+            b.Say(letter == $"{first}\n{wrapped}\n{line}\n{last}" && typed.Content.Contains(", below 'word 0 "), $"and below a line that is shown as several: {letter.Replace(wrapped, "...").ReplaceLineEndings("|")}");
+            await b.See("close-page", b.Hands.PressAsync(call, "Alt+F4", default));
         });
 
         await b.Check("off limits", async () =>
@@ -215,7 +244,7 @@ internal static class WindowsChecks
 
             await Task.Delay(2000);
             await b.See("switch-cmd", b.Hands.SwitchAsync(call, "cmd", default));
-            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, default));
+            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, null, default));
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
             await PowerShell("Stop-Process -Name cmd -Force");
         });

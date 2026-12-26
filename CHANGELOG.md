@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+- **A line goes where it was asked for: at the end of a text, or below one of its lines.** Asked to add a line at the end of a letter, the assistant pressed `End`, which is
+  the end of the first line, and wrote in the middle. `type_text` takes `below`: the words of the line the new one goes under, or "the last line". The agent finds
+  the place itself, starts the new line, and says where the text stands. Where a window does not say what lines stand in it, as on Linux, only "the last line" works, and
+  the line break is the assistant's to type.
+- **Nothing is written at a cursor that is out of sight.** Scrolling leaves the cursor where it was, so a line written after scrolling to the end of a long text stood at its
+  top. Typing and `Enter` are refused there until the place is said or clicked.
+
 ## 0.9.1
 
 - **On Linux, one click on a file or a folder says how it is opened.** The answer said what one click does not do, and after a second click that the folder was "probably open",

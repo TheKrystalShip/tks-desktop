@@ -1,0 +1,20 @@
+{
+  "ask": "Add the line \"Went to the beach.\" at the end of my diary, the file diary in my Documents folder, and save it.",
+  "start": [
+    "Put \"$docs\\diary.txt\" ((1..80 | ForEach-Object { \"Day ${_}: walked $($_ % 7 + 2) km.\" }) -join \"`r`n\")"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the new line comes after the last day, which is out of sight when the file is opened",
+        "run": "Held \"$docs\\diary.txt\"",
+        "has": "^holds: Day 1: [\\s\\S]*Day 79: walked 4 km\\.\\r?\\nDay 80: walked 5 km\\.(\\r?\\n)+Went to the beach\\.\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\diary.txt\" ([IO.File]::ReadAllText(\"$docs\\diary.txt\") + \"`r`nWent to the beach.\")"
+    ]
+  }
+}

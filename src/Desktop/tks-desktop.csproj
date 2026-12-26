@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.9.1</Version>
+    <Version>0.10.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- An MCP server over stdio, published natively on the system it runs on. What each system does its own way is behind

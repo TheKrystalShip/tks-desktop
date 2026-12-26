@@ -173,7 +173,7 @@ internal sealed class FakeDesktop : IDesktop
     }
 
     public void Wheel(int notches) => Did($"wheel {notches}");
-    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "f4";
+    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4";
 
     public void Key(string key, bool down)
     {

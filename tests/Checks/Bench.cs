@@ -133,7 +133,7 @@ internal sealed class Bench : IDisposable
         var (began, wall, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow, default(DateTime));
         Stop.Pulled += () => (pulled, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow);
         Harness.OnHalt = () => told = Stopwatch.GetTimestamp();
-        var typing = Hands.TypeAsync(call, new string('x', 3000), null, default);
+        var typing = Hands.TypeAsync(call, new string('x', 3000), null, null, default);
         await Task.Delay(1500);
         Signal("press");
         var outcome = await typing;

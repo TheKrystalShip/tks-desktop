@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 using TheKrystalShip.Agent.Mcp;
@@ -52,6 +53,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What the action before this one was, when it was a click or when it put a text into a field that says it holds it.
     private Clicked? _clicked;
     private Typed? _typed;
+
+    // The window that was scrolled while its cursor stayed where it was, now and before the action that runs.
+    private nint? _scrolled;
+    private nint? _scrolledBefore;
 
     private sealed record Clicked(nint? Window, string Target);
 
@@ -264,7 +269,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             };
             var (px, py) = Point(x, y);
             await HandsOffAsync("nothing was scrolled", token);
-            _moving = null;
+            (_moving, _scrolled) = (null, desktop.Focused()?.Id);
             pass.Do(() =>
             {
                 desktop.MoveTo(px, py);
@@ -281,11 +286,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     /// <summary>
     /// Types where the keyboard is, or into the field called <paramref name="field"/>: what a field of one line held is typed over, and
-    /// a longer one is typed on where the click puts the cursor.
+    /// a longer one is typed on where the click puts the cursor. With <paramref name="below"/> it goes onto a new line, below the one
+    /// that reads so or, where that is <c>the last line</c>, behind all that is there.
     /// </summary>
-    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, CancellationToken cancellationToken)
+    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, string? below, CancellationToken cancellationToken)
     {
         text = Meant(text);
+        below = string.IsNullOrWhiteSpace(below) ? null : Folded(Meant(below));
+        // A page may have a line that reads so, but nobody means that one.
+        var atEnd = below?.ToLowerInvariant() is "the last line" or "last line" or "the end" or "end";
         return ActAsync(call, "Typed it.", cancellationToken, async (pass, token) =>
         {
             var (clicked, last) = (_clicked, _typed);
@@ -295,6 +304,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (text.Length > MostText)
                 throw new NotDone($"That is {text.Length} characters, and one call types at most {MostText}. Type it in parts.");
             await HandsOffAsync("nothing was typed", token);
+            if (below is null && string.IsNullOrWhiteSpace(field))
+                await NotScrolledAsync("nothing was typed", token);
             if (last?.Text == text && last.Window == desktop.Focused()?.Id && await ThereAsync(last, field, token))
             {
                 _typed = last;
@@ -308,7 +319,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 throw new NotDone("No window has the focus, so the text would go nowhere. Bring its window forward with switch_window first.");
 
             var typed = 0;
-            var runes = text.ReplaceLineEndings("\n").EnumerateRunes().ToList();
+            var line = text;
+            if (atEnd)
+                line = await ToTheEndAsync(pass, text, token);
+            else if (below is not null)
+                (below, line) = await ToBelowAsync(pass, below, text, token);
+            var runes = line.ReplaceLineEndings("\n").EnumerateRunes().ToList();
             foreach (var rune in runes)
             {
                 await HandsOffAsync(typed == 0 ? "nothing was typed" : $"only the first {typed} of {runes.Count} characters were typed", token);
@@ -342,7 +358,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (Holds(held, text))
             {
                 _typed = new Typed(desktop.Focused()?.Id, at.Called, text);
-                return $"Typed it into '{at.Called}'.";
+                var all = Folded(held);
+                return $"Typed it into '{at.Called}'" + (
+                    atEnd ? all.EndsWith(Folded(text), StringComparison.Ordinal) ? ", at the end." : "."
+                    : below is null ? "."
+                    : $", {(all.Contains($"{below} {Folded(text)}", StringComparison.Ordinal) ? "below" : "but it does not stand below")} '{OnScreen.Shown(below)}'.");
             }
 
             return OnScreen.Shown(held) switch
@@ -383,10 +403,67 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             ? text
             : text.Replace(@"\r\n", "\n", StringComparison.Ordinal).Replace(@"\n", "\n", StringComparison.Ordinal).Replace(@"\t", "\t", StringComparison.Ordinal);
 
+    // A text is scrolled to its end and the cursor stays where it was, which is not where one looks: what is written then stands out of sight.
+    private async Task NotScrolledAsync(string so, CancellationToken token)
+    {
+        if (_scrolledBefore is null || _scrolledBefore != desktop.Focused()?.Id
+            || (await NamesAsync(token)).WithKeyboard is not { Control: { Kind: ControlKind.Field, Value: { } held } } || !held.AsSpan().Trim().ContainsAny('\r', '\n'))
+            return;
+        _scrolled = _scrolledBefore;
+        throw new NotDone($"Scrolling did not move the cursor, so {so}. To add a line, use type_text with below: \"the last line\", or the words of the line it goes under.");
+    }
+
+    // Takes the cursor behind all that is there, and gives the text with the line break that puts it on a line of its own. Enter in a
+    // field of one line sends it off, so where a field does not say that it is longer there is none.
+    private async Task<string> ToTheEndAsync(EmergencyStop.Pass pass, string text, CancellationToken token)
+    {
+        await ChordAsync(pass, ["ctrl", "end"], token);
+        return (await NamesAsync(token)).WithKeyboard is { Control: { Kind: ControlKind.Field, Value: var held } control } && !OfOneLine(control)
+            && held is not "" && held?[^1] is not ('\r' or '\n') && text[0] is not ('\r' or '\n')
+            ? "\n" + text
+            : text;
+    }
+
+    // Takes the cursor to the end of the line that reads so, and gives that line whole and the text with a line break before it. It goes there a character
+    // at a time, as a long line may be shown as several.
+    private async Task<(string Line, string Text)> ToBelowAsync(EmergencyStop.Pass pass, string line, string text, CancellationToken token)
+    {
+        var byHand = $"Click the line '{line}', press End, then type a line break and the text.";
+        if ((await NamesAsync(token)).WithKeyboard is not { Control: { Kind: ControlKind.Field, Value: { } held } control } || OfOneLine(control))
+            throw new NotDone($"This window does not say what lines stand in it, so nothing was typed. {byHand}");
+        var lines = held.ReplaceLineEndings("\n").Split('\n');
+        var found = Reading(l => l.Equals(line, StringComparison.OrdinalIgnoreCase));
+        if (found.Count == 0)
+            found = Reading(l => l.Contains(line, StringComparison.OrdinalIgnoreCase));
+        if (found.Count != 1)
+            throw new NotDone(found.Count == 0 ? $"No line there reads '{line}', so nothing was typed." : $"{found.Count} lines there read '{line}', so nothing was typed. {byHand}");
+        var steps = new StringInfo(string.Join('\n', lines[..(found[0] + 1)])).LengthInTextElements;
+        if (steps > MostText)
+            throw new NotDone($"That line is too far down, so nothing was typed. {byHand}");
+
+        await ChordAsync(pass, ["ctrl", "home"], token);
+        for (var i = 0; i < steps; i++)
+        {
+            pass.Do(() =>
+            {
+                Allowed(desktop.Focused());
+                desktop.Key("right", true);
+                desktop.Key("right", false);
+            });
+            if (i % 20 == 19)
+                await Task.Delay(BetweenCharacters, clock, token);
+        }
+
+        return (Folded(lines[found[0]]), "\n" + text.Trim('\r', '\n'));
+
+        List<int> Reading(Func<string, bool> so) => [.. Enumerable.Range(0, lines.Length).Where(i => so(Folded(lines[i])))];
+    }
+
+    private bool OfOneLine(ControlInfo control) => control.Area.Height <= 48 * MonitorAt(control.Area).Scale;
+
     // Puts the cursor in a field, on all it holds when that is one line.
     private async Task EnterAsync(EmergencyStop.Pass pass, string field, Clicked? clicked, CancellationToken token)
     {
-        const int oneLine = 48;
         if ((await NamesAsync(token)).IsEmpty)
         {
             if (clicked is not null && clicked.Window == desktop.Focused()?.Id && OnScreen.MayBeOne(clicked.Target, field))
@@ -412,7 +489,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             await Task.Delay(Poll, clock, token);
         }
 
-        if (string.IsNullOrEmpty(control.Value) || control.Area.Height > oneLine * MonitorAt(control.Area).Scale)
+        if (string.IsNullOrEmpty(control.Value) || !OfOneLine(control))
             return;
         pass.Do(() =>
         {
@@ -431,28 +508,37 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
                 throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+F4, Win, Down, PageDown.");
             await HandsOffAsync("nothing was pressed", token);
+            if (chord is ["enter"])
+                await NotScrolledAsync("nothing was pressed", token);
+            if (chord is not ["ctrl", "end" or "home"])
+                _scrolled = _scrolledBefore;
             Front();
-            var held = new Stack<string>();
-            try
-            {
-                foreach (var key in chord)
-                {
-                    pass.Do(() =>
-                    {
-                        Allowed(desktop.Focused());
-                        desktop.Key(key, true);
-                    });
-                    held.Push(key);
-                    await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
-                }
-            }
-            finally
-            {
-                // The stop has let go of them itself, and letting go of a key that is not held does nothing.
-                while (held.TryPop(out var key))
-                    desktop.Key(key, false);
-            }
+            await ChordAsync(pass, chord, token);
         }, new Vain($"press {keys}", " Copying and saving often show nothing."));
+
+    private async Task ChordAsync(EmergencyStop.Pass pass, IReadOnlyList<string> chord, CancellationToken token)
+    {
+        var held = new Stack<string>();
+        try
+        {
+            foreach (var key in chord)
+            {
+                pass.Do(() =>
+                {
+                    Allowed(desktop.Focused());
+                    desktop.Key(key, true);
+                });
+                held.Push(key);
+                await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
+            }
+        }
+        finally
+        {
+            // The stop has let go of them itself, and letting go of a key that is not held does nothing.
+            while (held.TryPop(out var key))
+                desktop.Key(key, false);
+        }
+    }
 
     /// <summary>The keys of a chord: <c>Ctrl+Shift+S</c>, and <c>Ctrl++</c> for the plus key.</summary>
     internal static IReadOnlyList<string> Chord(string keys)
@@ -648,6 +734,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 throw new NotDone($"You did exactly this a moment ago and it changed nothing, so it was not done again.{vain.Hint}");
             _didNothing = null;
             (_left, _touched, _little) = (_touched, default, false);
+            (_scrolled, _scrolledBefore) = (null, _scrolled);
             if (!types)
                 (_clicked, _typed) = (null, null);
             _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
