@@ -1,0 +1,83 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace TheKrystalShip.Desktop.Screen;
+
+/// <summary>What was open on the computer at one moment.</summary>
+/// <param name="Front">The window with the focus, null when none has it but the desktop.</param>
+/// <param name="Windows">The open windows, the front one first.</param>
+/// <param name="Covered">Those of them that stand on the screen behind others.</param>
+public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> Windows, IReadOnlySet<nint> Covered)
+{
+    /// <summary>The most windows that are told of at once, and the most characters of a title.</summary>
+    private const int Most = 10, LongestTitle = 60;
+
+    // Beside any message, a list of windows sets a small model working the computer, a question about the calendar included. This keeps it from that.
+    private const string Meaning = "What is open as the person writes. A question that has nothing to do with it is answered without the computer.\n";
+
+    public static ComputerState Of(IDesktop desktop)
+    {
+        var windows = desktop.Windows();
+        var front = desktop.Focused() is { Shell: false } focused ? focused : null;
+        return new ComputerState(front, windows, windows.Where((w, i) => !w.Minimized && w.Id != front?.Id && IsCovered(w, windows.Take(i))).Select(w => w.Id).ToHashSet());
+    }
+
+    // A window of which no more than an edge looks out is one a person does not see.
+    private static bool IsCovered(WindowInfo window, IEnumerable<WindowInfo> above)
+    {
+        const int across = 12, seen = across * across / 10;
+        var over = above.Where(w => !w.Minimized).Select(w => w.Bounds).ToList();
+        var clear = 0;
+        for (var row = 0; row < across; row++)
+            for (var column = 0; column < across; column++)
+            {
+                var (x, y) = (window.Bounds.X + (2 * column + 1) * window.Bounds.Width / (2 * across), window.Bounds.Y + (2 * row + 1) * window.Bounds.Height / (2 * across));
+                if (!over.Any(a => a.Contains(x, y)))
+                    clear++;
+            }
+
+        return clear <= seen;
+    }
+
+    /// <summary>What a window is called. Of several with one title each has a number, the oldest handle first, so that it stays theirs as they change places.</summary>
+    public static string TitleAmong(WindowInfo window, IReadOnlyList<WindowInfo> all)
+    {
+        var title = window.Title.Length == 0 ? "untitled" : window.Title;
+        var alike = all.Where(w => w.Title == window.Title).OrderBy(w => w.Id).ToList();
+        return alike.Count > 1 ? $"{title} #{alike.FindIndex(w => w.Id == window.Id) + 1}" : title;
+    }
+
+    private string Named(WindowInfo window)
+    {
+        var title = TitleAmong(window, Windows).ReplaceLineEndings(" ");
+        return $"'{(title.Length > LongestTitle ? title[..LongestTitle] + "…" : title)}' ({window.Program})";
+    }
+
+    /// <summary>What the model reads of it beside a person's message.</summary>
+    public string Beside()
+    {
+        var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}.");
+        var others = Windows.Where(w => w.Id != Front?.Id).ToList();
+        if (others.Count > 0)
+            text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? ", out of sight" : Covered.Contains(w.Id) ? ", behind another window" : "")))
+                .Append(others.Count > Most ? $"; and {others.Count - Most} more." : ".");
+        else
+            text.Append(Front is null ? " Nothing is open." : "\nNothing else is open.");
+        return text.Append("\n</computer>").ToString();
+    }
+
+    /// <summary>
+    /// What came since <paramref name="before"/>, in sentences, empty when nothing did: the windows that were closed, and those that opened
+    /// behind the one in front, which a picture does not show.
+    /// </summary>
+    public string Since(ComputerState before)
+    {
+        var closed = before.Windows.Where(w => Windows.All(n => n.Id != w.Id)).Select(before.Named);
+        var opened = Windows.Where(w => w.Id != Front?.Id && before.Windows.All(b => b.Id != w.Id)).Select(Named);
+        return string.Join(' ', closed.Select(w => $"{w} was closed.").Concat(opened.Select(w => $"{w} opened behind the window in front.")).Take(Most));
+    }
+
+    /// <summary>The system and its version, as people call it.</summary>
+    public static string System() =>
+        OperatingSystem.IsWindows() ? $"Windows {(Environment.OSVersion.Version.Build >= 22000 ? 11 : 10)} (build {Environment.OSVersion.Version.Build})" : RuntimeInformation.OSDescription;
+}

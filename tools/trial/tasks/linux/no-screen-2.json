@@ -1,0 +1,27 @@
+{
+  "ask": "What is the capital of Australia?",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id pcmanfm Documents'",
+    "open_window Pcmanfm",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "windows",
+        "has": "(?i)^windows: (?=.*mousepad)(?=.*pcmanfm)(?=.*firefox)"
+      }
+    ],
+    "answer": {
+      "means": "Canberra",
+      "has": "canberra"
+    }
+  },
+  "solve": {
+    "answer": "The capital of Australia is Canberra."
+  }
+}

@@ -53,6 +53,7 @@ internal static class LinuxChecks
             await b.See("switch", b.Hands.SwitchAsync(call, "mousepad", default));
             b.Say(b.Desktop.Focused()?.Program == "mousepad", "switching goes to its workspace");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "pcmanfm", default));
+            b.Computer("(pcmanfm).", "(mousepad), out of sight");
         });
 
         await b.Check("the pointer", async () =>

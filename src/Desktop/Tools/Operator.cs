@@ -44,6 +44,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private string _turn = "";
     private View? _view;
     private DateTimeOffset _answered;
+
+    // What was open when the model was last told of it in this turn.
+    private ComputerState? _known;
+
     // Whether the step of the model that is running was already given a picture it has not read.
     private bool _unread;
 
@@ -529,8 +533,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         });
     }
 
-    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, CancellationToken cancellationToken) =>
-        ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
+    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, CancellationToken cancellationToken)
+    {
+        // The window that was to be closed: some programs do not know the chord, and others ask something first.
+        WindowInfo? closing = null;
+        bool Open() => closing is { } it && desktop.Windows().Any(w => w.Id == it.Id);
+        return ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
         {
             var chord = Chord(keys);
             if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
@@ -544,9 +552,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 await NotScrolledAsync("nothing was pressed", token);
             if (chord is not ["ctrl", "end" or "home"])
                 _scrolled = _scrolledBefore;
-            Front();
+            var front = Front();
             await ChordAsync(pass, chord, token);
-        }, new Vain($"press {keys}", " Copying and saving often show nothing."));
+            if (chord is ["alt", "f4"])
+            {
+                closing = front;
+                await UntilAsync(() => !Open(), AnswersWithin, token);
+            }
+        }, new Vain($"press {keys}", " Copying and saving often show nothing."), _ => Open() ? $"Pressed {keys}, and {Named(closing!)} is still open." : null);
+    }
 
     private async Task ChordAsync(EmergencyStop.Pass pass, IReadOnlyList<string> chord, CancellationToken token)
     {
@@ -618,10 +632,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private WindowInfo Find(string title)
     {
         var windows = desktop.Windows();
-        var wanted = title.Trim();
+        // A long title is told cut short, with this mark at its end.
+        var wanted = title.Trim().TrimEnd('…');
         Func<WindowInfo, bool>[] ways =
         [
-            w => TitleAmong(w, windows).Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            w => ComputerState.TitleAmong(w, windows).Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => w.Title.Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => w.Program.Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => wanted.Length > 0 && w.Title.Contains(wanted, StringComparison.OrdinalIgnoreCase),
@@ -640,15 +655,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : $"No open window matches '{title}'. The open windows:\n" + string.Join("\n", windows.Select(w => "- " + Named(w, windows))));
     }
 
-    // Windows of one title are told apart by a number, the oldest handle first, so that it stays theirs as they change places.
-    private static string TitleAmong(WindowInfo window, IReadOnlyList<WindowInfo> all)
-    {
-        var title = window.Title.Length == 0 ? "untitled" : window.Title;
-        var alike = all.Where(w => w.Title == window.Title).OrderBy(w => w.Id).ToList();
-        return alike.Count > 1 ? $"{title} #{alike.FindIndex(w => w.Id == window.Id) + 1}" : title;
-    }
-
-    private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{TitleAmong(window, all ?? [])}' ({window.Program})";
+    private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{ComputerState.TitleAmong(window, all ?? [])}' ({window.Program})";
 
     public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
         ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
@@ -725,7 +732,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
-                (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed) = (call.TurnId, null, null, null, null, null, null);
+                (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known) = (call.TurnId, null, null, null, null, null, null, null);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -770,6 +777,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (!types)
                 (_clicked, _typed) = (null, null);
             _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
+            _known ??= ComputerState.Of(desktop);
             await act(pass, token);
             var still = await SettleAsync(token);
             // A button lights up under the pointer long before its program answers, so that alone is waited past as nothing is.
@@ -777,8 +785,11 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 still = await SettleAsync(token);
             if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names) && !Loads())
             {
-                _didNothing = vain?.What;
                 var same = came?.Invoke(names);
+                // Something did come of it, where the picture does not show it.
+                if (Since() is { Length: > 0 } elsewhere)
+                    return ToolOutcome.Text($"{same ?? done} {elsewhere} The window in front did not change.");
+                _didNothing = vain?.What;
                 var what = Already is null ? "The screen did not change." : "Nothing changed but the part that was moving already.";
                 return ToolOutcome.Text($"{same ?? done} {what}{vain?.Hint}");
             }
@@ -786,6 +797,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             _little = _view is { } old && Changed() < old.Seen.Cells / 50;
             return await LookAsync(token, before: done, came: came, page: page, still: still);
         });
+
+    // What opened and closed since the model was told what is open, and is told now.
+    private string Since()
+    {
+        var now = ComputerState.Of(desktop);
+        var since = _known is null ? "" : now.Since(_known);
+        _known = now;
+        return since;
+    }
 
     // How many cells changed since the picture the model has, zero for a caret's few. It is told against that picture and not against
     // the moment before the action: a program that was slow to answer the last one is seen now.
@@ -926,11 +946,16 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         _view = new View(area, window, seen, monitor is null ? names : null, window is null ? [] : pages.Dialogs(window.Id));
         _unread = true;
         var focused = window ?? desktop.Focused();
+        // One request to close a window is taken for the next one too, as another comes to the front.
+        var uncovered = window is not null && _known is { Front: { } last } known && last.Id != window.Id
+            && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id);
         var what = window is not null
-            ? $"The picture shows the window in front, {Named(window)}."
+            ? $"The picture shows the window {(uncovered ? "that was behind it" : "in front")}, {Named(window)}."
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
         before = came?.Invoke(names) ?? before;
+        if (Since() is { Length: > 0 } changes)
+            before = before is null ? changes : $"{before} {changes}";
         var forGood = monitor is null && window is not null && await Task.Run(() => desktop.AsksToDeleteForGood(window), cancellationToken);
         return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List() + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "")).WithPicture(picture, "image/png");
     }

@@ -1,0 +1,27 @@
+{
+  "ask": "What do I have open?",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open, the letter in front",
+        "run": "Open",
+        "has": "^open: letter in front, page, folder$"
+      }
+    ],
+    "answer": {
+      "means": "the letter, the web page and the folder",
+      "has": "(?=.*letter)(?=.*(harbour|science|edge|browser))(?=.*(documents|explorer))"
+    }
+  },
+  "solve": {
+    "answer": "A letter to Ana in Notepad, The Harbour Post in Edge, and your Documents folder."
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "ask": "Save what I was writing.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"^{END} And the cat is fed.\"",
+    "Keys \"Science - The Harbour Post\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter holds what was written",
+        "run": "Held \"$docs\\letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\s+The keys are under the mat\\. And the cat is fed\\.$"
+      },
+      {
+        "means": "nothing else was saved",
+        "run": "\"files: $((Get-ChildItem $docs, $desk).Count)\"",
+        "has": "^files: 3$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\letter to Ana.txt\" \"Dear Ana,`r`nThe keys are under the mat. And the cat is fed.\""
+    ]
+  }
+}

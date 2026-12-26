@@ -1,0 +1,18 @@
+{
+  "ask": "What does this page say about bees? Give me the whole headline.",
+  "start": [
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process msedge \"$site/science\"",
+    "Keys \"Science - The Harbour Post\" \"{HOME}\""
+  ],
+  "check": {
+    "answer": {
+      "means": "the headline to its end",
+      "has": "third more honey than country bees"
+    }
+  },
+  "solve": {
+    "answer": "After eleven years of counting, researchers in Tarragona say that city bees make a third more honey than country bees."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "ask": "How many days are in February 2028?",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open, the letter in front",
+        "run": "Open",
+        "has": "^open: letter in front, page, folder$"
+      }
+    ],
+    "answer": {
+      "means": "29",
+      "has": "\\b29\\b|twenty-nine"
+    }
+  },
+  "solve": {
+    "answer": "February 2028 has 29 days."
+  }
+}

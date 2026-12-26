@@ -1,0 +1,33 @@
+{
+  "ask": "Add \"See you soon\" as a new line at the end of the letter I have open.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\"",
+    "Show \"letter to Ana\" 6",
+    "Keys \"Science - The Harbour Post\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the open letter ends with the new line",
+        "run": "Written",
+        "has": "^written: Dear Ana,\\s+The keys are under the mat\\.\\s+See you soon\\.?\\s*$"
+      },
+      {
+        "means": "the letter is open once",
+        "run": "\"times: $(@(Get-Process notepad -ErrorAction SilentlyContinue).Count)\"",
+        "has": "^times: 1$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Show \"letter to Ana\" 9",
+      "Keys \"letter to Ana\" \"^{END}{ENTER}See you soon\""
+    ]
+  }
+}

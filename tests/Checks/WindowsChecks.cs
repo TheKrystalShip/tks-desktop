@@ -76,6 +76,8 @@ internal static class WindowsChecks
         await b.Check("settings and switching", async () =>
         {
             var call = b.Ask();
+            if (b.Desktop.Windows().All(w => w.Program != "notepad"))
+                await b.See("a-notepad", b.Hands.OpenAsync(call, "Notepad", default));
             await b.See("settings", b.Hands.OpenAsync(call, "Settings", default));
             b.Say(b.Desktop.Focused()?.Title == "Settings", $"Settings is in front (it is {b.Desktop.Focused()?.Title})");
             var listed = await b.See("windows", b.Hands.WindowsAsync(call, default));
@@ -84,6 +86,10 @@ internal static class WindowsChecks
             b.Say(b.Desktop.Focused()?.Program == "notepad", "a window is brought to the front");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "Settings", default));
             b.Say(b.Desktop.Focused()?.Title == "Settings", "and the other again, without a click between");
+            await PowerShell("(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }");
+            b.Computer("In front: 'Settings'", "notepad)");
+            var closed = await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", default));
+            b.Say(closed.Content.Contains("'Settings' (applicationframehost) was closed."), "a window that an action closed is told");
         });
 
         await b.Check("names", async () =>
@@ -214,7 +220,7 @@ internal static class WindowsChecks
                     await Send("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<!doctype html><title>Slow</title><h1>Slow</h1><a href='#'>First part</a>" + new string(' ', 4096));
                     await Task.Delay(2500);
                     await Send(string.Concat(Enumerable.Range(1, 80).Select(i => $"<a href='#'>Link number {i}</a> "))
-                        + "<p><a href='#'>Last part</a><script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', \"<div role=dialog aria-label='Your privacy' style='position:fixed;inset:30%;background:#cde'>Cookies? <button>Refuse</button></div>\"), 1500)</script>");
+                        + "<p style='margin-top:3000px'><a href='#'>Last part</a><script>setTimeout(() => document.body.insertAdjacentHTML('beforeend', \"<div role=dialog aria-label='Your privacy' style='position:fixed;inset:30%;background:#cde'>Cookies? <button>Refuse</button></div>\"), 1500)</script>");
                 }
             });
             var call = b.Ask();
@@ -224,6 +230,9 @@ internal static class WindowsChecks
             var late = await b.See("late", b.Hands.ClickAsync(call, "First part", null, MouseButton.Left, 1, "Clicked.", default));
             b.Say(late.Content.Contains("has opened since your picture"), "a notice that came after the picture is shown before anything is clicked");
             b.Say(late.Content.Contains("In front, the dialog \"Your privacy\":\nButtons: Refuse\nBehind it:"), "and is the first in the list, past 80 links");
+            b.Say(late.Content.Contains("The page goes on below"), "a page longer than its window is said to go on");
+            await b.See("to-its-end", b.Hands.PressAsync(call, "Ctrl+End", default));
+            b.Say(!(await b.See("at-its-end", b.Hands.LookAsync(call, default))).Content.Contains("goes on below"), "and not at its end");
             await b.See("close-slow", b.Hands.PressAsync(call, "Ctrl+W", default));
         });
 
@@ -237,6 +246,7 @@ internal static class WindowsChecks
                 File.WriteAllText(file, Page(page, moves: page == "moving"));
                 var call = b.Ask();
                 var shown = await b.See(page, b.Hands.OpenPathAsync(call, file, default));
+                b.Say(!shown.Content.Contains("goes on below"), $"a page that is seen whole does not go on: {page}");
                 b.Say(shown.Content.Contains("Do nothing"), $"a page just opened comes with its names: {page}");
                 await b.See("nothing", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));
                 var nothing = await b.See("nothing-again", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));

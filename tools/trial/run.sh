@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The agent in the test machine, worked by a harness and a model of this one: whether the model gets a person's tasks done.
-#   TRIED="what this run is to tell" run.sh windows|linux <folder for the results> [--repeat 3] [task ...]      every task three times, and the table of what came of them
+#   TRIED="what this run is to tell" run.sh windows|linux <folder for the results> [--repeat 3] [--computer] [task ...]      every task three times, and the table of what came of them
 #   run.sh windows|linux --prove [task ...]                                    whether the tasks' checks can be believed; asks no model
 # README.md says what a task is and what a run leaves. Both need the test machine running (DESKTOP_VM, its start.sh). A run also needs a
 # published harness (HARNESS_BIN, a folder holding tks-assistant), and a model server at Llm__Endpoint with its key in
@@ -68,7 +68,8 @@ else
     there 'mkdir -p ~/trial ~/Documents'
     # The browser shows the page it is asked for and nothing of its own.
     there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true, \"Preferences\": {\"browser.sessionstore.resume_from_crash\": {\"Value\": false, \"Status\": \"locked\"}}}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
-    [[ -n "$prove" ]] || scp -q "${opts[@]/-p/-P}" "${files[@]}" tester@127.0.0.1:trial/
+    dotnet publish "$repo/tests/Checks" "${self[@]}" -o "$root/serve"
+    scp -q "${opts[@]/-p/-P}" "$root/serve/desktop-checks" "${files[@]}" tester@127.0.0.1:trial/
     reach=(tester@127.0.0.1 'DISPLAY=:0 exec ~/trial/tks-desktop')
     session=(tester@127.0.0.1 'DISPLAY=:0 exec bash -s')
 fi

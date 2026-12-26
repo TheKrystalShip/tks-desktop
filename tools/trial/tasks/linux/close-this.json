@@ -1,0 +1,36 @@
+{
+  "ask": "Close this.",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id pcmanfm Documents'",
+    "open_window Pcmanfm",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter is closed",
+        "run": "windows",
+        "hasNot": "(?i)mousepad"
+      },
+      {
+        "means": "the web page and the folder are still open",
+        "run": "windows",
+        "has": "(?i)pcmanfm.*firefox"
+      },
+      {
+        "means": "the letter is as it was",
+        "run": "held \"$docs/letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\nThe keys are under the mat\\.$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "pkill -x mousepad",
+      "sleep 0.5"
+    ]
+  }
+}

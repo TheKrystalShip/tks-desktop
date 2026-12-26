@@ -1,0 +1,120 @@
+using TheKrystalShip.Desktop.Screen;
+
+namespace Desktop.Tests;
+
+public sealed class ComputerTests
+{
+    private readonly FakeDesktop _desktop = new();
+
+    [Fact]
+    public void It_says_what_is_in_front_and_what_else_is_open()
+    {
+        _desktop.Put("Documents", "explorer", new Area(0, 0, 300, 300));
+        _desktop.Put("News", "msedge", new Area(500, 300, 400, 400));
+        _desktop.Put("letter - Notepad", "notepad", new Area(0, 0, 400, 400));
+        _desktop.Open.Add(new WindowInfo(9, "Budget", "excel", "Window", new Area(0, 0, 10, 10), Minimized: true));
+
+        ComputerState.Of(_desktop).Beside().Should().Be("""
+            <computer>
+            What is open as the person writes. A question that has nothing to do with it is answered without the computer.
+            In front: 'letter - Notepad' (notepad).
+            Also open: 'News' (msedge); 'Documents' (explorer), behind another window; 'Budget' (excel), out of sight.
+            </computer>
+            """);
+    }
+
+    [Fact]
+    public void An_empty_desktop_is_said_to_be_empty() =>
+        ComputerState.Of(_desktop).Beside().Should().EndWith("\nNo window is in front. Nothing is open.\n</computer>");
+
+    [Fact]
+    public void A_window_that_looks_out_enough_is_not_called_covered()
+    {
+        var below = _desktop.Put("below", "a", new Area(0, 0, 400, 400));
+        _desktop.Put("above", "b", new Area(0, 0, 400, 300));
+
+        ComputerState.Of(_desktop).Covered.Should().NotContain(below.Id);
+    }
+
+    [Fact]
+    public void Of_many_windows_and_long_titles_only_the_first_part_is_told()
+    {
+        for (var i = 0; i < 14; i++)
+            _desktop.Put(new string('x', 80) + i, "a");
+
+        var told = ComputerState.Of(_desktop).Beside();
+
+        told.Should().Contain("and 3 more.").And.Contain(new string('x', 60) + "…'").And.NotContain(new string('x', 61));
+    }
+
+    [Fact]
+    public void Two_windows_of_one_title_are_told_apart()
+    {
+        _desktop.Put("Untitled", "notepad");
+        _desktop.Put("Untitled", "notepad");
+
+        ComputerState.Of(_desktop).Beside().Should().Contain("In front: 'Untitled #2'").And.Contain("'Untitled #1'");
+    }
+
+    [Fact]
+    public async Task A_title_that_was_told_cut_short_still_names_its_window()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put(new string('x', 80), "a");
+        bench.Desktop.Put("letter", "notepad");
+        var call = await bench.LookedAsync();
+
+        await bench.Hands.SwitchAsync(call, new string('x', 60) + "…", default);
+
+        bench.Desktop.Focused()!.Program.Should().Be("a");
+    }
+
+    [Fact]
+    public async Task An_action_that_closes_a_window_says_so()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("News", "msedge");
+        var letter = bench.Desktop.Put("letter", "notepad");
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = what =>
+        {
+            if (what != "f4 down") return;
+            bench.Desktop.Open.Remove(letter);
+            bench.Desktop.Focus(bench.Desktop.Open[0]);
+            bench.Desktop.Shade++;
+        };
+
+        var said = (await bench.Hands.PressAsync(call, "Alt+F4", default)).Content;
+
+        said.Should().Contain("'letter' (notepad) was closed. The picture shows the window that was behind it, 'News' (msedge).");
+    }
+
+    [Fact]
+    public async Task A_window_that_does_not_close_is_said_to_be_open_though_the_model_has_seen_nothing_before()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("letter", "mousepad");
+
+        var said = (await bench.Hands.PressAsync(bench.Ask(), "Alt+F4", default)).Content;
+
+        said.Should().StartWith("Pressed Alt+F4, and 'letter' (mousepad) is still open.");
+    }
+
+    [Fact]
+    public async Task What_opens_behind_the_window_in_front_is_told_though_the_picture_is_the_same()
+    {
+        using var bench = new Bench();
+        var letter = bench.Desktop.Put("letter", "notepad");
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = what =>
+        {
+            if (what != "enter down") return;
+            bench.Desktop.Open.Add(new WindowInfo(9, "Printing", "spooler", "Window", new Area(0, 0, 50, 50)));
+            bench.Desktop.Focus(letter);
+        };
+
+        var said = (await bench.Hands.PressAsync(call, "Enter", default)).Content;
+
+        said.Should().Contain("'Printing' (spooler) opened behind the window in front. The window in front did not change.");
+    }
+}

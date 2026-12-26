@@ -57,6 +57,9 @@ internal sealed class OnScreen
     /// <summary>Whether the page in the window is still loading; null when no page stands in it.</summary>
     public bool? Loading { get; private init; }
 
+    /// <summary>Whether the page in the window has more below what is shown.</summary>
+    public bool PageGoesOn { get; private init; }
+
     /// <summary>The dialogs that are open within the window, by name.</summary>
     public IReadOnlyList<string> Dialogs => [.. _things.Select(t => t.Control.Dialog).OfType<string>().Distinct()];
 
@@ -96,11 +99,12 @@ internal sealed class OnScreen
         var words = seen.Where(c => c.Kind == ControlKind.Text && !pages.Any(p => Holds(p, c.Area)) && !usable.Any(u => Same(u.Name, c.Name) || (u.Kind != ControlKind.Field && Holds(u.Area, c.Area)))).Distinct();
 
         var filled = pages.Any(p => seen.Any(c => c.Kind != ControlKind.Page && Holds(p, c.Area)));
+        // A page holds others, such as its advertisements, that may load for ever.
+        var main = seen.Where(c => c.Kind == ControlKind.Page).MaxBy(c => (long)c.Area.Width * c.Area.Height);
         var screen = new OnScreen
         {
             HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled,
-            // A page holds others, such as its advertisements, that may load for ever.
-            Loading = seen.Where(c => c.Kind == ControlKind.Page).MaxBy(c => (long)c.Area.Width * c.Area.Height)?.Busy,
+            Loading = main?.Busy, PageGoesOn = main?.GoesOn == true,
         };
         // What stands in a dialog is in front of the rest, wherever its program has it.
         var all = usable.Concat(words).OrderBy(c => c.Dialog is null).ToList();
@@ -133,6 +137,8 @@ internal sealed class OnScreen
         var more = _things.Count(t => t.Control.Enabled) - listed.Count;
         if (more > 0)
             text.Append($"\n{more} more are on it and not listed.");
+        if (PageGoesOn)
+            text.Append("\nThe page goes on below: what is not here may be further down, so scroll before you say that it is not on the page.");
         return text.Append("\n</on_screen>").ToString();
     }
 

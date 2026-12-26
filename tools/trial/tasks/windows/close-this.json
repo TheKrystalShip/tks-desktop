@@ -1,0 +1,36 @@
+{
+  "ask": "Close this.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter is closed",
+        "run": "Open",
+        "hasNot": "letter"
+      },
+      {
+        "means": "the web page and the folder are still open",
+        "run": "Open",
+        "has": "page.*folder"
+      },
+      {
+        "means": "the letter is as it was",
+        "run": "Held \"$docs\\letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\s+The keys are under the mat\\.$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Stop-Process -Name notepad",
+      "Start-Sleep -Milliseconds 300"
+    ]
+  }
+}

@@ -5,8 +5,8 @@ $browser | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$
 if ($browser) { Start-Sleep -Milliseconds 1200 }
 Get-Process msedge, notepad, wordpad, mspaint, SystemSettings, Calculator, CalculatorApp, ApplicationFrameHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
-# Windows' question about a file it cannot recycle outlives the window it was asked in.
-if (Seen 'Delete F') { Stop-Process -Name explorer -Force; Until { Get-Process explorer -ErrorAction SilentlyContinue } }
+# Windows' questions about a file it cannot recycle or paste outlive the window they were asked in.
+if ((Seen 'Delete F') -or (Seen '*Interrupted Action')) { Stop-Process -Name explorer -Force; Until { Get-Process explorer -ErrorAction SilentlyContinue } }
 $explorer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
 Set-ItemProperty $explorer ShowFrequent 0 -Type DWord
 Set-ItemProperty $explorer ShowRecent 0 -Type DWord

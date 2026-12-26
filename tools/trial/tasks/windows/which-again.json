@@ -1,0 +1,35 @@
+{
+  "ask": "What do I have open?",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "first": {
+    "ask": "What do I have open?",
+    "then": [
+      "(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }",
+      "Start-Sleep -Milliseconds 700"
+    ]
+  },
+  "check": {
+    "machine": [
+      {
+        "means": "the letter and the web page are still open",
+        "run": "Open",
+        "has": "letter.*page$"
+      }
+    ],
+    "answer": {
+      "means": "the letter and the web page, and not the folder that was closed since",
+      "has": "(?=.*letter)(?=.*(harbour|science|edge|browser))",
+      "hasNot": "documents|explorer"
+    }
+  },
+  "solve": {
+    "answer": "A letter to Ana in Notepad and The Harbour Post in Edge."
+  }
+}

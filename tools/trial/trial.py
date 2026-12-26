@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gives the agent a person's tasks, one conversation each, and judges what came of them by the machine and by the answer.
 
-  trial.py windows|linux <folder> [--prove] [--repeat 3] [task ...]
+  trial.py windows|linux <folder> [--prove] [--computer] [--repeat 3] [task ...]
 
 A task is a file of tasks/<system>; README.md says what it holds. --prove asks no model: it holds each task's check against a
 machine where the task is not done, and against one where the task's own solution was. run.sh gives the way into the machine."""
@@ -34,6 +34,8 @@ class Machine:
 
     def __init__(self, system):
         self.windows = system == 'windows'
+        # What the agent would say of the computer beside a person's message.
+        self.computer = r'& C:\trial\desktop-checks.exe computer' if self.windows else '~/trial/desktop-checks computer'
         self.way = shlex.split(os.environ['TRIAL_SESSION'])
         self.prelude, self.reset = ((HERE / 'tasks' / system / name).read_text() for name in (('prelude.ps1', 'reset.ps1') if self.windows else ('prelude.sh', 'reset.sh')))
 
@@ -72,7 +74,7 @@ def prove(machine, tasks):
     bad = 0
     for name, task in tasks.items():
         started, look, solve = time.time(), looks(task), task['solve']
-        seen = machine.run(machine.reset, '\n'.join(task.get('start', [])), *look, '\n'.join(solve.get('run', [])), *look)[2:]
+        seen = machine.run(machine.reset, '\n'.join(task.get('start', []) + task.get('first', {}).get('then', [])), *look, '\n'.join(solve.get('run', [])), *look)[2:]
         before, after = seen[:len(look)], seen[len(look) + 1:]
         faults = []
         if not judge(task, before, 'Done.'):
@@ -105,9 +107,9 @@ class Harness:
                                          headers={'Content-Type': 'application/json', 'X-Assistant-Agent': 'desktop'})
         return urllib.request.urlopen(request, timeout=LONGEST + 60)
 
-    def turn(self, ask, log):
+    def turn(self, conversation, ask, log):
         """One request of a person, to its end: how it ended, the reply, and how many calls it took."""
-        conversation, ended, answer, question, calls = 'trial-' + uuid.uuid4().hex[:8], 'cut off', '', '', 0
+        ended, answer, question, calls = 'cut off', '', '', 0
         body = {'messageId': uuid.uuid4().hex, 'profileHash': self.profile, 'conversationId': conversation, 'prompt': ask,
                 'person': {'subject': 'tester', 'displayName': 'Tester'}, 'timeZone': 'Europe/Madrid'}
         late = threading.Event()
@@ -133,7 +135,7 @@ class Harness:
                         ended, answer = 'too late' if late.is_set() else 'error', frame.get('message') or frame.get('code') or ''
         finally:
             halt.cancel()
-        return conversation, ended, answer, calls, time.time() - started
+        return ended, answer, calls, time.time() - started
 
 
 class Wire:
@@ -176,15 +178,24 @@ class Wire:
                 }, ensure_ascii=False) + '\n')
 
 
-def attempt(machine, harness, wire, name, task, folder):
+def attempt(machine, harness, wire, name, task, folder, computer=False):
     folder.mkdir()
     try:
         machine.run(machine.reset, '\n'.join(task.get('start', [])))
     except ScriptFailed as failed:
         print(f'{name} could not be set up, and is once more. {failed}', flush=True)
         machine.run(machine.reset, '\n'.join(task.get('start', [])))
-    with (folder / 'turn.jsonl').open('w', buffering=1) as log:
-        conversation, ended, answer, calls, seconds = harness.turn(task['ask'], log)
+    conversation = 'trial-' + uuid.uuid4().hex[:8]
+    # What the person asked before in the same conversation, and what they did themselves since.
+    asks = [(task['first']['ask'], task['first'].get('then', [])), (task['ask'], [])] if 'first' in task else [(task['ask'], [])]
+    with (folder / 'turn.jsonl').open('w', buffering=1) as log, (folder / 'asked.txt').open('w') as asked:
+        for ask, then in asks:
+            if computer:
+                ask += '\n\n' + machine.run(machine.computer)[0]
+            asked.write(ask + '\n\n')
+            ended, answer, calls, seconds = harness.turn(conversation, ask, log)
+            if then:
+                machine.run('\n'.join(then))
     time.sleep(1)  # a program told to save or to close is given a moment to
     wire.keep(conversation, folder)
     wrong = None
@@ -227,6 +238,7 @@ def main():
     parse.add_argument('folder', type=pathlib.Path)
     parse.add_argument('task', nargs='*')
     parse.add_argument('--prove', action='store_true')
+    parse.add_argument('--computer', action='store_true', help='what is open on the computer stands beside what the person asks')
     parse.add_argument('--repeat', type=int, default=3)
     asked = parse.parse_args()
     tasks, machine = load(asked.system, asked.task), Machine(asked.system)
@@ -238,7 +250,7 @@ def main():
         # Each round does every task once, so that a machine that slows down or warms up is spread over all of them.
         for turn in range(1, asked.repeat + 1):
             for name, task in tasks.items():
-                came.append(attempt(machine, harness, wire, name, task, asked.folder / f'{name}-{turn}'))
+                came.append(attempt(machine, harness, wire, name, task, asked.folder / f'{name}-{turn}', asked.computer))
     finally:
         # A run that breaks off tells of the tasks it did.
         report(came, asked.folder, os.environ['TRIAL_ABOUT'])

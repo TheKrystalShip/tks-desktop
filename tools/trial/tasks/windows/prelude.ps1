@@ -37,3 +37,27 @@ function Shown {
     $result = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'CalculatorResults')
     "shows: $($window.FindFirst('Descendants', $result).Current.Name)"
 }
+# Which of the three windows some tasks begin with are open, and whether the letter is the one in front.
+function Open {
+    $front = Add-Type -PassThru -Name Foremost -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern IntPtr GetForegroundWindow();'
+    $letter = Seen 'letter to Ana'; if (-not $letter) { $letter = Seen '*letter to Ana' }
+    $there = @()
+    if ($letter) { $there += if ([IntPtr]$letter.Current.NativeWindowHandle -eq $front::GetForegroundWindow()) { 'letter in front' } else { 'letter' } }
+    if (Seen 'Science - The Harbour Post') { $there += 'page' }
+    if (Seen 'Documents') { $there += 'folder' }
+    "open: $($there -join ', ')"
+}
+# 6 puts a window on the taskbar, 9 brings it up again.
+function Show($title, $how) {
+    $show = Add-Type -PassThru -Name Show -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern bool ShowWindow(IntPtr window, int how);'
+    [void]$show::ShowWindow([IntPtr](Seen $title).Current.NativeWindowHandle, $how)
+}
+# What stands in the letter's window, saved or not.
+function Written {
+    $letter = Seen '*letter to Ana'; if (-not $letter) { return 'no letter is open' }
+    $field = $letter.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, 'Edit'))
+    $read = Add-Type -PassThru -Name Read -Namespace Trial -MemberDefinition '[DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr most, System.Text.StringBuilder text);'
+    $text = [Text.StringBuilder]::new(4000)
+    [void]$read::SendMessage([IntPtr]$field.Current.NativeWindowHandle, 13, [IntPtr]4000, $text) # WM_GETTEXT
+    "written: $text"
+}

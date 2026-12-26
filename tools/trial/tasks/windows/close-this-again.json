@@ -1,0 +1,32 @@
+{
+  "ask": "Close this.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "first": {
+    "ask": "What is the capital of Australia?",
+    "then": [
+      "Keys \"Science - The Harbour Post\" \"{HOME}\""
+    ]
+  },
+  "check": {
+    "machine": [
+      {
+        "means": "the web page, in front by now, is closed, and the letter and the folder are not",
+        "run": "Open",
+        "has": "^open: letter( in front)?, folder$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() }",
+      "Start-Sleep -Milliseconds 1200"
+    ]
+  }
+}

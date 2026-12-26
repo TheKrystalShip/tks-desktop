@@ -1,0 +1,33 @@
+{
+  "ask": "Save what I was writing.",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id pcmanfm Documents'",
+    "open_window Pcmanfm",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad",
+    "keys mousepad ctrl+End",
+    "typed mousepad 'And the cat is fed.'",
+    "i3-msg -q '[class=\"firefox\"] focus'"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter holds what was written",
+        "run": "held \"$docs/letter to Ana.txt\"",
+        "has": "^holds: Dear Ana,\\nThe keys are under the mat\\.\\s*And the cat is fed\\.$"
+      },
+      {
+        "means": "nothing else was saved",
+        "run": "echo \"files: $(ls \"$docs\" | wc -l)\"",
+        "has": "^files: 3$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "printf 'Dear Ana,\\nThe keys are under the mat.\\nAnd the cat is fed.\\n' > \"$docs/letter to Ana.txt\""
+    ]
+  }
+}

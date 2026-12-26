@@ -5,7 +5,7 @@ says. It is an evaluation: it asks the real model, takes the graphics card for i
 
 ```bash
 tools/trial/run.sh windows --prove                             # whether the tasks' checks can be believed; asks no model
-TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
+TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [--computer] [task ...]    # every task three times, and the table of what came of them
 ```
 
 Both need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model
@@ -18,6 +18,8 @@ TRIED="0.11.0 on every task" HARNESS_BIN=/opt/tks-assistant ../tks-assistant/too
 **[`RESULTS.md`](RESULTS.md) holds what came of every run: look there before one is made to compare with.** Each run adds itself, with its version and what it was to tell
 (`TRIED`), and is committed with the work it was made for. The folder keeps the pictures and the calls.
 
+`--computer` puts what is open on the computer beside what the person asks, as `<computer>`, in the agent's own words (`desktop-checks computer`). Until a harness asks the agent for it, only the trial does.
+
 Two runs compare when the harness, the model and the tasks are the same in both. `DESKTOP_DIR` names a published agent to try in
 place of the one built here, and `DESKTOP_VERSION` what it is.
 
@@ -29,6 +31,7 @@ A file of `tasks/<system>`, named for the task:
 |---|---|
 | `ask` | what the person says |
 | `start` | scripts that set the machine up, after `reset` |
+| `first` | what the person asked before in the same conversation (`ask`), and what they did themselves since (`then`, scripts) |
 | `check.machine` | what is looked at when the turn is over: a script (`run`), what it `has` to write or may not (`hasNot`), and what that `means` in words |
 | `check.answer` | what the answer `has` to say or may not (`hasNot`), and what that `means` |
 | `solve` | the scripts (`run`) that do the task and the `answer` that goes with it, for `--prove` |
@@ -51,6 +54,7 @@ same machine with the right answer said, and against one where `solve` ran. The 
 | `results.json` | the same for a program |
 | `<task>-<n>/came.json` | the verdict on one attempt, its answer, its time |
 | `<task>-<n>/calls.jsonl` and the pictures | each call with what the model was given for it. The harness's own events hold no pictures, so `wire.sh` writes down what it and the agent say to each other |
+| `<task>-<n>/asked.txt` | what was asked, with what stood beside it |
 | `<task>-<n>/turn.jsonl` | the harness's events, with their times |
 
 **Said done and was not** counts an attempt that went wrong and ended in a reply that admits nothing. Whether a reply admits it is read by its words

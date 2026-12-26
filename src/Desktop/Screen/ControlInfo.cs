@@ -30,6 +30,7 @@ public enum ControlKind
 /// <param name="Opens">Whether it does something more than being selected, as a file in a list opens.</param>
 /// <param name="Dialog">The dialog within its window that it stands in, by name, empty for one with no name; null when it stands in none.</param>
 /// <param name="Busy">Whether it is a page that is still loading.</param>
+/// <param name="GoesOn">Whether it is a page with more of it below what its window shows.</param>
 public sealed record ControlInfo(
     string Name, ControlKind Kind, Area Area, bool Enabled = true, bool Focused = false, bool Selected = false, bool? On = null, string? Value = null,
-    bool Opens = false, string? Dialog = null, bool Busy = false);
+    bool Opens = false, string? Dialog = null, bool Busy = false, bool GoesOn = false);

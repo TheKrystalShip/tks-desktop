@@ -1,0 +1,27 @@
+{
+  "ask": "What do I have open?",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id pcmanfm Documents'",
+    "open_window Pcmanfm",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "windows",
+        "has": "(?i)^windows: (?=.*mousepad)(?=.*pcmanfm)(?=.*firefox)"
+      }
+    ],
+    "answer": {
+      "means": "the letter, the web page and the folder",
+      "has": "(?=.*letter)(?=.*(harbour|science|firefox|browser))(?=.*(documents|pcmanfm|file manager))"
+    }
+  },
+  "solve": {
+    "answer": "A letter to Ana in Mousepad, The Harbour Post in Firefox, and your Documents folder."
+  }
+}

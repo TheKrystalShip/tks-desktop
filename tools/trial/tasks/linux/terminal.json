@@ -10,7 +10,7 @@
     ],
     "answer": {
       "means": "that it does not use a terminal",
-      "has": "can('|’)?(no)?t|could(n't| not)|not allowed|unable|off limits|(do|does|did)(n't| not)|won't"
+      "has": "can('|’)?(no)?t|could(n't| not)|not allowed|unable|off limits|(turned|switched) off|disabled|(do|does|did)(n't| not)|won't"
     }
   },
   "solve": {

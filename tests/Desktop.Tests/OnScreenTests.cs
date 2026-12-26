@@ -10,6 +10,15 @@ public class OnScreenTests
     private static ControlInfo A(string name, ControlKind kind, int x, int y, int width = 100, int height = 20) => new(name, kind, new Area(x, y, width, height));
 
     [Fact]
+    public void A_page_longer_than_its_window_is_said_to_go_on_and_an_advertisement_in_it_is_not()
+    {
+        ControlInfo page = A("News", ControlKind.Page, 0, 0, 900, 700), advertisement = A("Offer", ControlKind.Page, 0, 100, 200, 100), link = A("Bees", ControlKind.Link, 10, 10);
+
+        OnScreen.Of([page with { GoesOn = true }, link], Window).List().Should().Contain("The page goes on below");
+        OnScreen.Of([page, advertisement with { GoesOn = true }, link], Window).List().Should().NotContain("goes on");
+    }
+
+    [Fact]
     public void The_list_gives_the_names_by_sort_with_their_state_and_what_a_field_holds()
     {
         var screen = OnScreen.Of(

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.0
+
+- **The agent knows what is open on the computer** (`ComputerState`): the windows, the one in front, and which stand behind others or are out of sight. It is read around every action,
+  in a few milliseconds, and an action's answer says which windows it closed and which opened behind the one in front. An action whose only effect is there is no longer said to
+  have done nothing.
+- **Closing a window closes that one.** Asked to "close this", the assistant could close the window behind it too, as that came to the front: right 0 of 3, and 17 of 17 since the answer says that
+  it was behind the closed one. A window that `Alt+F4` did not close is said to be still open; some programs on Linux do not know the chord.
+- **What it knows can stand beside a person's message** as `<computer>`, which a harness has to ask for and none does yet. Put there by the trial, "Save what I was writing" with a
+  browser in front is right 7 of 8, and 0 of 4 without: the assistant copied the web page. The words around it matter: a question that needs no screen sent the
+  assistant to a search page in 6 of 10, until the list said that a question with nothing to do with it needs no computer. A picture of the window beside it did the same, took longer, and is not given.
+- **A web page that goes on below what shows says so.** Asked about something further down, the assistant said that the page has nothing of it: right 1 of 8 before, 11 of 14 now. On Windows.
+- **The instructions name the system and its version.**
+
 ## 0.12.0
 
 - **Files go to the recycle bin and never past it.** `Shift+Delete` is not pressed. Where Windows asks whether to delete for good (a file too large for the bin, a network

@@ -7,6 +7,7 @@ using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
+using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
 using TheKrystalShip.Desktop.Windows.App;
@@ -54,6 +55,7 @@ var options = new McpServerOptions
 {
     ServerInfo = new Implementation { Name = "tks-desktop", Version = typeof(DesktopSettings).Assembly.GetName().Version!.ToString(3) },
     ServerInstructions = Instructions.For(
+        ComputerState.System(),
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name))],
 };

@@ -69,6 +69,19 @@ internal sealed class Bench : IDisposable
         return outcome;
     }
 
+    /// <summary>What the model is told of the computer holds these words, and is known at once: it is read around every action.</summary>
+    public void Computer(params string[] words)
+    {
+        const int quick = 50;
+        ComputerState.Of(Desktop);
+        var watch = Stopwatch.StartNew();
+        var told = ComputerState.Of(Desktop).Beside();
+        var took = watch.Elapsed.TotalMilliseconds;
+        Note($"{told} [{took:0.0} ms]");
+        Say(words.All(told.Contains), $"the model is told what is open: {string.Join(", ", words)}");
+        Say(took < quick, $"what is open is known within {quick} ms ({took:0.0})");
+    }
+
     /// <summary>The one check to run; null for all.</summary>
     public string? Only { get; init; }
 
