@@ -52,12 +52,27 @@ function Show($title, $how) {
     $show = Add-Type -PassThru -Name Show -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern bool ShowWindow(IntPtr window, int how);'
     [void]$show::ShowWindow([IntPtr](Seen $title).Current.NativeWindowHandle, $how)
 }
-# What stands in the letter's window, saved or not.
-function Written {
-    $letter = Seen '*letter to Ana'; if (-not $letter) { return 'no letter is open' }
+# What stands in the letter's window while it is not saved, or in any case.
+function Written($anyhow = $false) {
+    $letter = Seen '*letter to Ana'; if (-not $letter -and $anyhow) { $letter = Seen 'letter to Ana' }; if (-not $letter) { return 'no letter is open' }
     $field = $letter.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, 'Edit'))
     $read = Add-Type -PassThru -Name Read -Namespace Trial -MemberDefinition '[DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr most, System.Text.StringBuilder text);'
     $text = [Text.StringBuilder]::new(4000)
     [void]$read::SendMessage([IntPtr]$field.Current.NativeWindowHandle, 13, [IntPtr]4000, $text) # WM_GETTEXT
     "written: $text"
+}
+# Whether the largest part of a window that scrolls stands at its top. A browser tells of it late, and nothing while it is covered whole.
+function Stands($title) {
+    Start-Sleep -Milliseconds 700
+    if (-not ($window = Seen $title)) { return "$title is not open" }
+    if ($edit = $window.FindFirst('Children', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, 'Edit'))) {
+        $ask = Add-Type -PassThru -Name Ask -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr a, IntPtr b);'
+        $first = [int]$ask::SendMessage([IntPtr]$edit.Current.NativeWindowHandle, 0xCE, [IntPtr]::Zero, [IntPtr]::Zero) # EM_GETFIRSTVISIBLELINE
+        return "$title is $(if ($first -gt 0) { 'further down' } else { 'at its top' })"
+    }
+    $scroll = [Windows.Automation.ScrollPattern]
+    $part = $window.FindAll('Descendants', [Windows.Automation.PropertyCondition]::new($scroll::VerticallyScrollableProperty, $true)) |
+        Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height } | Select-Object -Last 1
+    if (-not $part) { return "$title does not scroll" }
+    "$title is $(if ($part.GetCurrentPattern($scroll::Pattern).Current.VerticalScrollPercent -gt 0) { 'further down' } else { 'at its top' })"
 }

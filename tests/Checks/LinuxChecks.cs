@@ -23,28 +23,28 @@ internal static class LinuxChecks
         await b.Check("the editor", async () =>
         {
             var call = b.Ask();
-            await b.See("first-workspace", b.Hands.PressAsync(call, "Win+1", default));
+            await b.See("first-workspace", b.Hands.PressAsync(call, "Win+1", null, default));
             await b.See("open", b.Hands.OpenAsync(call, "Mousepad", default));
             b.Say(b.Desktop.Focused()?.Program == "mousepad", $"Mousepad is in front (it is {b.Desktop.Focused()})");
             const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b ~^`'\"";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, default));
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, null, default));
             b.Say(typed.Pictures.Count == 1, "typing changed the screen");
-            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
-            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
+            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", null, default));
             var clipboard = await Bench.RunAsync("xclip", "-selection", "clipboard", "-o");
             b.Say(clipboard.TrimEnd('\n') == text, $"the text arrived as it was typed: {clipboard}");
-            var nothing = await b.See("nothing", b.Hands.PressAsync(call, "Shift", default));
+            var nothing = await b.See("nothing", b.Hands.PressAsync(call, "Shift", null, default));
             b.Say(nothing.Pictures.Count == 0, "a key without effect says so, past the blinking caret");
-            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", default));
+            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", null, default));
             b.Say(menu.Pictures.Count == 1 && b.Desktop.Popups(b.Desktop.Focused()!).Count > 0, "an open menu is seen");
-            await b.See("escape", b.Hands.PressAsync(call, "Escape", default));
-            b.Say(!(await b.See("escape-again", b.Hands.PressAsync(call, "Escape", default))).Terminate, "the agent's own Escapes do not pull the stop");
+            await b.See("escape", b.Hands.PressAsync(call, "Escape", null, default));
+            b.Say(!(await b.See("escape-again", b.Hands.PressAsync(call, "Escape", null, default))).Terminate, "the agent's own Escapes do not pull the stop");
         });
 
         await b.Check("workspaces and switching", async () =>
         {
             var call = b.Ask();
-            await b.See("workspace", b.Hands.PressAsync(call, "Win+2", default));
+            await b.See("workspace", b.Hands.PressAsync(call, "Win+2", null, default));
             b.Say(b.Desktop.Focused() is null, "an empty workspace has no window in front");
             await b.See("files", b.Hands.OpenAsync(call, "File Manager", default));
             b.Say(b.Desktop.Focused()?.Program == "pcmanfm", $"the file manager is in front (it is {b.Desktop.Focused()})");
@@ -59,16 +59,16 @@ internal static class LinuxChecks
             var folder = Path.Combine(b.Folder, "files");
             Directory.CreateDirectory(Path.Combine(folder, "open me"));
             var call = b.Ask();
-            await b.See("address", b.Hands.PressAsync(call, "Ctrl+L", default));
-            await b.See("go", b.Hands.TypeAsync(call, folder + "\n", null, null, default));
+            await b.See("address", b.Hands.PressAsync(call, "Ctrl+L", null, default));
+            await b.See("go", b.Hands.TypeAsync(call, folder + "\n", null, null, null, default));
             await b.See("look", b.Hands.LookAsync(call, default));
             // The only thing in the folder is the first in the list, below the bars and right of the side pane.
             var window = b.Desktop.Focused()!.Bounds;
             var (x, y) = ((int)(1000.0 * 204 / window.Width), (int)(1000.0 * 130 / window.Height));
-            await b.See("open-item", b.Hands.ClickAsync(call, "open me", [y, x, y, x], MouseButton.Left, 2, "Double-clicked.", default));
+            await b.See("open-item", b.Hands.ClickAsync(call, "open me", [y, x, y, x], MouseButton.Left, 2, "Double-clicked.", null, default));
             b.Say(b.Desktop.Focused()?.Title.Contains("open me") == true, $"a double click opens a folder (in front: {b.Desktop.Focused()?.Title})");
-            b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", [600, 600, 600, 600], MouseButton.Right, 1, "Right-clicked.", default))).Pictures.Count == 1, "a right click opens a menu");
-            await b.See("close-menu", b.Hands.PressAsync(call, "Escape", default));
+            b.Say((await b.See("right-click", b.Hands.ClickAsync(call, "the empty part", [600, 600, 600, 600], MouseButton.Right, 1, "Right-clicked.", null, default))).Pictures.Count == 1, "a right click opens a menu");
+            await b.See("close-menu", b.Hands.PressAsync(call, "Escape", null, default));
         });
 
         await b.Check("scrolling", async () =>
@@ -82,9 +82,9 @@ internal static class LinuxChecks
             await b.See("long-text", b.Hands.SwitchAsync(call, "long.txt", default));
             var (said, pages) = ("", 0);
             for (; pages < 20 && !said.Contains("Nothing scrolls"); pages++)
-                said = (await b.See($"text-{pages}", b.Hands.ScrollAsync(call, "down", default))).Content;
+                said = (await b.See($"text-{pages}", b.Hands.ScrollAsync(call, "down", null, default))).Content;
             b.Say(said.Contains("Nothing scrolls") && pages > 3, $"a text is read to its end in {pages} pages, which is said: {said}");
-            await b.See("text-up", b.Hands.ScrollAsync(call, "up", default));
+            await b.See("text-up", b.Hands.ScrollAsync(call, "up", null, default));
             await Bench.RunAsync("pkill", "-x", "mousepad");
         });
 
@@ -93,7 +93,7 @@ internal static class LinuxChecks
             var call = b.Ask();
             await Bench.RunAsync("sh", "-c", "setsid alacritty >/dev/null 2>&1 &");
             await Task.Delay(2500);
-            var typed = await b.See("type-terminal", b.Hands.TypeAsync(call, "echo no", null, null, default));
+            var typed = await b.See("type-terminal", b.Hands.TypeAsync(call, "echo no", null, null, null, default));
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
             b.Say((await b.Hands.OpenAsync(call, "Alacritty", default)).Content.Contains("is a terminal"), "and is not opened");
             await Bench.RunAsync("pkill", "-x", "alacritty");

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -47,8 +48,12 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
         return alike.Count > 1 ? $"{title} #{alike.FindIndex(w => w.Id == window.Id) + 1}" : title;
     }
 
-    /// <summary>A title as it is told: a web page writes its own, and may not end the block it stands in or open another.</summary>
-    public static string Plain(string title) => title.ReplaceLineEndings(" ").Replace('<', '‹').Replace('>', '›');
+    /// <summary>
+    /// A title as it is told: a web page writes its own, and may not end the block it stands in or open another. What cannot be seen, as
+    /// Edge has in its name, is left out, since nobody says it back.
+    /// </summary>
+    public static string Plain(string title) =>
+        string.Concat(title.ReplaceLineEndings(" ").Replace('<', '‹').Replace('>', '›').Where(c => char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.Control)));
 
     private string Named(WindowInfo window)
     {

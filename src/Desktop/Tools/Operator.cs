@@ -47,6 +47,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What was open when the model was last told of it in this turn.
     private ComputerState? _known;
 
+    // Whether a window was closed in this turn, and whether another was then held back, which is done once.
+    private bool _closed, _spared;
+
+    // Whether the action that runs brought its window to the front, which the model has seen no picture of.
+    private bool _brought;
+
     // Whether the step of the model that is running was already given a picture it has not read.
     private bool _unread;
 
@@ -134,7 +140,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// clicked in the middle of its box on the newest picture, given as the model was trained to give one: top, left, bottom and
     /// right, each from 0 to <see cref="Scale"/>. Of two with one name, the box tells which.
     /// </summary>
-    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, CancellationToken cancellationToken)
+    public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, string? window, CancellationToken cancellationToken)
     {
         OnScreen.Thing? clicked = null;
         // Where nothing has a name, nobody can say that a thing is chosen: a file that is selected looks to a small model like one that is open.
@@ -168,7 +174,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 desktop.Click(button, count);
             });
             _clicked = new Clicked(desktop.Focused()?.Id, target);
-        }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)}", hint),
+        }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)} {window}", hint),
             now =>
             {
                 if (clicked is null)
@@ -176,7 +182,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true, Opens: true })
                     _selected = clicked.Called;
                 return Came(clicked, now, count, done);
-            });
+            }, window: window);
     }
 
     // Where a click goes: to what has the name, or to the box.
@@ -184,6 +190,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     {
         if (_view is null)
             throw new NotDone("You have not seen the screen in this turn, so there is nothing to click yet. Look at the picture first.", look: true);
+        // It was read on the picture of another window.
+        if (_brought)
+            box = null;
         var names = await NamesAsync(cancellationToken);
         // A page's notice may come seconds after the page, while the model reads the picture without it.
         if (_view.Window is { } shown && pages.Dialogs(shown.Id).Except(_view.Dialogs).FirstOrDefault() is { } opened
@@ -274,7 +283,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// Scrolls the window in front by one page, <c>up</c> or <c>down</c>. The model says no more: which part of the window it is, and how far
     /// a page goes, are measured here, so that nothing is passed over unseen on any screen.
     /// </summary>
-    public Task<ToolOutcome> ScrollAsync(CallMeta call, string direction, CancellationToken cancellationToken)
+    public Task<ToolOutcome> ScrollAsync(CallMeta call, string direction, string? window, CancellationToken cancellationToken)
     {
         var way = direction.Trim().ToLowerInvariant();
         string? came = null;
@@ -289,7 +298,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             (_moving, _scrolled) = (null, front.Id);
             var down = way == "down";
             came = await ScrollPartAsync(pass, front, down, token) ?? await ScrollPictureAsync(pass, front, down, token);
-        }, new Vain($"scroll {way}", ""), _ => came);
+        }, new Vain($"scroll {way} {window}", ""), _ => came, window: window);
     }
 
     // A page is a little less than what shows, so that a line cut at the edge is read whole on the next.
@@ -456,7 +465,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// a longer one is typed on where the click puts the cursor. With <paramref name="below"/> it goes onto a new line, below the one
     /// that reads so or, where that is <c>the last line</c>, behind all that is there.
     /// </summary>
-    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, string? below, CancellationToken cancellationToken)
+    public Task<ToolOutcome> TypeAsync(CallMeta call, string text, string? field, string? below, string? window, CancellationToken cancellationToken)
     {
         text = Meant(text);
         below = string.IsNullOrWhiteSpace(below) ? null : Folded(Meant(below));
@@ -484,7 +493,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 await EnterAsync(pass, field, clicked, token);
             var into = Front();
             if (into is null or { Shell: true })
-                throw new NotDone("No window has the focus, so the text would go nowhere. Bring its window forward with switch_window first.");
+                throw new NotDone("No window has the focus, so the text would go nowhere. Name its window in window.");
 
             var typed = 0;
             var line = text;
@@ -539,7 +548,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 [.., '…'] => $"Typed it into '{at.Called}', where it does not stand exactly as it was typed.",
                 var whole => $"Typed it into '{at.Called}', which now holds \"{whole}\".",
             };
-        }, types: true);
+        }, types: true, window: window);
     }
 
     // Whether a field's words are those of a text, however either breaks its lines.
@@ -682,7 +691,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         });
     }
 
-    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, CancellationToken cancellationToken)
+    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken)
     {
         // The window that was to be closed: some programs do not know the chord, and others ask something first.
         WindowInfo? closing = null;
@@ -694,6 +703,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+F4, Win, Down, PageDown.");
             if (chord.Count == 2 && chord.Contains("shift") && (chord.Contains("delete") || chord.Contains("del")))
                 throw new NotDone("Shift+Delete deletes a file for good, so it was not pressed. Delete moves it to the recycle bin; in a text, Ctrl+X cuts.");
+            // On the empty desktop Windows takes it for a wish to shut the computer down.
+            if (chord is ["alt", "f4"] && (desktop.Focused() is null or { Shell: true }))
+                throw new NotDone("No window is in front, so there is none to close, and nothing was pressed. The other open windows are left as they are unless the person asked to close them.");
             await HandsOffAsync("nothing was pressed", token);
             if (chord is not ["escape" or "esc"])
                 await NotForGoodAsync("nothing was pressed", string.Join('+', chord), token);
@@ -702,13 +714,24 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (chord is not ["ctrl", "end" or "home"])
                 _scrolled = _scrolledBefore;
             var front = Front();
+            // Asked to close one, a small model goes on to the next as it comes to the front. Whether the person meant more is for it to
+            // say, by asking again.
+            if (chord is ["alt", "f4"] && _closed && !_spared)
+            {
+                _spared = true;
+                throw new NotDone($"{(front is null ? "This window" : Named(front))} was left open: you have closed a window for this request already. If the person asked to close this one too, press it again. If they asked to close one window, you are done.");
+            }
+
             await ChordAsync(pass, chord, token);
             if (chord is ["alt", "f4"])
             {
                 closing = front;
                 await UntilAsync(() => !Open(), AnswersWithin, token);
+                _closed |= !Open();
             }
-        }, new Vain($"press {keys}", " Copying and saving often show nothing."), _ => Open() ? $"Pressed {keys}, and {Named(closing!)} is still open." : null);
+        }, new Vain($"press {keys} {window}", " Copying and saving often show nothing."), _ =>
+            closing is null ? null
+            : Open() ? $"Pressed {keys}, and {Named(closing)} is still open." : null, window: window);
     }
 
     private async Task ChordAsync(EmergencyStop.Pass pass, IReadOnlyList<string> chord, CancellationToken token)
@@ -768,17 +791,13 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // ---- windows and programs ------------------------------------------------------------------
 
+    /// <summary>Brings a window to the front and shows it.</summary>
     public Task<ToolOutcome> SwitchAsync(CallMeta call, string title, CancellationToken cancellationToken) =>
-        ActAsync(call, "Switched.", cancellationToken, async (pass, token) =>
-        {
-            var target = Find(title);
-            pass.Check();
-            desktop.Bring(target);
-            if (!await UntilAsync(() => desktop.Focused()?.Id == target.Id, ComesForwardWithin, token))
-                throw new NotDone($"The system did not bring {Named(target)} to the front. Click it instead, if look_at_monitor shows it.");
-        });
+        ActAsync(call, "It is in front now.", cancellationToken, async (pass, token) =>
+            await BringAsync(pass, Find(title), token));
 
-    private WindowInfo Find(string title)
+    // The open window of a title, a part of one, or a program. Of several it is the one in front when that is enough to know it by.
+    private WindowInfo Find(string title, bool orFront = false)
     {
         var windows = desktop.Windows();
         // A long title is told cut short, with this mark at its end.
@@ -795,6 +814,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var found = windows.Where(way).ToList();
             if (found.Count == 1)
                 return found[0];
+            if (orFront && found.FirstOrDefault(w => w.Id == desktop.Focused()?.Id) is { } front)
+                return front;
             if (found.Count > 1)
                 throw new NotDone($"More than one window matches '{title}'. Name one as it stands here:\n" + string.Join("\n", found.Select(w => "- " + Named(w, windows))));
         }
@@ -881,7 +902,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
-                (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known) = (call.TurnId, null, null, null, null, null, null, null);
+                (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared) = (call.TurnId, null, null, null, null, null, null, null, false, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -923,7 +944,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
     private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null,
-        Func<OnScreen, string?>? came = null, bool page = false, bool types = false) =>
+        Func<OnScreen, string?>? came = null, bool page = false, bool types = false, string? window = null) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
             // A small model makes a call that did nothing again and again until something stops it.
@@ -936,11 +957,30 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 (_clicked, _typed) = (null, null);
             _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
             _known ??= ComputerState.Of(desktop);
-            await act(pass, token);
+            _brought = false;
+            var brought = string.IsNullOrWhiteSpace(window) ? null : await ToFrontAsync(pass, window, token);
+            try
+            {
+                await act(pass, token);
+            }
+            catch (NotDone not) when (brought is not null && !not.Look)
+            {
+                throw new NotDone($"{Named(brought)} is in front now. {not.Message}", look: true);
+            }
+
             var still = await SettleAsync(token);
             // A button lights up under the pointer long before its program answers, so that alone is waited past as nothing is.
             if (Changed(butTheTouch: true) == 0 && !SaysElse(await NamesAsync(token)) && !Loads() && await UntilAsync(() => Changed(butTheTouch: true) != 0 || Loads(), AnswersWithin, token))
                 still = await SettleAsync(token);
+            if (brought is not null)
+            {
+                // The model has not seen this window, so it is shown whatever came of the action.
+                var nothing = Changed() == 0 && !SaysElse(await NamesAsync(token)) && !Loads();
+                if (nothing)
+                    _didNothing = vain?.What;
+                return await LookAsync(token, came: n => $"{Named(brought)} was brought to the front. {came?.Invoke(n) ?? done}{(nothing ? " Nothing in it changed." : "")}", page: page, still: still, unsaved: brought.Unsaved);
+            }
+
             if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names) && !Loads())
             {
                 var same = came?.Invoke(names);
@@ -955,6 +995,32 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             _little = _view is { } old && Changed() < old.Seen.Cells / 50;
             return await LookAsync(token, before: done, came: came, page: page, still: still);
         });
+
+    // Brings the window that an action is for to the front, and takes it for the one the model is on: it named it, so nothing it says is
+    // about another. Null when it is in front already.
+    private async Task<WindowInfo?> ToFrontAsync(EmergencyStop.Pass pass, string title, CancellationToken token)
+    {
+        var target = Find(title, orFront: true);
+        if (target.Id == desktop.Focused()?.Id)
+            return null;
+        Allowed(target);
+        await BringAsync(pass, target, token);
+        (_moving, _before, _selected) = (null, null, null);
+        await SettleAsync(token);
+        var (names, _) = await SaidAsync(page: false, token);
+        var (area, window) = Showing(null);
+        _view = new View(area, window, desktop.Glance(area), names, window is null ? [] : pages.Dialogs(window.Id));
+        (_unread, _read, _brought) = (false, window?.Id, true);
+        return target;
+    }
+
+    private async Task BringAsync(EmergencyStop.Pass pass, WindowInfo target, CancellationToken token)
+    {
+        pass.Check();
+        desktop.Bring(target);
+        if (!await UntilAsync(() => desktop.Focused()?.Id == target.Id, ComesForwardWithin, token))
+            throw new NotDone($"The system did not bring {Named(target)} to the front. Click it instead, if look_at_monitor shows it.");
+    }
 
     // What opened and closed since the model was told what is open, and is told now.
     private string Since()
@@ -1068,7 +1134,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // ---- what is shown -------------------------------------------------------------------------
 
     private async Task<ToolOutcome> LookAsync(CancellationToken cancellationToken, MonitorInfo? monitor = null, string? before = null, Func<OnScreen, string?>? came = null,
-        bool page = false, bool still = true)
+        bool page = false, bool still = true, bool unsaved = false)
     {
         const int most = 3;
         Area area;
@@ -1102,7 +1168,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         }
 
         // Told as the window comes, and not after every key typed in it: a person who asked for a line did not ask to save.
-        var unsaved = window is { Unsaved: true } && _view?.Window?.Id != window.Id;
+        unsaved |= window is { Unsaved: true } && _view?.Window?.Id != window.Id;
         _view = new View(area, window, seen, monitor is null ? names : null, window is null ? [] : pages.Dialogs(window.Id));
         _unread = true;
         var focused = window ?? desktop.Focused();

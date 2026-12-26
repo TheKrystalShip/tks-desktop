@@ -15,7 +15,7 @@ public class SettlingTests
     private static List<ControlInfo> Many(string name) => [Colors, .. Enumerable.Range(1, 15).Select(i => A($"{name} {i}", ControlKind.Button, 200, i * 24))];
 
     private static Task<ToolOutcome> Click(Bench bench, CallMeta call, string target = "Colors", int[]? box = null) =>
-        bench.Hands.ClickAsync(call, target, box, MouseButton.Left, 1, "Clicked.", default);
+        bench.Hands.ClickAsync(call, target, box, MouseButton.Left, 1, "Clicked.", null, default);
 
     private static WindowInfo Settings(Bench bench, string page = "Home")
     {

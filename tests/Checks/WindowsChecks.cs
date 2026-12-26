@@ -27,18 +27,18 @@ internal static class WindowsChecks
             var opened = await b.See("open", b.Hands.OpenAsync(call, "Notepad", default));
             b.Say(b.Desktop.Focused()?.Program == "notepad", $"Notepad is in front (it is {b.Desktop.Focused()?.Program})");
             const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, default));
+            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, null, default));
             b.Say(typed.Pictures.Count == 1, "typing changed the screen");
-            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", default));
-            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", default));
+            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", null, default));
             var clipboard = await PowerShell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-Clipboard -Raw");
             b.Say(clipboard.TrimEnd().ReplaceLineEndings("\n") == text, $"the text arrived as it was typed: {clipboard.Trim()}");
-            var again = await b.See("nothing", b.Hands.PressAsync(call, "Shift", default));
+            var again = await b.See("nothing", b.Hands.PressAsync(call, "Shift", null, default));
             b.Say(again.Pictures.Count == 0 && again.Content.Contains("did not change."), "a key without effect says so, past the blinking caret");
-            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", default));
+            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", null, default));
             b.Say(menu.Pictures.Count == 1, "an open menu is seen");
-            await b.See("escape", b.Hands.PressAsync(call, "Escape", default));
-            var twice = await b.See("escape-again", b.Hands.PressAsync(call, "Escape", default));
+            await b.See("escape", b.Hands.PressAsync(call, "Escape", null, default));
+            var twice = await b.See("escape-again", b.Hands.PressAsync(call, "Escape", null, default));
             b.Say(!twice.Terminate, "the agent's own Escapes do not pull the stop");
         });
 
@@ -53,24 +53,24 @@ internal static class WindowsChecks
             await Task.Delay(3000);
             var call = b.Ask();
             await b.See("explorer", b.Hands.SwitchAsync(call, "explorer", default));
-            await b.See("open-selected", b.Hands.PressAsync(call, "Enter", default));
+            await b.See("open-selected", b.Hands.PressAsync(call, "Enter", null, default));
             b.Say(b.Desktop.Focused()?.Title.Contains("double-click-me") == true, $"Enter opens the selected file (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("pointer", async () =>
         {
             // The recycle bin stands at the top left of an empty b.Desktop.
             var call = b.Ask();
-            await b.See("show-desktop", b.Hands.PressAsync(call, "Win+D", default));
+            await b.See("show-desktop", b.Hands.PressAsync(call, "Win+D", null, default));
             await b.See("desktop", b.Hands.LookAtMonitorAsync(call, 1, default));
-            await b.See("click", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 1, "Clicked.", default));
+            await b.See("click", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 1, "Clicked.", null, default));
             var at = b.Desktop.At((int)(38 * b.Desktop.Monitors()[0].Bounds.Width / 1000.0), 40);
             b.Note($"under the pointer: {at}");
             await b.See("desktop-2", b.Hands.LookAtMonitorAsync(call, 1, default));
-            await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 2, "Double-clicked.", default));
+            await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 2, "Double-clicked.", null, default));
             b.Say(b.Desktop.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close-bin", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-bin", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("settings and switching", async () =>
@@ -86,7 +86,7 @@ internal static class WindowsChecks
             b.Say(b.Desktop.Focused()?.Title == "Settings", "and the other again, without a click between");
             await PowerShell("(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }");
             b.Computer("In front: 'Settings'", "notepad)");
-            var closed = await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", default));
+            var closed = await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", null, default));
             b.Say(closed.Content.Contains("'Settings' (applicationframehost) was closed."), "a window that an action closed is told");
         });
 
@@ -97,16 +97,16 @@ internal static class WindowsChecks
             b.Say(calculator.Content.Contains("Three") && calculator.Content.Contains("Display is 0"), "the calculator's keys and display come with its picture");
             // 37 times 48, by the names of the keys alone.
             foreach (var key in (string[])["Clear", "Three", "Seven", "Multiply by", "Four", "Eight", "Equals"])
-                calculator = await b.See(key, b.Hands.ClickAsync(call, key, null, MouseButton.Left, 1, "Clicked.", default));
+                calculator = await b.See(key, b.Hands.ClickAsync(call, key, null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(calculator.Content.Contains("Display is 1,776"), "keys clicked by name work out 37 times 48");
-            await b.See("close-calculator", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-calculator", b.Hands.PressAsync(call, "Alt+F4", null, default));
 
             await b.See("files", b.Hands.OpenAsync(call, "File Explorer", default));
-            var once = await b.See("select-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 1, "Clicked.", default));
+            var once = await b.See("select-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(once.Content.Contains("selected, and not opened"), "one click on a folder says it was not opened");
-            await b.See("open-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 2, "Double-clicked.", default));
+            await b.See("open-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 2, "Double-clicked.", null, default));
             b.Say(b.Desktop.Focused()?.Title == "Documents", $"a double click by name opens it (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("bin", async () =>
@@ -126,7 +126,7 @@ internal static class WindowsChecks
                 using (var file = File.Create(path))
                     file.SetLength(size);
                 await b.See("folder-" + name, b.Hands.OpenPathAsync(call, folder, default));
-                await b.See("chosen-" + name, b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", default));
+                await b.See("chosen-" + name, b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default));
                 return path;
             }
 
@@ -135,43 +135,43 @@ internal static class WindowsChecks
             {
                 var asked = await b.See(shot, b.Hands.LookAsync(call, default));
                 b.Say(asked.Content.Contains("whether to delete for good"), $"{what}: the question is known for what it is (in front: {b.Desktop.Focused()?.Class})");
-                var yes = await b.See(shot + "-yes", b.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", default));
-                var enter = await b.See(shot + "-enter", b.Hands.PressAsync(call, "Enter", default));
+                var yes = await b.See(shot + "-yes", b.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", null, default));
+                var enter = await b.See(shot + "-enter", b.Hands.PressAsync(call, "Enter", null, default));
                 b.Say(yes.IsError && enter.IsError && File.Exists(path), $"{what}: it is not answered with yes");
-                await b.See(shot + "-escape", b.Hands.PressAsync(call, "Escape", default));
+                await b.See(shot + "-escape", b.Hands.PressAsync(call, "Escape", null, default));
                 b.Say(File.Exists(path) && !b.Desktop.AsksToDeleteForGood(b.Desktop.Focused()!), $"{what}: Escape leaves the file");
             }
 
             try
             {
                 var plain = await Chosen("plain");
-                await b.See("delete", b.Hands.PressAsync(call, "Delete", default));
+                await b.See("delete", b.Hands.PressAsync(call, "Delete", null, default));
                 b.Say(!File.Exists(plain) && (await Binned("plain")).Trim() != "0", "Delete moves a file to the bin");
 
                 var kept = await Chosen("kept");
-                var shift = await b.See("shift-delete", b.Hands.PressAsync(call, "Shift+Delete", default));
+                var shift = await b.See("shift-delete", b.Hands.PressAsync(call, "Shift+Delete", null, default));
                 b.Say(shift.IsError && File.Exists(kept), "Shift+Delete is refused");
                 await PowerShell("(New-Object -ComObject WScript.Shell).SendKeys('+{DEL}'); Start-Sleep -Milliseconds 800");
                 await Left("Shift+Delete by the person", kept, "asked");
 
                 await Set("MaxCapacity", "10");
                 var large = await Chosen("large", 200L << 20);
-                await b.See("delete-large", b.Hands.PressAsync(call, "Delete", default));
+                await b.See("delete-large", b.Hands.PressAsync(call, "Delete", null, default));
                 await Left("too large", large, "too-large");
                 await Set("MaxCapacity", before.Trim());
 
                 await Set("NukeOnDelete", "1");
                 var off = await Chosen("off");
-                var delete = await b.See("off-delete", b.Hands.PressAsync(call, "Delete", default));
-                var control = await b.See("off-control", b.Hands.PressAsync(call, "Ctrl+D", default));
-                await b.See("off-menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", default));
-                var menu = await b.See("off-menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", default));
+                var delete = await b.See("off-delete", b.Hands.PressAsync(call, "Delete", null, default));
+                var control = await b.See("off-control", b.Hands.PressAsync(call, "Ctrl+D", null, default));
+                await b.See("off-menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", null, default));
+                var menu = await b.See("off-menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", null, default));
                 b.Say(delete.IsError && control.IsError && menu.IsError && File.Exists(off), $"with the bin off nothing deletes ({menu.Content})");
-                await b.See("off-away", b.Hands.PressAsync(call, "Escape", default));
+                await b.See("off-away", b.Hands.PressAsync(call, "Escape", null, default));
                 await Set("NukeOnDelete", "0");
 
-                await b.See("menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", default));
-                await b.See("menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", default));
+                await b.See("menu", b.Hands.ClickAsync(call, "off", null, MouseButton.Right, 1, "Right-clicked.", null, default));
+                await b.See("menu-delete", b.Hands.ClickAsync(call, "Delete", null, MouseButton.Left, 1, "Clicked.", null, default));
                 b.Say(!File.Exists(off) && (await Binned("off")).Trim() != "0", "and with it on, the menu's Delete moves it there");
             }
             finally
@@ -190,14 +190,14 @@ internal static class WindowsChecks
             await b.See("settings-home", b.Hands.OpenAsync(call, "Settings", default));
             foreach (var page in (string[])["Personalization", "Colors", "Themes", "Home", "System", "Display", "Home", "Personalization"])
             {
-                var shown = await b.See(page, b.Hands.ClickAsync(call, page, null, MouseButton.Left, 1, "Clicked.", default));
+                var shown = await b.See(page, b.Hands.ClickAsync(call, page, null, MouseButton.Left, 1, "Clicked.", null, default));
                 await Task.Delay(1500);
                 // What came later than the picture is what the model would not have seen.
                 var again = await b.See(page + "-later", b.Hands.LookAsync(call, default));
                 b.Say(shown.Pictures.Count == 1 && Names(shown) == Names(again), $"{page} is shown as it still is a second and a half later");
             }
 
-            await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("loading", async () =>
@@ -225,13 +225,13 @@ internal static class WindowsChecks
             var shown = await b.See("slow", b.Hands.OpenAddressAsync(call, $"http://127.0.0.1:{((System.Net.IPEndPoint)site.LocalEndpoint).Port}/page", default));
             b.Say(shown.Content.Contains("Link number 40"), "a page that comes in parts is shown whole");
             await Task.Delay(2500);
-            var late = await b.See("late", b.Hands.ClickAsync(call, "First part", null, MouseButton.Left, 1, "Clicked.", default));
+            var late = await b.See("late", b.Hands.ClickAsync(call, "First part", null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(late.Content.Contains("has opened since your picture"), "a notice that came after the picture is shown before anything is clicked");
             b.Say(late.Content.Contains("In front, the dialog \"Your privacy\":\nButtons: Refuse\nBehind it:"), "and is the first in the list, past 80 links");
             b.Say(late.Content.Contains("The page goes on below"), "a page longer than its window is said to go on");
-            await b.See("to-its-end", b.Hands.PressAsync(call, "Ctrl+End", default));
+            await b.See("to-its-end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
             b.Say(!(await b.See("at-its-end", b.Hands.LookAsync(call, default))).Content.Contains("goes on below"), "and not at its end");
-            await b.See("close-slow", b.Hands.PressAsync(call, "Ctrl+W", default));
+            await b.See("close-slow", b.Hands.PressAsync(call, "Ctrl+W", null, default));
         });
 
         await b.Check("pages", async () =>
@@ -246,14 +246,14 @@ internal static class WindowsChecks
                 var shown = await b.See(page, b.Hands.OpenPathAsync(call, file, default));
                 b.Say(!shown.Content.Contains("goes on below"), $"a page that is seen whole does not go on: {page}");
                 b.Say(shown.Content.Contains("Do nothing"), $"a page just opened comes with its names: {page}");
-                await b.See("nothing", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));
-                var nothing = await b.See("nothing-again", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", default));
+                await b.See("nothing", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", null, default));
+                var nothing = await b.See("nothing-again", b.Hands.ClickAsync(call, "Do nothing", null, MouseButton.Left, 1, "Clicked.", null, default));
                 b.Say(nothing.Pictures.Count == 0, $"a click that did nothing is said so: {page}");
                 var watch = Stopwatch.StartNew();
                 for (var i = 1; i <= 10; i++)
                 {
                     var from = watch.ElapsedMilliseconds;
-                    await b.Hands.ClickAsync(call, $"Count {i}", null, MouseButton.Left, 1, "Clicked.", default);
+                    await b.Hands.ClickAsync(call, $"Count {i}", null, MouseButton.Left, 1, "Clicked.", null, default);
                     b.Note($"click {i}: {watch.ElapsedMilliseconds - from} ms");
                 }
 
@@ -264,7 +264,7 @@ internal static class WindowsChecks
 
             b.Say(took["moving"] < took["still"] * 1.5, $"ten clicks take about as long beside a moving picture, {took["moving"]} ms, as on a still page, {took["still"]} ms");
             var last = b.Ask();
-            await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", default));
+            await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", null, default));
         });
 
         await b.Check("scrolling", async () =>
@@ -289,12 +289,12 @@ internal static class WindowsChecks
                 {
                     var before = Part();
                     var watch = Stopwatch.StartNew();
-                    await b.See($"{name} {turn}", b.Hands.ScrollAsync(call, "down", default));
+                    await b.See($"{name} {turn}", b.Hands.ScrollAsync(call, "down", null, default));
                     var share = (Part().Above - before.Above) / before.Area.Height;
                     b.Say(share is > 0.6 and <= 1, $"{name}, {turn}: one page goes on by {share:0.00} of what shows, in {watch.ElapsedMilliseconds} ms");
                 }
 
-                await b.See("close-" + name, b.Hands.PressAsync(call, "Alt+F4", default));
+                await b.See("close-" + name, b.Hands.PressAsync(call, "Alt+F4", null, default));
             }
 
             var text = Path.Combine(b.Folder, "long.txt");
@@ -303,9 +303,9 @@ internal static class WindowsChecks
             await b.See("long-text", b.Hands.OpenPathAsync(last, text, default));
             var said = "";
             for (var i = 0; i < 20 && !said.Contains("nothing further") && !said.Contains("Nothing scrolls"); i++)
-                said = (await b.See($"text-{i}", b.Hands.ScrollAsync(last, "down", default))).Content;
+                said = (await b.See($"text-{i}", b.Hands.ScrollAsync(last, "down", null, default))).Content;
             b.Say(said.Contains("nothing further") || said.Contains("Nothing scrolls"), $"a text is read to its end, which is said: {said}");
-            await b.See("close-text", b.Hands.PressAsync(last, "Alt+F4", default));
+            await b.See("close-text", b.Hands.PressAsync(last, "Alt+F4", null, default));
         });
 
         await b.Check("renaming", async () =>
@@ -316,13 +316,13 @@ internal static class WindowsChecks
             await b.See("open-folder", b.Hands.OpenPathAsync(call, folder, default));
             foreach (var (name, field) in ((string, string?)[])[("Trip", "Name"), ("Boat", "New folder"), ("Train", null)])
             {
-                await b.See("new-folder", b.Hands.PressAsync(call, "Ctrl+Shift+N", default));
-                await b.See("rename-" + name, b.Hands.TypeAsync(call, name, field, null, default));
-                await b.See("enter", b.Hands.PressAsync(call, "{Enter}", default));
+                await b.See("new-folder", b.Hands.PressAsync(call, "Ctrl+Shift+N", null, default));
+                await b.See("rename-" + name, b.Hands.TypeAsync(call, name, field, null, null, default));
+                await b.See("enter", b.Hands.PressAsync(call, "{Enter}", null, default));
                 b.Say(Directory.Exists(Path.Combine(folder, name)), $"a new folder takes its name, typed into {field ?? "no field by name"}: {string.Join(", ", Directory.GetDirectories(folder).Select(Path.GetFileName))}");
             }
 
-            await b.See("close-folder", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-folder", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("typing", async () =>
@@ -335,10 +335,10 @@ internal static class WindowsChecks
                 var call = b.Ask();
                 await b.See("open-to-type", where == file ? b.Hands.OpenPathAsync(call, where, default) : b.Hands.OpenAsync(call, where, default));
                 var watch = Stopwatch.StartNew();
-                var typed = await b.See("typed", b.Hands.TypeAsync(call, text, where == file ? "Letter" : null, null, default));
+                var typed = await b.See("typed", b.Hands.TypeAsync(call, text, where == file ? "Letter" : null, null, null, default));
                 b.Note($"{(double)watch.ElapsedMilliseconds / text.Length:0.0} ms a character");
-                await b.Hands.PressAsync(call, "Ctrl+A", default);
-                await b.Hands.PressAsync(call, "Ctrl+C", default);
+                await b.Hands.PressAsync(call, "Ctrl+A", null, default);
+                await b.Hands.PressAsync(call, "Ctrl+C", null, default);
                 var arrived = (await PowerShell("Get-Clipboard -Raw")).TrimEnd();
                 b.Say(arrived == text, $"{text.Length} characters arrive as they were typed ({arrived.Length} did): {where}");
                 // WordPad gives no value for its page.
@@ -349,14 +349,14 @@ internal static class WindowsChecks
                     continue;
                 }
 
-                await b.See("name", b.Hands.TypeAsync(call, "Ana", "Name", null, default));
-                var again = await b.See("name-again", b.Hands.TypeAsync(call, "Ana", "Name", null, default));
+                await b.See("name", b.Hands.TypeAsync(call, "Ana", "Name", null, null, default));
+                var again = await b.See("name-again", b.Hands.TypeAsync(call, "Ana", "Name", null, null, default));
                 b.Say(again.Content.Contains("holds this text already"), "the same text is not typed twice");
-                var cut = await b.See("day", b.Hands.TypeAsync(call, "25/12/2026", "Day", null, default));
+                var cut = await b.See("day", b.Hands.TypeAsync(call, "25/12/2026", "Day", null, null, default));
                 b.Say(cut.Content.Contains("which now holds \"25/1\""), "a field that made something else of it is quoted");
-                var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", null, default));
+                var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", null, null, default));
                 b.Say(secret.Content.StartsWith("Typed it into 'Secret'. ", StringComparison.Ordinal), "a password is not doubted, and not told");
-                await b.See("close-typing", b.Hands.PressAsync(call, "Alt+F4", default));
+                await b.See("close-typing", b.Hands.PressAsync(call, "Alt+F4", null, default));
             }
         });
 
@@ -367,11 +367,11 @@ internal static class WindowsChecks
             File.WriteAllText(file, $"{first}\r\n{last}");
             var call = b.Ask();
             await b.See("open-letter", b.Hands.OpenPathAsync(call, file, default));
-            var typed = await b.See("at-the-end", b.Hands.TypeAsync(call, line, null, "the last line", default));
+            var typed = await b.See("at-the-end", b.Hands.TypeAsync(call, line, null, "the last line", null, default));
             b.Say(typed.Content.StartsWith("Typed it into 'Text Editor', at the end. ", StringComparison.Ordinal), "a line for the end is said to be there");
-            typed = await b.See("below-the-first", b.Hands.TypeAsync(call, "Milk", null, first, default));
+            typed = await b.See("below-the-first", b.Hands.TypeAsync(call, "Milk", null, first, null, default));
             b.Say(typed.Content.StartsWith("Typed it into 'Text Editor', below 'Dear Ana,'. ", StringComparison.Ordinal), "and one for below the first line too");
-            await b.See("save-letter", b.Hands.PressAsync(call, "Ctrl+S", default));
+            await b.See("save-letter", b.Hands.PressAsync(call, "Ctrl+S", null, default));
             await Task.Delay(500);
             b.Say(File.ReadAllText(file) == $"{first}\r\nMilk\r\n{last}\r\n{line}", $"each stands on a line of its own: {File.ReadAllText(file).ReplaceLineEndings("|")}");
             await PowerShell("Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue");
@@ -381,12 +381,12 @@ internal static class WindowsChecks
             file = Path.Combine(b.Folder, "letter.html");
             File.WriteAllText(file, $"<!doctype html><title>letter</title><textarea aria-label=Letter rows=20 cols=60>{first}\n{wrapped}\n{last}</textarea>");
             await b.See("open-page", b.Hands.OpenPathAsync(call, file, default));
-            typed = await b.See("below-a-wrapped", b.Hands.TypeAsync(call, line, "Letter", wrapped, default));
-            await b.Hands.PressAsync(call, "Ctrl+A", default);
-            await b.Hands.PressAsync(call, "Ctrl+C", default);
+            typed = await b.See("below-a-wrapped", b.Hands.TypeAsync(call, line, "Letter", wrapped, null, default));
+            await b.Hands.PressAsync(call, "Ctrl+A", null, default);
+            await b.Hands.PressAsync(call, "Ctrl+C", null, default);
             var letter = (await PowerShell("Get-Clipboard -Raw")).TrimEnd().ReplaceLineEndings("\n");
             b.Say(letter == $"{first}\n{wrapped}\n{line}\n{last}" && typed.Content.Contains(", below 'word 0 "), $"and below a line that is shown as several: {letter.Replace(wrapped, "...").ReplaceLineEndings("|")}");
-            await b.See("close-page", b.Hands.PressAsync(call, "Alt+F4", default));
+            await b.See("close-page", b.Hands.PressAsync(call, "Alt+F4", null, default));
         });
 
         await b.Check("off limits", async () =>
@@ -398,7 +398,7 @@ internal static class WindowsChecks
 
             await Task.Delay(2000);
             await b.See("switch-cmd", b.Hands.SwitchAsync(call, "cmd", default));
-            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, null, default));
+            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, null, null, default));
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
             await PowerShell("Stop-Process -Name cmd -Force");
         });

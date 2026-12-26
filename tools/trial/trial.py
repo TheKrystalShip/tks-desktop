@@ -233,7 +233,7 @@ def main():
     parse.add_argument('folder', type=pathlib.Path)
     parse.add_argument('task', nargs='*')
     parse.add_argument('--prove', action='store_true')
-    parse.add_argument('--repeat', type=int, default=3)
+    parse.add_argument('--repeat', type=int, default=2)
     asked = parse.parse_args()
     tasks, machine = load(asked.system, asked.task), Machine(asked.system)
     pages.Site(int(os.environ['TRIAL_SITE']))

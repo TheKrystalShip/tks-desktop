@@ -109,7 +109,7 @@ internal sealed class Bench : IDisposable
             Desktop.Key(key, true);
             await Task.Delay(100);
             Say(Desktop.Held().SequenceEqual([name]), $"{name} is known to be held");
-            var refused = await See("while-held", Hands.PressAsync(Ask(), "a", default));
+            var refused = await See("while-held", Hands.PressAsync(Ask(), "a", null, default));
             Say(refused.Content.Contains($"holding {name}"), "and nothing is pressed meanwhile");
             Desktop.Key(key, false);
             await Task.Delay(100);
@@ -142,12 +142,12 @@ internal sealed class Bench : IDisposable
     {
         var call = Ask();
         await ready(call);
-        await See("clear", Hands.PressAsync(call, "Ctrl+A", default));
+        await See("clear", Hands.PressAsync(call, "Ctrl+A", null, default));
         long pulled = 0, told = 0;
         var (began, wall, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow, default(DateTime));
         Stop.Pulled += () => (pulled, pulledWall) = (Stopwatch.GetTimestamp(), DateTime.UtcNow);
         Harness.OnHalt = () => told = Stopwatch.GetTimestamp();
-        var typing = Hands.TypeAsync(call, new string('x', 3000), null, null, default);
+        var typing = Hands.TypeAsync(call, new string('x', 3000), null, null, null, default);
         await Task.Delay(1500);
         Signal("press");
         var outcome = await typing;
@@ -166,8 +166,8 @@ internal sealed class Bench : IDisposable
         Note($"{count} characters half a second after the stop, {after} a second later; the picture {(moved ? "changed" : "is the same")}; in front: {Desktop.Focused()?.Title}");
         Say(count is null ? !moved : count == after, "nothing more is typed after it");
         Say(told != 0, "the harness was told");
-        Say((await Hands.PressAsync(call, "Enter", default)).Terminate, "the stopped turn stays refused");
-        Say(!(await Hands.PressAsync(Ask(), "Ctrl+Z", default)).Terminate, "a new instruction works");
+        Say((await Hands.PressAsync(call, "Enter", null, default)).Terminate, "the stopped turn stays refused");
+        Say(!(await Hands.PressAsync(Ask(), "Ctrl+Z", null, default)).Terminate, "a new instruction works");
     });
 
     public void Dispose()

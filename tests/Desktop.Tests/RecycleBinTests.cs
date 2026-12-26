@@ -19,7 +19,7 @@ public sealed class RecycleBinTests
         using var bench = new Bench();
         bench.Desktop.Put("Documents", "explorer");
         var call = await bench.LookedAsync();
-        var outcome = await bench.Hands.PressAsync(call, keys, default);
+        var outcome = await bench.Hands.PressAsync(call, keys, null, default);
         outcome.IsError.Should().BeTrue();
         outcome.Content.Should().Contain("for good").And.Contain("recycle bin");
         bench.Desktop.Log.Should().BeEmpty();
@@ -30,7 +30,7 @@ public sealed class RecycleBinTests
     {
         using var bench = new Bench();
         bench.Desktop.Put("Documents", "explorer");
-        await bench.Hands.PressAsync(await bench.LookedAsync(), "Delete", default);
+        await bench.Hands.PressAsync(await bench.LookedAsync(), "Delete", null, default);
         bench.Desktop.Log.Should().Equal("delete down", "delete up");
     }
 
@@ -45,14 +45,14 @@ public sealed class RecycleBinTests
         (await bench.Hands.LookAsync(call, default)).Content.Should().Contain("delete for good").And.Contain("Press Escape");
         bench.Reads();
 
-        (await bench.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", default)).IsError.Should().BeTrue();
-        (await bench.Hands.PressAsync(call, "Enter", default)).IsError.Should().BeTrue();
-        (await bench.Hands.PressAsync(call, "Alt+Y", default)).IsError.Should().BeTrue();
-        (await bench.Hands.TypeAsync(call, "y", null, null, default)).IsError.Should().BeTrue();
+        (await bench.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", null, default)).IsError.Should().BeTrue();
+        (await bench.Hands.PressAsync(call, "Enter", null, default)).IsError.Should().BeTrue();
+        (await bench.Hands.PressAsync(call, "Alt+Y", null, default)).IsError.Should().BeTrue();
+        (await bench.Hands.TypeAsync(call, "y", null, null, null, default)).IsError.Should().BeTrue();
         (await bench.Hands.DragAsync(call, 100, 100, 200, 200, default)).IsError.Should().BeTrue();
         bench.Desktop.Log.Should().BeEmpty();
 
-        await bench.Hands.PressAsync(call, "Escape", default);
+        await bench.Hands.PressAsync(call, "Escape", null, default);
         bench.Desktop.Log.Should().Equal("escape down", "escape up");
     }
 
@@ -64,11 +64,11 @@ public sealed class RecycleBinTests
         bench.Desktop.Unasked.UnionWith(["delete", "Delete"]);
         bench.Desktop.Says[files.Id] = [new ControlInfo("Delete", ControlKind.Button, new Area(110, 110, 50, 20)), new ControlInfo("Copy", ControlKind.Button, new Area(180, 110, 50, 20))];
         var call = await bench.LookedAsync();
-        (await bench.Hands.PressAsync(call, "Delete", default)).Content.Should().Contain("switched off");
-        (await bench.Hands.ClickAsync(call, "delete", null, MouseButton.Left, 1, "Clicked.", default)).Content.Should().Contain("switched off");
+        (await bench.Hands.PressAsync(call, "Delete", null, default)).Content.Should().Contain("switched off");
+        (await bench.Hands.ClickAsync(call, "delete", null, MouseButton.Left, 1, "Clicked.", null, default)).Content.Should().Contain("switched off");
         bench.Desktop.Log.Should().BeEmpty();
 
-        await bench.Hands.ClickAsync(call, "Copy", null, MouseButton.Left, 1, "Clicked.", default);
+        await bench.Hands.ClickAsync(call, "Copy", null, MouseButton.Left, 1, "Clicked.", null, default);
         bench.Desktop.Log.Should().Contain("click Left x1");
     }
 }

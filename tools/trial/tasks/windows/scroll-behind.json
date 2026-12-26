@@ -1,0 +1,29 @@
+{
+  "ask": "Scroll down in my diary.",
+  "start": [
+    "Put \"$docs\\diary.txt\" ((1..80 | ForEach-Object { \"Day ${_}: walked $($_ % 7 + 2) km.\" }) -join \"`r`n\")",
+    "Start-Process notepad \"$docs\\diary.txt\"",
+    "Until { Seen \"diary\" }",
+    "Start-Process msedge \"$site/science\"",
+    "Keys \"Science - The Harbour Post\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the diary, which is behind the page, went down",
+        "run": "Stands \"diary\"",
+        "has": "further down"
+      },
+      {
+        "means": "the page in front did not",
+        "run": "Stands \"Science\"",
+        "has": "at its top|Science does not scroll"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Keys \"diary\" \"{PGDN}\""
+    ]
+  }
+}

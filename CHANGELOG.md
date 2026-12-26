@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0
+
+- **An action names its window, and the agent brings it to the front.** `click`, `open_item`, `right_click`, `scroll`, `type_text` and `press_keys` take `window`, and without it are for the one in front.
+  Asked to scroll what stands behind, the assistant had to think of switching first. The agent waits until the window is drawn, acts there or, when it does not come or is off limits, nowhere, and always
+  shows it, as the assistant has not seen it. A box is read on a picture, so what has no name is not clicked in a window that has just come.
+- **`switch_window` is gone.** While it was there the assistant called it first and named the window in the next action too. `look` takes `window` to show one. An `off-limits.json` of a person's own that names
+  `switch_window` keeps the agent from starting: take the name out.
+- **Edge is found by its title.** It has an invisible character in "Microsoft Edge", which the assistant leaves out when it says the title back.
+- **After one window is closed, the next `Alt+F4` of the same request is held back once,** and is done when it is asked for again. Asked to "close this", the assistant went on to name the next window, and the next; told in words to leave them, it still did.
+- **`Alt+F4` is not pressed where no window is in front.** Windows offers to shut the computer down there. Asked to "close this", the assistant once pressed it again after the window was gone.
+
 ## 0.14.0
 
 - **One scroll is one page, and nothing is passed over.** `scroll` takes up or down and nothing else. The agent finds the part of the window that scrolls (what is in a dialog first, then the

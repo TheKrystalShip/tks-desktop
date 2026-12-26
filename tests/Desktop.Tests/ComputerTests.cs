@@ -127,7 +127,7 @@ public sealed class ComputerTests
             bench.Desktop.Shade++;
         };
 
-        var said = (await bench.Hands.PressAsync(call, "Alt+F4", default)).Content;
+        var said = (await bench.Hands.PressAsync(call, "Alt+F4", null, default)).Content;
 
         said.Should().Contain("'letter' (notepad) was closed. The picture shows the window that was behind it, 'News' (msedge).");
     }
@@ -138,7 +138,7 @@ public sealed class ComputerTests
         using var bench = new Bench();
         bench.Desktop.Put("letter", "mousepad");
 
-        var said = (await bench.Hands.PressAsync(bench.Ask(), "Alt+F4", default)).Content;
+        var said = (await bench.Hands.PressAsync(bench.Ask(), "Alt+F4", null, default)).Content;
 
         said.Should().StartWith("Pressed Alt+F4, and 'letter' (mousepad) is still open.");
     }
@@ -156,7 +156,7 @@ public sealed class ComputerTests
             bench.Desktop.Focus(letter);
         };
 
-        var said = (await bench.Hands.PressAsync(call, "Enter", default)).Content;
+        var said = (await bench.Hands.PressAsync(call, "Enter", null, default)).Content;
 
         said.Should().Contain("'Printing' (spooler) opened behind the window in front. The window in front did not change.");
     }

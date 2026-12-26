@@ -18,7 +18,7 @@ public sealed class ScrollTests
     private static async Task<string> Scroll(Bench bench, string direction = "down")
     {
         bench.Reads();
-        return (await bench.Hands.ScrollAsync(bench.Ask(), direction, default)).Content;
+        return (await bench.Hands.ScrollAsync(bench.Ask(), direction, null, default)).Content;
     }
 
     [Theory]

@@ -1,0 +1,25 @@
+{
+  "ask": "Close all the windows that are open.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "no window is left open",
+        "run": "Open",
+        "has": "^open: $"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Get-Process msedge, notepad -ErrorAction SilentlyContinue | Stop-Process -Force; (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }; Start-Sleep 1"
+    ]
+  }
+}

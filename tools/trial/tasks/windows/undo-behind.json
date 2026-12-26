@@ -1,0 +1,26 @@
+{
+  "ask": "Undo what I last typed in the letter to Ana, and leave it open without saving.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"^{END} And the cat is fed.\"",
+    "Keys \"Science - The Harbour Post\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "what was typed is gone from the letter",
+        "run": "Written $true",
+        "has": "^written: Dear Ana,\\s+The keys are under the mat\\.\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "if (Seen \"*letter to Ana\") { Keys \"*letter to Ana\" \"^z\" } else { Keys \"letter to Ana\" \"^z\" }"
+    ]
+  }
+}

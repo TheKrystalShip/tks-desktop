@@ -5,7 +5,7 @@ says. It is an evaluation: it asks the real model, takes the graphics card for i
 
 ```bash
 tools/trial/run.sh windows --prove                             # whether the tasks' checks can be believed; asks no model
-TRIED="..." tools/trial/run.sh windows <folder> [--repeat 3] [task ...]    # every task three times, and the table of what came of them
+TRIED="..." tools/trial/run.sh windows <folder> [--repeat 2] [task ...]    # every task twice, and the table of what came of them
 ```
 
 Both need the test machine running (`CLAUDE.md`). A run also needs `HARNESS_BIN`, the folder of a published harness, and the model

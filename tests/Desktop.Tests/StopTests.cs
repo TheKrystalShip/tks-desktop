@@ -18,7 +18,7 @@ public class StopTests
         // Pulled while the character is on its way, which is the soonest it can land.
         bench.Desktop.OnInput = what => { if (what.StartsWith("type ", StringComparison.Ordinal) && ++typed == 5) bench.Stop.Pull(); };
 
-        var outcome = await bench.Hands.TypeAsync(bench.Ask(), new string('a', 4000), null, null, default);
+        var outcome = await bench.Hands.TypeAsync(bench.Ask(), new string('a', 4000), null, null, null, default);
 
         (outcome.Terminate, outcome.Content).Should().Be((true, EmergencyStop.StoppedText));
         typed.Should().Be(5);
@@ -32,7 +32,7 @@ public class StopTests
         bench.Desktop.OnSight = bench.Stop.Pull;
 
         // Nothing was seen in this turn, so the click is refused and the screen shown.
-        var outcome = await bench.Hands.ClickAsync(bench.Ask(), "Save", null, MouseButton.Left, 1, "Clicked.", default);
+        var outcome = await bench.Hands.ClickAsync(bench.Ask(), "Save", null, MouseButton.Left, 1, "Clicked.", null, default);
 
         (outcome.Terminate, outcome.Content).Should().Be((true, EmergencyStop.StoppedText));
     }
@@ -62,14 +62,14 @@ public class StopTests
         var stopped = await bench.LookedAsync();
 
         bench.Stop.Pull();
-        var next = await bench.Hands.PressAsync(stopped, "Enter", default);
+        var next = await bench.Hands.PressAsync(stopped, "Enter", null, default);
         var again = await bench.Hands.LookAsync(stopped, default);
 
         next.Terminate.Should().BeTrue();
         again.Terminate.Should().BeTrue("a turn stopped once stays stopped");
         bench.Desktop.Log.Should().BeEmpty();
 
-        var told = await bench.Hands.PressAsync(bench.Ask("t2"), "Enter", default);
+        var told = await bench.Hands.PressAsync(bench.Ask("t2"), "Enter", null, default);
         told.IsError.Should().BeFalse();
         bench.Desktop.Log.Should().Equal("enter down", "enter up");
     }
@@ -102,7 +102,7 @@ public class StopTests
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
 
-        var outcome = await bench.Hands.PressAsync(bench.Ask(attended: false), "Enter", default);
+        var outcome = await bench.Hands.PressAsync(bench.Ask(attended: false), "Enter", null, default);
 
         outcome.Terminate.Should().BeTrue();
         outcome.Content.Should().Contain("nobody started this");
@@ -124,7 +124,7 @@ public class StopTests
         bench.Desktop.Put("Notes", "notepad");
         bench.Stop.Heard = false;
 
-        var outcome = await bench.Hands.PressAsync(bench.Ask(), "Enter", default);
+        var outcome = await bench.Hands.PressAsync(bench.Ask(), "Enter", null, default);
 
         outcome.Terminate.Should().BeTrue();
         outcome.Content.Should().Contain("emergency stop is not working");

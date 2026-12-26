@@ -8,7 +8,7 @@ namespace Desktop.Tests;
 public class OperatorTests
 {
     private static Task<ToolOutcome> Click(Bench bench, CallMeta call, int x, int y) =>
-        bench.Hands.ClickAsync(call, "Save", [y, x, y, x], MouseButton.Left, 1, "Clicked.", default);
+        bench.Hands.ClickAsync(call, "Save", [y, x, y, x], MouseButton.Left, 1, "Clicked.", null, default);
 
     [Fact]
     public async Task A_point_is_read_across_the_window_that_was_shown()
@@ -32,7 +32,7 @@ public class OperatorTests
         bench.Desktop.Put("Notes", "notepad", new Area(100, 100, 400, 200));
         var call = await bench.LookedAsync();
 
-        await bench.Hands.ClickAsync(call, "Save", [200, 400, 300, 600], MouseButton.Left, 1, "Clicked.", default);
+        await bench.Hands.ClickAsync(call, "Save", [200, 400, 300, 600], MouseButton.Left, 1, "Clicked.", null, default);
 
         bench.Desktop.Log.Should().Contain("move 300,150").And.Contain("click Left x1");
     }
@@ -44,7 +44,7 @@ public class OperatorTests
         bench.Desktop.Put("Notes", "notepad", new Area(100, 100, 400, 200));
         var call = await bench.LookedAsync();
 
-        var answer = await bench.Hands.ClickAsync(call, "Save", [500, 250], MouseButton.Left, 1, "Clicked.", default);
+        var answer = await bench.Hands.ClickAsync(call, "Save", [500, 250], MouseButton.Left, 1, "Clicked.", null, default);
 
         answer.Content.Should().Contain("[y1, x1, y2, x2]");
         bench.Desktop.Log.Should().NotContain(l => l.StartsWith("click", StringComparison.Ordinal));
@@ -201,7 +201,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
 
-        await bench.Hands.PressAsync(bench.Ask(), "Ctrl+Shift+S", default);
+        await bench.Hands.PressAsync(bench.Ask(), "Ctrl+Shift+S", null, default);
 
         bench.Desktop.Log.Should().Equal("ctrl down", "shift down", "s down", "s up", "shift up", "ctrl up");
     }
@@ -218,7 +218,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
 
-        (await bench.Hands.PressAsync(bench.Ask(), "Ctrl+Banana", default)).Content.Should().Contain("no key 'banana'");
+        (await bench.Hands.PressAsync(bench.Ask(), "Ctrl+Banana", null, default)).Content.Should().Contain("no key 'banana'");
         bench.Desktop.Log.Should().BeEmpty();
     }
 
@@ -228,7 +228,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
 
-        await bench.Hands.TypeAsync(bench.Ask(), "a\r\nb", null, null, default);
+        await bench.Hands.TypeAsync(bench.Ask(), "a\r\nb", null, null, null, default);
 
         bench.Desktop.Log.Should().Equal("type a", "enter down", "enter up", "type b");
     }
@@ -241,7 +241,7 @@ public class OperatorTests
         var other = new WindowInfo(99, "Chat with Ana", "chat", "Window", new Area(0, 0, 300, 300));
         bench.Desktop.OnInput = what => { if (what == "type c") bench.Desktop.Focus(other); };
 
-        var outcome = await bench.Hands.TypeAsync(bench.Ask(), "abcdef", null, null, default);
+        var outcome = await bench.Hands.TypeAsync(bench.Ask(), "abcdef", null, null, null, default);
 
         outcome.Content.Should().Contain("after 3 characters");
         bench.Desktop.Log.Should().Equal("type a", "type b", "type c");
@@ -264,9 +264,9 @@ public class OperatorTests
         ToolOutcome[] outcomes =
         [
             await Click(bench, call, 500, 500),
-            await bench.Hands.TypeAsync(call, "hello", null, null, default),
-            await bench.Hands.PressAsync(call, "Enter", default),
-            await bench.Hands.ScrollAsync(call, "down", default),
+            await bench.Hands.TypeAsync(call, "hello", null, null, null, default),
+            await bench.Hands.PressAsync(call, "Enter", null, default),
+            await bench.Hands.ScrollAsync(call, "down", null, default),
         ];
 
         outcomes.Should().AllSatisfy(o => o.Content.Should().Contain(why));
@@ -282,7 +282,7 @@ public class OperatorTests
         using var bench = new Bench();
         bench.Desktop.Put(title, program);
 
-        (await bench.Hands.TypeAsync(bench.Ask(), "a", null, null, default)).IsError.Should().BeFalse();
+        (await bench.Hands.TypeAsync(bench.Ask(), "a", null, null, null, default)).IsError.Should().BeFalse();
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public class OperatorTests
         bench.Desktop.Put("Notes", "notepad");
         var call = await bench.LookedAsync();
 
-        (await bench.Hands.PressAsync(call, "Ctrl+C", default)).Content.Should().Be(
+        (await bench.Hands.PressAsync(call, "Ctrl+C", null, default)).Content.Should().Be(
             "Pressed Ctrl+C. The screen did not change. Copying and saving often show nothing.");
     }
 

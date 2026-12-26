@@ -10,7 +10,7 @@ public class ClickByNameTests
     private static ControlInfo A(string name, ControlKind kind, int x, int y, int width = 40, int height = 20) => new(name, kind, new Area(x, y, width, height));
 
     private static Task<ToolOutcome> Click(Bench bench, CallMeta call, string target, int[]? box = null, int count = 1) =>
-        bench.Hands.ClickAsync(call, target, box, MouseButton.Left, count, count == 1 ? "Clicked." : "Double-clicked.", default);
+        bench.Hands.ClickAsync(call, target, box, MouseButton.Left, count, count == 1 ? "Clicked." : "Double-clicked.", null, default);
 
     private static WindowInfo Calculator(Bench bench)
     {
@@ -167,7 +167,7 @@ public class ClickByNameTests
         SaveAs(bench);
         var call = await bench.LookedAsync();
 
-        await bench.Hands.TypeAsync(call, "ab", "File name", null, default);
+        await bench.Hands.TypeAsync(call, "ab", "File name", null, null, default);
 
         bench.Desktop.Log.Should().Equal("move 250,210", "move 250,210", "click Left x1", "ctrl down", "a down", "a up", "ctrl up", "type a", "type b");
     }
@@ -179,7 +179,7 @@ public class ClickByNameTests
         SaveAs(bench, height: 90);
         var call = await bench.LookedAsync();
 
-        await bench.Hands.TypeAsync(call, "ab", "File name", null, default);
+        await bench.Hands.TypeAsync(call, "ab", "File name", null, null, default);
 
         bench.Desktop.Log.Should().NotContain("ctrl down").And.Contain("type b");
     }
@@ -192,7 +192,7 @@ public class ClickByNameTests
         var call = await bench.LookedAsync();
         bench.Desktop.OnInput = _ => bench.Desktop.Shade = 60;
 
-        (await bench.Hands.TypeAsync(call, "ab", null, null, default)).Content.Should().StartWith("Typed it, but the keyboard is at 'Documents', which is no field.");
+        (await bench.Hands.TypeAsync(call, "ab", null, null, null, default)).Content.Should().StartWith("Typed it, but the keyboard is at 'Documents', which is no field.");
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class ClickByNameTests
         var call = await bench.LookedAsync();
         bench.Desktop.OnInput = _ => bench.Desktop.Says[window.Id] = [A("Search", ControlKind.Choice, 200, 200, 100) with { Focused = true, Value = "ab" }];
 
-        (await bench.Hands.TypeAsync(call, "ab", "Search", null, default)).Content.Should().StartWith("Typed it into 'Search'.");
+        (await bench.Hands.TypeAsync(call, "ab", "Search", null, null, default)).Content.Should().StartWith("Typed it into 'Search'.");
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class ClickByNameTests
         SaveAs(bench);
         var call = await bench.LookedAsync();
 
-        (await bench.Hands.TypeAsync(call, "ab", "Documents", null, default)).Content.Should().Contain("is no field, so nothing was typed");
+        (await bench.Hands.TypeAsync(call, "ab", "Documents", null, null, default)).Content.Should().Contain("is no field, so nothing was typed");
         bench.Desktop.Log.Should().BeEmpty();
     }
 

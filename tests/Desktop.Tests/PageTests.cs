@@ -14,7 +14,7 @@ public class PageTests
 
     private static ControlInfo A(string name, ControlKind kind, int x, int y, int width = 100, int height = 20) => new(name, kind, new Area(x, y, width, height));
 
-    private static Task<ToolOutcome> Click(Bench bench, CallMeta call, string name) => bench.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", default);
+    private static Task<ToolOutcome> Click(Bench bench, CallMeta call, string name) => bench.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default);
 
     private static WindowInfo Browser(Bench bench, params ControlInfo[] says)
     {
@@ -76,7 +76,7 @@ public class PageTests
         After(bench, 0, () => bench.Pages.Tell(new(window.Id, PageMoment.Loading, PageSource.Browser)));
         After(bench, 3000, () => { bench.Desktop.Shade = 200; bench.Pages.Tell(new(window.Id, PageMoment.Loaded, PageSource.Browser)); });
 
-        var outcome = await bench.Hands.ClickAsync(call, "More", [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", default);
+        var outcome = await bench.Hands.ClickAsync(call, "More", [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", null, default);
 
         outcome.Pictures.Should().ContainSingle();
         bench.Desktop.Shade.Should().Be(200);
@@ -93,14 +93,14 @@ public class PageTests
         if (named) bench.Desktop.Says[window.Id] = [Back, Page, More, Refuse];
         else bench.Pages.Tell(new(window.Id, PageMoment.DialogOpened, PageSource.Browser, "Your privacy"));
 
-        var outcome = await bench.Hands.ClickAsync(call, "More", named ? null : [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", default);
+        var outcome = await bench.Hands.ClickAsync(call, "More", named ? null : [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", null, default);
 
         outcome.Content.Should().Contain("The dialog 'Your privacy' has opened since your picture");
         outcome.Pictures.Should().ContainSingle();
         bench.Desktop.Log.Should().NotContain(l => l.StartsWith("click"));
         bench.Reads();
         // Seen now, it does not stand in the way: a dialog does not always block what is behind it.
-        await bench.Hands.ClickAsync(call, "More", named ? null : [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", default);
+        await bench.Hands.ClickAsync(call, "More", named ? null : [400, 400, 420, 420], MouseButton.Left, 1, "Clicked.", null, default);
         bench.Desktop.Log.Should().Contain("click Left x1");
     }
 
