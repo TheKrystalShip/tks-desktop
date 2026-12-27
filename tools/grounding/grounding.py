@@ -61,7 +61,7 @@ def ask(args, key, question, title, url):
     else:
         shown = [{"role": "tool", "tool_call_id": "a", "content": said},
                  {"role": "user", "content": [image, note] if args.order == "image" else [note, image]}]
-    body = {"messages": [
+    body = {"model": "gemma4-12b", "messages": [
         {"role": "system", "content": SYSTEM}, {"role": "user", "content": question},
         {"role": "assistant", "content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "look", "arguments": "{}"}}]},
         *shown],
