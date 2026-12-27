@@ -73,9 +73,9 @@ public sealed class OffLimits(OffLimitsFile file)
         if (window is null)
             return null;
         if (window.Elevated)
-            return $"'{window.Title}' runs as administrator. The person's emergency stop cannot be heard while it is in front, so you may not use it. "
+            return $"'{ComputerState.Plain(window.Title)}' runs as administrator. The person's emergency stop cannot be heard while it is in front, so you may not use it. "
                    + "Tell the person, or switch to another window.";
-        return file.Programs.FirstOrDefault(g => Holds(g, window)) is { } group ? Said(group, window.Title) : null;
+        return file.Programs.FirstOrDefault(g => Holds(g, window)) is { } group ? Said(group, ComputerState.Plain(window.Title)) : null;
     }
 
     /// <summary>Why a program of this name may not be opened, or null when it may.</summary>

@@ -9,8 +9,8 @@ This covers what the whole program shares, with `Stop/`, `Harness/` and `Pages/`
 - **In the agent, standard output is the MCP connection.** Whatever else is written there reaches the harness as a broken
   message. Report with `Console.Error`, which the harness keeps in its log, and give a program you start none of this
   one's streams (`DesktopEntries.Start` in `Linux/`).
-- **In the app nobody sees `Console.Error`.** Use `DesktopApp.Log` there. `BubbleThread` and `KeyboardWatch` serve both
-  programs and write to `Console.Error`, so when one of them fails in the app, `app.log` says nothing of it.
+- **What both programs share reports with `Console.Error`,** as `BubbleThread` and `KeyboardWatch` do. In the app `DesktopApp`
+  sends its lines to `app.log`, and only whole ones: `ErrorLog` writes nothing for a `Write` without a line's end.
 - **A new `TKS_DESKTOP_` setting** goes into `DesktopSettings.From` and the table in `README.md`. Under the app it reaches
   the agent when `settings.env` names it, as the harness hands its environment on. The app itself reads none of them: its
   bubble takes the defaults of `DesktopSettings`.

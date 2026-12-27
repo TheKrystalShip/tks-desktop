@@ -19,8 +19,9 @@
 
 ## `grounding`
 
-- **Its tools are copies, and only the instructions are the agent's own.** `ask` in `grounding.py` writes out `look` and `click` by
-  hand. After a change in `src/Desktop/Tools/DesktopTools.cs` it goes on measuring the old words.
+- **It reads the agent's words out of the source:** the instructions from `Instructions.cs`, and the descriptions of `look`,
+  `click` and its arguments from `DesktopTools.cs` (`words`). The arguments' names and types are written out in
+  `grounding.py`, so a change of those is made there too.
 
 ## `voice-check`
 

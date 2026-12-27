@@ -156,6 +156,8 @@ internal sealed unsafe class XDesktop : IDesktop, IDisposable
         return name.Length > 0 && DesktopEntries.Start([name]);
     }
 
+    public bool OpenPath(string path) => DesktopEntries.Start(["xdg-open", path]);
+
     public bool OpenAddress(Uri address) => DesktopEntries.Start(["xdg-open", address.AbsoluteUri]);
 
     // ---- the picture ---------------------------------------------------------------------------

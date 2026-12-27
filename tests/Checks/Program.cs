@@ -15,4 +15,5 @@ if (args is ["moments", var written, .. var steps])
 
 using var bench = new Bench(args[0]) { Only = args.Length > 1 ? string.Join(' ', args[1..]) : null };
 await (OperatingSystem.IsWindows() ? WindowsChecks.RunAsync(bench) : LinuxChecks.RunAsync(bench));
+bench.Ended();
 return bench.Failed;

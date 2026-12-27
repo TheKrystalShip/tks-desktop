@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -55,6 +56,8 @@ internal sealed class DesktopApp : IDisposable
             {
                 var logs = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "logs")).FullName;
                 s_log = new StreamWriter(new FileStream(Path.Combine(logs, "app.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+                // What the app shares with the agent reports there, and nobody sees a console here.
+                Console.SetError(new ErrorLog());
                 using var app = new DesktopApp();
                 app.Start(logs);
                 AppWindow.Run();
@@ -76,6 +79,13 @@ internal sealed class DesktopApp : IDisposable
     {
         lock (LogGate)
             s_log?.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}");
+    }
+
+    private sealed class ErrorLog : TextWriter
+    {
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void WriteLine(string? value) => Log(value ?? "");
     }
 
     private static void Tell(string problem)
@@ -109,7 +119,7 @@ internal sealed class DesktopApp : IDisposable
         var plan = StackPlan.For(
             _folder, Environment.ProcessPath!, SettingsFile.Read(File.ReadLines(settingsFile), _folder), Key(), Environment.GetEnvironmentVariable("PATH") ?? "");
         _stack = new Stack(plan, logs);
-        _ = OpenWhenReadyAsync(_ending.Token);
+        _ = OpenWhenReadyAsync(plan.ModelServer, _ending.Token);
     }
 
     // The bubble stands on the first monitor, wherever that is by now.
@@ -142,12 +152,12 @@ internal sealed class DesktopApp : IDisposable
     }
 
     // The page opens once the model has loaded, the harness holds the agent and the speech daemon hears.
-    private async Task OpenWhenReadyAsync(CancellationToken cancellationToken)
+    private async Task OpenWhenReadyAsync(string modelServer, CancellationToken cancellationToken)
     {
         var patience = DateTime.UtcNow.AddMinutes(4);
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (await IsUpAsync("http://127.0.0.1:8081/health").ConfigureAwait(false)
+            if (await IsUpAsync(modelServer + "/health").ConfigureAwait(false)
                 && await IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, h => h.Registered).ConfigureAwait(false)
                 && await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Hear).ConfigureAwait(false))
             {

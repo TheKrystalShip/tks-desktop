@@ -8,9 +8,8 @@ These are the app's parts that can be tested on any system. What runs them is in
   written, and each program then looks for it from its own folder, where `Stack` starts it.
 - **What `StackPlan.For` sets wins over `settings.env`,** without a word. It is for what joins the programs together. What a
   person may choose belongs in `deploy/windows/settings.env.example`.
-- **The ports are not all settings.** `DesktopApp` waits for the model server at 8081 and `StackPlan.Front` is 8083, both
-  written out. With another `LLAMA_ARG_PORT` in `settings.env` the assistant starts and the app closes it after some
-  minutes, saying that it has not come up.
+- **The model server's port is given once, as `LLAMA_ARG_PORT`.** `StackPlan` makes the harness's `Llm__Endpoint` and the app's own
+  question from it, and passes over an `Llm__Endpoint` in `settings.env`. The front's port is no setting: `StackPlan.Front`.
 
 ## The programs it starts
 

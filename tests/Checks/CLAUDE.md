@@ -1,11 +1,9 @@
 # CLAUDE.md
 
 - **`run.sh` deletes the results folder it is given before it starts.** Name a new one, never one that holds anything.
-- **A `CHECKS_ONLY` that names no check runs nothing and reports `ALL GOOD`.** The name is the first argument of `Check`, spaces
-  included. Look for its `---` line in `checks.txt`.
-- **On Linux two checks fail when they run alone.** `workspaces and switching` needs the editor that `the editor` opened, and
-  `the pointer` the file manager that `workspaces and switching` left in front. The others open what they need, and a new
-  one does too.
+- **`CHECKS_ONLY` takes the first argument of a `Check`,** spaces included.
+- **Each check opens what it needs, so that it runs alone too.** A new one that works in a window left by the one before it passes in
+  a whole run and fails by itself.
 - **A check that needs something done from outside** (a picture of the machine's display, a key on its real keyboard) writes a
   file with `Bench.Signal`, and `run.sh` watches for that file. Add both halves.
 - **The emergency stop is tried with the machine's own keyboard,** through QEMU. On Linux the agent passes over what `xdotool`

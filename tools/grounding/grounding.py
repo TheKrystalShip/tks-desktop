@@ -8,19 +8,26 @@ The scenes are collect.ps1's. Each question is asked as the harness asks it: a t
 click counts when it lands inside the control. --size: fit is a box of 1600x1200; exact is the size the model itself works at
 (whole tiles of 48 pixels, at most --budget of them), so the server resizes nothing; raw leaves it all to the server.
 The key of the server is read from TKS_SUITE_MODEL_KEY_FILE. Needs Pillow. An evaluation, read by a person."""
-import argparse, base64, collections, concurrent.futures, io, json, math, os, pathlib, random, statistics, time, urllib.request
+import argparse, base64, collections, concurrent.futures, io, json, math, os, pathlib, random, re, statistics, time, urllib.request
 from PIL import Image
 
 TILE = 48
 NOTE = "[The tool attached the pictures it described. They are shown to you here, for this turn only.]"
-SYSTEM = pathlib.Path(__file__).parents[2].joinpath("src/Desktop/Tools/Instructions.cs").read_text().split('"""')[1]
+TOOLS = pathlib.Path(__file__).parents[2] / "src/Desktop/Tools"
+SYSTEM = (TOOLS / "Instructions.cs").read_text().split('"""')[1]
+DECLARED = (TOOLS / "DesktopTools.cs").read_text()
 
-XY = {"target": {"type": "string", "description": "What is there, as the screen names it."},
+
+def words(before):
+    """What the agent tells the model of the thing declared here: the first description after it."""
+    return json.loads(re.search(re.escape(before) + r'.*?Description\(("(?:[^"\\]|\\.)*")\)', DECLARED, re.S)[1])
+
+XY = {"target": {"type": "string", "description": words("record PointArgs(")},
       "x": {"type": "integer", "description": "Across the newest picture, 0 at its left edge to 1000 at its right."},
       "y": {"type": "integer", "description": "Down the newest picture, 0 at its top edge to 1000 at its bottom."}}
 BOX = {"target": XY["target"],
        "box_2d": {"type": "array", "items": {"type": "integer"},
-                  "description": "The box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000."}}
+                  "description": words('JsonPropertyName("box_2d")')}}
 
 
 def tool(name, description, properties):
@@ -52,8 +59,8 @@ def prepared(picture, args):
 
 
 def ask(args, key, question, title, url):
-    click = tool("click", "Clicks once: presses a button, follows a link, selects a file or puts the cursor in a field.", BOX if args.form == "box" else XY)
-    look = tool("look", "Shows you the window in front, or the whole monitor when no window is.", {})
+    click = tool("click", words('[AgentTool("click"'), BOX if args.form == "box" else XY)
+    look = tool("look", words('[AgentTool("look"'), {})
     image, note = {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": NOTE}
     said = f"The picture shows the window in front, '{title}'."
     if args.place == "result":

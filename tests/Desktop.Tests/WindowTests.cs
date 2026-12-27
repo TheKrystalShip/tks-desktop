@@ -219,6 +219,30 @@ public sealed class WindowTests
         (await Close(bench.Ask("t2"))).Should().Contain("'budget' (budget) was closed.");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_document_that_opens_in_a_window_out_of_sight_is_brought_to_the_front(bool elsewhere)
+    {
+        using var bench = new Bench();
+        var editor = bench.Desktop.Put("diary", "mousepad");
+        bench.Desktop.Put("News", "msedge");
+        var letter = Path.Combine(Directory.CreateTempSubdirectory("letters-").FullName, "a letter.txt");
+        File.WriteAllText(letter, "");
+        bench.Desktop.OnInput = what =>
+        {
+            if (!what.StartsWith("path", StringComparison.Ordinal)) return;
+            var shows = editor with { Title = "a letter.txt" };
+            bench.Desktop.Open[bench.Desktop.Open.IndexOf(editor)] = shows;
+            if (!elsewhere) bench.Desktop.Focus(shows);
+        };
+
+        await bench.Hands.OpenPathAsync(await bench.LookedAsync(), letter, default);
+
+        bench.Desktop.Focused()!.Title.Should().Be("a letter.txt");
+        bench.Desktop.Log.Should().Equal(elsewhere ? [$"path {letter}", "bring a letter.txt"] : [$"path {letter}"]);
+    }
+
     [Fact]
     public async Task What_was_not_saved_is_told_as_the_window_comes()
     {

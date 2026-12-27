@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+- **On Linux a folder or a document opens by its path.** Every path was refused there, with "This computer has no program set to open it", though the assistant is told to open files so.
+  Where the file manager or the editor is open on another workspace, its window comes to the front.
+- **A scroll goes a whole page where a box with a scroll bar of its own slides under the pointer.** The box took what was left of the turn, now and then, and the page went one notch while it was said to have gone a page.
+- **A page's title cannot pass for the agent's own words in an answer.** `<` and `>` in a window's or a dialog's title were told as other marks beside a message only, and now everywhere.
+- **The model server's port is one setting,** `LLAMA_ARG_PORT`. With another than 8081 the app closed after four minutes. `Llm__Endpoint` in a `settings.env` is no longer read: take it out or leave it.
+- **What goes wrong with the bubble or the emergency stop's listening in the app stands in `app.log`.** It was written nowhere.
+- `CHECKS_ONLY` with a name that is no check's fails, where it said `ALL GOOD`, and every Linux check runs alone. `tools/grounding` asks with the tools' present descriptions.
+
 ## 0.16.0
 
 - **The bubble goes when the harness says that the turn is over** (Linux, where no app shows it). The agent hears it on the connection its tools have, reads no event stream for it, and no longer takes a pause of

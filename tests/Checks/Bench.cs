@@ -85,10 +85,20 @@ internal sealed class Bench : IDisposable
     /// <summary>The one check to run; null for all.</summary>
     public string? Only { get; init; }
 
+    private bool _ran;
+
+    /// <summary>A name that is no check's has checked nothing, which is no good result.</summary>
+    public void Ended()
+    {
+        if (!_ran)
+            Say(false, $"there is no check named '{Only}'");
+    }
+
     public async Task Check(string name, Func<Task> body)
     {
         if (Only is not null && Only != name)
             return;
+        _ran = true;
         try
         {
             _log.WriteLine($"--- {name}");

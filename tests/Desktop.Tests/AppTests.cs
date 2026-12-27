@@ -42,6 +42,19 @@ public class AppTests
         plan.Environment["PATH"].Should().StartWith(Path.Combine(Folder, "llama.cpp")).And.EndWith("elsewhere");
     }
 
+    [Theory]
+    [InlineData("9000", "http://127.0.0.1:9000")]
+    [InlineData(null, "http://127.0.0.1:8081")]
+    public void The_model_server_is_looked_for_where_the_settings_put_it_by_the_app_and_the_harness(string? port, string address)
+    {
+        var settings = new Dictionary<string, string> { ["Llm__Endpoint"] = "http://127.0.0.1:1" };
+        if (port is not null) settings["LLAMA_ARG_PORT"] = port;
+
+        var plan = StackPlan.For(Folder, "app.exe", settings, ("key.file", "secret"), "elsewhere");
+
+        (plan.ModelServer, plan.Environment["Llm__Endpoint"], plan.Environment["LLAMA_ARG_PORT"]).Should().Be((address, address, address[^4..]));
+    }
+
     [Fact]
     public void The_agent_s_bubble_is_on_unless_it_is_switched_off()
     {

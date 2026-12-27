@@ -105,7 +105,7 @@ public interface IDesktop
     bool Open(string program);
 
     /// <summary>Opens a folder, or a file in the program the system has for it; false when it has none.</summary>
-    bool OpenPath(string path) => false;
+    bool OpenPath(string path);
 
     /// <summary>Opens an address in the person's browser; false when the system has nothing to open it with.</summary>
     bool OpenAddress(Uri address);

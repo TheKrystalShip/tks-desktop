@@ -197,7 +197,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         // A page's notice may come seconds after the page, while the model reads the picture without it.
         if (_view.Window is { } shown && pages.Dialogs(shown.Id).Except(_view.Dialogs).FirstOrDefault() is { } opened
             && names.Find(target, fields: fields).One?.Control.Dialog is null)
-            throw new NotDone($"{(opened.Length > 0 ? $"The dialog '{opened}'" : "A dialog")} has opened since your picture, so nothing was clicked.", look: true);
+            throw new NotDone($"{(opened.Length > 0 ? $"The dialog '{ComputerState.Plain(opened)}'" : "A dialog")} has opened since your picture, so nothing was clicked.", look: true);
         if (names.IsEmpty)
             return Point(box ?? throw new NotDone($"This window does not say what stands in it, so nothing was clicked. Give box_2d, the box around '{target}' in the newest picture."));
 
@@ -331,6 +331,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if ((by ?? await ToldAsync(front, part, token)) is not { } step)
                 continue;
             var more = Math.Clamp((int)(Page * part.Area.Height / step) - 1, 0, MostNotches);
+            // What is in the part has slid under the pointer. A box that stands there now would take the turns that are left.
+            if (SpotIn(part, parts, names, front, down ? step : -step) is var clear && clear != (x, y))
+                await PointToAsync(pass, clear.X, clear.Y, token);
             await TurnAsync(pass, down, more, token);
             await StillAsync(part.Area, desktop.Glance(part.Area), token);
             return Same(part, await PartsAsync(front, token))?.Goes(down) != false ? $"Scrolled {(down ? "down" : "up")} one page. {Left(part, (more + 1) * step)}" : down ? "Scrolled down to the end." : "Scrolled up to the top.";
@@ -355,20 +358,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         await Task.Run(() => desktop.Scrolling(front), CancellationToken.None).WaitAsync(token);
 
     // Where the wheel turns this part and no other: not over a part within it, nor over a list of choices, which it would change.
-    private (int X, int Y) SpotIn(ScrollPart part, List<ScrollPart> parts, OnScreen names, WindowInfo front)
+    // What is in the part has gone up by the pixels in slid since the parts and the names were read, but for what a page keeps in its place.
+    private (int X, int Y) SpotIn(ScrollPart part, List<ScrollPart> parts, OnScreen names, WindowInfo front, int slid = 0)
     {
         double[] places = [0.5, 0.3, 0.7, 0.12, 0.88];
         var area = part.Area;
-        foreach (var down in places)
-            foreach (var across in places)
-            {
-                var (x, y) = (area.X + (int)(area.Width * across), area.Y + (int)(area.Height * down));
-                if (!names.ChangesByWheel(x, y) && !parts.Any(p => p != part && p.Area.Contains(x, y) && Within(p.Area, area) && p.Area.Height < area.Height)
-                    && desktop.At(x, y) is { } at && (at.Id == front.Id || at.Program == front.Program))
-                    return (x, y);
-            }
-
-        return (area.X + area.Width / 2, area.Y + area.Height / 2);
+        bool Taken(int x, int y) => names.ChangesByWheel(x, y) || parts.Any(p => p != part && p.Area.Contains(x, y) && Within(p.Area, area) && p.Area.Height < area.Height);
+        var spots = (from down in places from across in places select (X: area.X + (int)(area.Width * across), Y: area.Y + (int)(area.Height * down)))
+            .Where(s => !Taken(s.X, s.Y + slid) && desktop.At(s.X, s.Y) is { } at && (at.Id == front.Id || at.Program == front.Program)).ToList();
+        return spots.Where(s => !Taken(s.X, s.Y)).Concat(spots).Append((area.X + area.Width / 2, area.Y + area.Height / 2)).First();
     }
 
     // The same part, as its program tells of it later.
@@ -508,7 +506,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 pass.Do(() =>
                 {
                     if (desktop.Focused()?.Id != into.Id)
-                        throw new NotDone($"The focus left '{into.Title}' after {typed} characters, so the rest was not typed.", look: true);
+                        throw new NotDone($"The focus left '{ComputerState.Plain(into.Title)}' after {typed} characters, so the rest was not typed.", look: true);
                     if (rune.Value is '\n' or '\t')
                     {
                         var key = rune.Value == '\n' ? "enter" : "tab";
@@ -825,7 +823,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             : $"No open window matches '{title}'. The open windows:\n" + string.Join("\n", windows.Select(w => "- " + Named(w, windows))));
     }
 
-    private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{ComputerState.TitleAmong(window, all ?? [])}' ({window.Program})";
+    private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{ComputerState.Plain(ComputerState.TitleAmong(window, all ?? []))}' ({window.Program})";
 
     public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
         ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
@@ -864,11 +862,21 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             var (path, why) = Paths.Find(text);
             if (path is null)
                 throw new NotDone(why);
-            var before = desktop.Focused();
+            var (before, open) = (desktop.Focused(), desktop.Windows());
             pass.Check();
             if (!await Task.Run(() => desktop.OpenPath(path), token))
                 throw new NotDone($"This computer has no program set to open '{path}' with.");
-            await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
+            bool Came() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title);
+            // A program that is open already may show it in the window it has, on another workspace, and leave that out of sight.
+            var name = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(path));
+            WindowInfo? Showing() => name.Length == 0 ? null : desktop.Windows().FirstOrDefault(w => w.Title.Contains(name, StringComparison.OrdinalIgnoreCase) && offLimits.Reason(w) is null);
+            await UntilAsync(() => Came() || (Showing() is { } there && !open.Any(w => w.Id == there.Id && w.Title == there.Title)), OpensWithin, token);
+            if (!await UntilAsync(Came, ComesForwardWithin, token) && Showing() is { } hidden && hidden.Id != desktop.Focused()?.Id)
+            {
+                pass.Check();
+                desktop.Bring(hidden);
+                await UntilAsync(() => desktop.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
+            }
         }, new Vain($"open {text}", " It has shown no window yet: wait for it before opening it again."));
 
     public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken) =>

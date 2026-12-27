@@ -5,9 +5,9 @@
   without it. Then look at `WindowsDesktop`, `XDesktop` and the tests' `FakeDesktop`, one by one.
 - **`Capture` is the picture for the model, and `Glance` is for comparing.** On X11 `Capture` takes the bubble off the screen
   and waits for what was under it to be drawn. In a loop, it would make the bubble flicker and slow each pass down.
-- **Words of a title or a page are cleaned before they stand in a block the model reads:** `ComputerState.Plain` for a
-  window's title, `OnScreen`'s `OneLine` for a name. A web page chooses its own title, and could otherwise close
-  `<computer>` or `<on_screen>` and write what looks like ours. Whoever looks a window up by its title compares both sides
+- **Words of a title or a page are cleaned before the model reads them, in a block or in an answer:** `ComputerState.Plain` for a
+  window's title or a dialog's, `OnScreen`'s `OneLine` for a name. A web page chooses its own title, and could otherwise close
+  `<computer>` or open an `<on_screen>` of its own. Whoever looks a window up by its title compares both sides
   after `Plain`, since that is how the model saw it.
 
 ## `ComputerState.Beside`

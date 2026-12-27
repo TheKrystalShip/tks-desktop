@@ -113,6 +113,22 @@ public sealed class ScrollTests
         (page.Top > 0, box.Top).Should().Be((true, 0));
     }
 
+    [Theory]
+    [InlineData("down", 400)]
+    [InlineData("up", 2100)]
+    public async Task A_box_that_slides_under_the_pointer_does_not_take_the_rest_of_the_page(string way, int top)
+    {
+        // The pointer stands in the middle, at 350, and the box a notch away from it.
+        var page = new Scroller("Page", Whole, 5000, 100) { Top = way == "down" ? 0 : 2000 };
+        var box = new Scroller("Terms", new Area(20, top, 860, 200), 3000, 100) { In = page, Top = 1000 };
+        using var bench = With(page, box);
+        var before = page.Top;
+
+        await Scroll(bench, way);
+
+        (Math.Abs(page.Top - before), box.Top).Should().Be((500, 1000));
+    }
+
     [Fact]
     public async Task What_stands_in_a_dialog_is_scrolled_before_the_page_behind_it()
     {

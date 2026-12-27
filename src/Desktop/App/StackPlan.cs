@@ -9,6 +9,11 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <summary>Where the front answers, which is the voice page's own address.</summary>
     public const string Front = "http://127.0.0.1:8083";
 
+    private const string PortVariable = "LLAMA_ARG_PORT";
+
+    /// <summary>Where the model server answers, on the port the settings give it.</summary>
+    public string ModelServer => "http://127.0.0.1:" + Environment[PortVariable];
+
     /// <summary>The argument that makes this program the agent the harness starts, and not the app.</summary>
     public const string AgentRole = "agent";
 
@@ -41,6 +46,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Front__PageDirectory"] = At("voice-page"),
             ["Front__Agents__desktop__Origin"] = Front,
         };
+        // One setting says where the model server is, to it and to the harness.
+        environment.TryAdd(PortVariable, "8081");
+        environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
         return new StackPlan(
             [
                 new("model-server", At("llama.cpp", "llama-server.exe"), ModelFlags),

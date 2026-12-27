@@ -49,10 +49,13 @@ internal sealed class JumpingClock : TimeProvider
 internal sealed class Scroller(string name, Area area, int total, int notch)
 {
     public string Name { get; } = name;
-    public Area Area { get; } = area;
+    public Area Area => In is null ? area : area with { Y = area.Y - In.Top };
     public int Total { get; set; } = total;
     public int Notch { get; } = notch;
     public int Top { get; set; }
+
+    /// <summary>The page it stands in and moves with.</summary>
+    public Scroller? In { get; init; }
 
     /// <summary>Whether its program tells of it.</summary>
     public bool Told { get; init; } = true;
@@ -194,6 +197,12 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>Whether a program that starts leaves the keyboard where it is.</summary>
     public bool Behind { get; set; }
 
+    public bool OpenPath(string path)
+    {
+        Did($"path {path}");
+        return true;
+    }
+
     /// <summary>Whether something opens web addresses.</summary>
     public bool Browses { get; set; } = true;
 
@@ -204,6 +213,9 @@ internal sealed class FakeDesktop : IDesktop
     }
 
     private (int X, int Y) _pointer;
+    private (Scroller Of, DateTimeOffset At)? _turned;
+
+    public TimeProvider? Clock { get; init; }
 
     /// <summary>What scrolls on this desktop, and is drawn; the wheel turns the innermost one under the pointer.</summary>
     public List<Scroller> Scrollers { get; } = [];
@@ -215,6 +227,7 @@ internal sealed class FakeDesktop : IDesktop
     {
         Did($"move {x},{y}");
         _pointer = (x, y);
+        _turned = null;
     }
 
     public void Click(MouseButton button, int count) => Did($"click {button} x{count}");
@@ -228,7 +241,12 @@ internal sealed class FakeDesktop : IDesktop
     public void Wheel(int notches)
     {
         Did($"wheel {notches}");
-        if (Scrollers.Where(s => s.Area.Contains(_pointer.X, _pointer.Y)).MinBy(s => (long)s.Area.Width * s.Area.Height) is { Stuck: false } under)
+        // As a browser does: turns that follow at once are of what the first was of, whatever has come under the pointer.
+        var now = Clock?.GetUtcNow() ?? default;
+        var turns = _turned is { } last && now - last.At < TimeSpan.FromMilliseconds(100) ? last.Of
+            : Scrollers.Where(s => s.Area.Contains(_pointer.X, _pointer.Y)).MinBy(s => (long)s.Area.Width * s.Area.Height);
+        _turned = turns is null ? null : (turns, now);
+        if (turns is { Stuck: false } under)
         {
             under.Top = Math.Clamp(under.Top - notches * under.Notch, 0, Math.Max(0, under.Total - under.Area.Height));
             under.Total += under.Loads;
@@ -284,6 +302,7 @@ internal sealed class Bench : IDisposable
 {
     public Bench(OffLimits? offLimits = null)
     {
+        Desktop = new FakeDesktop { Clock = Clock };
         Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
@@ -291,7 +310,7 @@ internal sealed class Bench : IDisposable
     }
 
     public JumpingClock Clock { get; } = new();
-    public FakeDesktop Desktop { get; } = new();
+    public FakeDesktop Desktop { get; }
     public PageSignals Pages { get; } = new();
     public FakeHarness Harness { get; } = new();
     public FakeBubble Bubble { get; } = new();
