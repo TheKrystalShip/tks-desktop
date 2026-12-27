@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+## What the model reads
+
+- **A wording is measured, and many were already tried.** Before you change a tool's description, an answer or
+  `Instructions.cs`, search `tools/trial/RESULTS.md` for "Not kept". How such a change is decided:
+  `../kgsm-docs/systems/assistant/working-with-the-model.md`.
+- **What the instructions say and an answer repeats is meant.** `CookiesRefused` stands beside a page's dialog although
+  `Instructions.Text` has the same rule: with the rule in the instructions alone, the model accepted the cookies in
+  every attempt of the trial.
+- **`tests/Checks` asserts the words of answers too,** and `dotnet test` only compiles it. After you reword an answer, or a
+  `reason` of `off-limits.json`, search there for the old words.
+- **`tools/grounding/grounding.py` takes the instructions out of `Instructions.cs`** as the text between the first pair of
+  `"""`. Another raw string above `Text` would be measured in its place.
+
+## A tool
+
+- **`Parallel` and `Replay` of `[AgentTool]` are true unless set.** Every tool that looks or acts sets `Parallel = false`,
+  because each picture replaces the one before it. One that changes anything also sets `Replay = false`, or the harness may
+  run it a second time after a lost connection.
+- **A call has the harness's default time unless `TimeoutSeconds` is set.** `type_text` sets it: on Windows a character takes
+  16 to 19 ms, so `MostText` of them take more than a minute. Raise it with `MostText` or `BetweenCharacters`.
+- **Renaming or removing a tool can keep the agent from starting.** A person's own `off-limits.json` may name it, and an
+  unknown name there ends the program. Say in `CHANGELOG.md` that the name has to be taken out.
+- The list of tools in `README.md` is written by hand.
+
+## An action in `Operator`
+
+- **It goes through `ActAsync`,** which brings the named window forward, waits for the screen and says what changed.
+- **Before its first input** it awaits `HandsOffAsync` (a key the person holds would turn the input into a shortcut) and
+  `NotForGoodAsync` (the recycle bin). Nothing calls them for you, and without them the action works and the rule is gone.
+- **What was checked before an input is checked again inside the same `pass.Do`:** the window under the pointer or with the
+  focus, by `Allowed`. The person or a program may have changed it since.
+- **A refusal is `throw new NotDone(...)`,** which says what was not done and what to do instead, with `look: true` when the
+  model's picture is out of date. Any other exception reaches the model as a tool that "could not finish", with no reason.
+- **`Vain.What` tells one call from another.** It holds every argument that makes a difference, `window` included. With one
+  left out, a different call is refused as "exactly this". An action without a `Vain` may be repeated freely.
+- **A field that belongs to one turn is reset in `RunAsync`,** in the assignment beside `_turn`. One that is not there carries
+  over into the person's next request.
+- **Asking a program something can take over a second:** `Controls`, `Scrolling`, `AsksToDeleteForGood` and `DeletesUnasked`.
+  They run in `Task.Run` and never inside `pass.Do`, where the emergency stop would wait for the answer.
+
+## Names
+
+- **On Linux no window says what stands in it** (the owner's decision: Linux works from pictures alone). There
+  `OnScreen.IsEmpty` is true for every window. What rests on names needs a way for that case too, with an answer that
+  names something the model can do there.
+- **An empty list may also mean that nobody answered in time.** Do not take it for a window with nothing in it.
+
+## Scrolling
+
+`ScrollAsync` goes one page, measured. The system says which parts scroll and where their end is (`ScrollPart`), and the
+picture says how far one notch went (`Frame.SlidSince`). Do not take that distance from the system first: a browser tells
+of its position up to half a second late, with half-way values in between.
+
+## `off-limits.json`
+
+- **A person's own copy replaces the shipped file whole.** A group or a program added here does not reach whoever has one.
+- **A property the program does not know ends it.** So a new property needs the new program, and a renamed one breaks every
+  copy. The comments in the file are its documentation for people, so change them with it.
+- **`programs` are compared with `WindowInfo.Program`:** on Windows the file's name without `.exe`, on X11 the last part of the
+  window's class. One program may need both. `names` match any part of the name asked for, so a short one refuses others.
+- **The group with a `title` knows the assistant's own chat by that page's title,** which is `Assistant` in
+  `../tks-assistant/page/index.html`. If the page is renamed there and not here, the agent can write to itself.

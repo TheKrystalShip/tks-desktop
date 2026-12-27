@@ -1,0 +1,20 @@
+# CLAUDE.md
+
+No test and no check runs this folder. `tests/Desktop.Tests/AppTests.cs` covers `src/Desktop/App`, and `tools/voice-check` the page.
+A change here is tried by starting the app on Windows.
+
+- **It runs only as the native publish** (`scripts/publish-in-vm.sh`). The loader of the web view is linked in there, and no
+  other build has it: the web view then fails to open.
+- **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a
+  service.
+- **What a program of the job starts is outside the job,** so that what the agent opened for the person stays open. A program in
+  `StackPlan` that starts helpers of its own has to end them itself, or they outlive an app that is killed.
+- **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse. `BubbleMouse` hands a press to
+  `AppWindow.Do` and returns.
+- **The web view, the menu and `Mute` belong to the app's own thread.** From any other thread go through `AppWindow.Do`. An
+  exception there is only written to `app.log`, and the app goes on.
+- **A web view is not disposed from within its own call.** `OpenVoice` waits and posts the reopening for that reason.
+- **`WebView` calls WebView2 by a method's place in its table, and names each handler by its GUID,** both from `WebView2.h`. A
+  wrong place calls another method. A handler goes through `Called.By`, as nothing thrown may pass into WebView2.
+- **`Mute` can come from both sides.** The page mutes itself when the person says so, and it is the one that knows. Only for the
+  first state of a page just opened does the app's own `_muted` win.

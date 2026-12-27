@@ -9,9 +9,9 @@ decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../
 ```bash
 dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
-tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>. CHECKS_ONLY names one check
+tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>, which is deleted first. CHECKS_ONLY names one check
 (cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
-tools/voice-check/run.sh                      # talks to the voice page in a browser: a harness, a front, the speech daemon and the model of this machine
+tools/voice-check/run.sh                      # talks to the voice page in a browser: a harness, a front, the speech daemon and the model of this machine, with the page as it was last built
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
 
@@ -47,8 +47,6 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
   reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.
-- `Operator.ScrollAsync`: one page, measured. The system says which parts scroll and where their end is (`ScrollPart`), the picture how far one notch went (`Frame.SlidSince`): a browser tells of its
-  position up to half a second late, with half-way values in between.
 - `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
@@ -70,8 +68,19 @@ Shut them down when they are not in use: their memory is the game servers'.
   knows of it is its `IDesktop`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
-- **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a service.
-- **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse.
+## Rules by folder
+
+A folder with rules of its own has a CLAUDE.md. Read it before you edit there, and when another file points to it.
+
+- `src/Desktop`: the two programs in one, what may be written to standard output, and what the emergency stop asks of the code
+  around it.
+- `src/Desktop/Tools`: what the model reads, the steps for a tool and for an action, names, scrolling, `off-limits.json`.
+- `src/Desktop/Screen`: a new member of `IDesktop`, and the text beside each message.
+- `src/Desktop/Bubble`: the steps of a change to the bubble, through three repositories.
+- `src/Desktop/Windows`, `src/Desktop/Windows/App`, `src/Desktop/Linux`: what fails without an error on each system, and in the app.
+- `src/Desktop/App`, `deploy/windows`: settings of the app, and a new program it starts.
+- `voice`: the messages between the page and the app.
+- `tests/Desktop.Tests`, `tests/Checks`, `tools`, `scripts`: what makes a test, a check, a trial or a build say something wrong.
 
 ## Versions
 
