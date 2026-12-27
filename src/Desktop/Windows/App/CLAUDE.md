@@ -7,6 +7,8 @@ A change here is tried by starting the app on Windows.
   other build has it: the web view then fails to open.
 - **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a
   service.
+- **The taskbar button is what makes Task Manager show one app.** Without it, or with it taken away by `ITaskbarList`, every program stands alone
+  among the background processes. Only what the app starts itself is grouped, and the agent, which the harness starts, because it is the same program.
 - **What a program of the job starts is outside the job,** so that what the agent opened for the person stays open. A program in
   `StackPlan` that starts helpers of its own has to end them itself, or they outlive an app that is killed.
 - **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse. `BubbleMouse` hands a press to

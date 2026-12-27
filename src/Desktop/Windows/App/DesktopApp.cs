@@ -14,7 +14,7 @@ using TheKrystalShip.Desktop.Stop;
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
-/// The app a person starts: it runs the assistant's programs, listens and answers aloud, and is seen as the bubble alone.
+/// The app a person starts: it runs the assistant's programs, listens and answers aloud, and is seen as the bubble and a button on the taskbar.
 /// Closing it ends everything it started.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]

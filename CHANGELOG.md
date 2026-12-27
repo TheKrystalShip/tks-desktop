@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- **Task Manager shows the assistant as one app,** "TKS Assistant" under Apps, with all it runs within, and *End task* on it ends everything. Its programs were strewn over the background processes.
+- **The app has a button on the taskbar,** without which Task Manager takes nothing for an app. A press on it opens the bubble's menu, and *Close window* closes the assistant. The assistant does
+  not count it among the open windows.
+- The programs say what they are: "TKS Assistant – harness", "– front" and "– voice" (harness 23.4.1, front 5.1.2, tks-voice 3.0.1).
+
 ## 0.16.1
 
 - **On Linux a folder or a document opens by its path.** Every path was refused there, with "This computer has no program set to open it", though the assistant is told to open files so.

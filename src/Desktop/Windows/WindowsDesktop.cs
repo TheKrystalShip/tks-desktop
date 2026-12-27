@@ -109,7 +109,7 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 
     private static long ExtendedStyle(nint window) => Native.GetWindowLongPtrW(window, -20);
 
-    // The windows on show, the front one first, this program's own left out. A cloaked one is there for Windows alone.
+    // The windows on show, the front one first, this program's own and the app's left out. A cloaked one is there for Windows alone.
     private static List<nint> TopLevel()
     {
         var all = new List<nint>();
@@ -128,7 +128,7 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
             Native.GetWindowThreadProcessId(w, out var process);
             uint cloaked = 0;
             Native.DwmGetWindowAttribute(w, 14, &cloaked, sizeof(uint));
-            return Native.IsWindowVisible(w) != 0 && cloaked == 0 && process != Mine;
+            return Native.IsWindowVisible(w) != 0 && cloaked == 0 && process != Mine && ClassOf(w) != App.AppWindow.Kind;
         })];
     }
 

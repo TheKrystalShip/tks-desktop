@@ -18,10 +18,11 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 | with a crossed microphone | muted, or Windows gives it no microphone |
 
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*
-  leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, or the
-  icon beside the clock, opens a menu with *Mute microphone* and *Close TKS Assistant*.
+  leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
+  icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone* and *Close TKS Assistant*.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
+- **Task Manager** shows it as one app, *TKS Assistant*, with everything it runs within.
 - **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the
   agent opened for the person stays open.
 - A conversation lasts as long as the app is open. The harness keeps its state in `%LOCALAPPDATA%\tks-assistant`.
