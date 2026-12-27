@@ -270,15 +270,13 @@ internal sealed class FakeBubble : IBubble
     public void Hide() { lock (_gate) _on = null; }
 }
 
-/// <summary>A harness whose turns end, and which hears a halt, when the test says.</summary>
+/// <summary>A harness that hears a halt when the test says.</summary>
 internal sealed class FakeHarness : IHarnessLink
 {
     private int _halts;
-    public TaskCompletionSource<bool> Ends { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Func<int, bool> Hears { get; set; } = _ => true;
     public int Halts => Volatile.Read(ref _halts);
     public Task<bool> HaltAsync(CancellationToken cancellationToken) => Task.FromResult(Hears(Interlocked.Increment(ref _halts)));
-    public Task<bool> TurnEndedAsync(string turnId, CancellationToken cancellationToken) => Ends.Task.WaitAsync(cancellationToken);
 }
 
 /// <summary>The agent's hands on a fake desktop, with the stop heard.</summary>
@@ -322,7 +320,6 @@ internal sealed class Bench : IDisposable
 
     public void Dispose()
     {
-        Work.Dispose();
         Hands.Dispose();
     }
 }

@@ -4,33 +4,36 @@ using TheKrystalShip.Desktop.Screen;
 namespace TheKrystalShip.Desktop.Harness;
 
 /// <summary>
-/// Whether the agent has a task, which the bubble shows: from a turn's first call until the turn ends or the person stops
-/// it. A harness that cannot say when a turn ends leaves it to a while with no call.
+/// Whether the agent has a task, which the bubble shows: from a turn's first call until the harness says that the turn ended, or the
+/// person stops it.
 /// </summary>
-public sealed class Work(IHarnessLink harness, IBubble bubble, TimeProvider clock) : IDisposable
+public sealed class Work(IHarnessLink harness, IBubble bubble, TimeProvider clock)
 {
-    /// <summary>How long after its last call a turn is taken to be over when the harness cannot say.</summary>
-    public static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);
-
     private readonly Lock _gate = new();
     private string? _turn;
-    private CancellationTokenSource? _following;
-    private ITimer? _quiet;
+    private string? _ended;
 
     /// <summary>A call of <paramref name="turnId"/> works on <paramref name="monitor"/>.</summary>
     public void On(string turnId, MonitorInfo monitor)
     {
         lock (_gate)
         {
-            bubble.Show(monitor);
-            _quiet?.Change(Quiet, Timeout.InfiniteTimeSpan);
-            if (_turn == turnId)
+            // A call that was cut off with its turn may only get here after the turn's end was told.
+            if (turnId == _ended)
                 return;
-
-            Leave();
             _turn = turnId;
-            var following = _following = new CancellationTokenSource();
-            _ = Task.Run(() => FollowAsync(turnId, following.Token));
+            bubble.Show(monitor);
+        }
+    }
+
+    /// <summary>The harness says that a turn has ended, however it did.</summary>
+    public void Ended(string turnId)
+    {
+        lock (_gate)
+        {
+            _ended = turnId;
+            if (_turn == turnId)
+                Leave();
         }
     }
 
@@ -40,7 +43,6 @@ public sealed class Work(IHarnessLink harness, IBubble bubble, TimeProvider cloc
         lock (_gate)
         {
             Leave();
-            bubble.Hide();
         }
 
         _ = Task.Run(HaltAsync);
@@ -67,49 +69,9 @@ public sealed class Work(IHarnessLink harness, IBubble bubble, TimeProvider cloc
         await Console.Error.WriteLineAsync("The harness could not be told of the emergency stop; what it runs is refused all the same.").ConfigureAwait(false);
     }
 
-    private async Task FollowAsync(string turnId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var ended = await harness.TurnEndedAsync(turnId, cancellationToken).ConfigureAwait(false);
-            lock (_gate)
-            {
-                if (_turn != turnId || cancellationToken.IsCancellationRequested)
-                    return;
-                if (ended)
-                    Done(turnId);
-                else
-                    _quiet = clock.CreateTimer(_ => Done(turnId), null, Quiet, Timeout.InfiniteTimeSpan);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private void Done(string turnId)
-    {
-        lock (_gate)
-        {
-            if (_turn != turnId)
-                return;
-            Leave();
-            bubble.Hide();
-        }
-    }
-
     private void Leave()
     {
         _turn = null;
-        _following?.Cancel();
-        _following = null;
-        _quiet?.Dispose();
-        _quiet = null;
-    }
-
-    public void Dispose()
-    {
-        lock (_gate)
-            Leave();
+        bubble.Hide();
     }
 }

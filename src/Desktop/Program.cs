@@ -37,7 +37,7 @@ var stop = new EmergencyStop(clock, platform.Desktop.ReleaseAll);
 using var drawn = settings.Bubble ? new BubbleThread(platform.Bubble, settings.Accent) : null;
 IBubble bubble = drawn is null ? new NoBubble() : drawn;
 using var http = new HttpClient { BaseAddress = settings.Harness, Timeout = Timeout.InfiniteTimeSpan };
-using var work = new Work(new HarnessLink(http, settings.Agent), bubble, clock);
+var work = new Work(new HarnessLink(http, settings.Agent), bubble, clock);
 stop.Pulled += work.Stopped;
 stop.Pulled += () => Console.Error.WriteLine("The person pulled the emergency stop.");
 using var keyboard = platform.Watch(stop);
@@ -61,6 +61,7 @@ var options = new McpServerOptions
 };
 if (!offLimits.Tools.Contains(WhatIsOpenTool.Name))
     options.DeclareAgent(new AgentSettings { Beside = WhatIsOpenTool.Name });
+options.OnTurnEnded(ended => work.Ended(ended.TurnId));
 await using var server = McpServer.Create(new StdioServerTransport("tks-desktop"), options, serviceProvider: services);
 await server.RunAsync();
 return 0;

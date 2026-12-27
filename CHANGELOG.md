@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0
+
+- **The bubble goes when the harness says that the turn is over** (Linux, where no app shows it). The agent hears it on the connection its tools have, reads no event stream for it, and no longer takes a pause of
+  30 seconds for the end. It needs harness 23.2.0: with an older one the bubble stays after the first task.
+- **The first thing said after the harness was started again is heard.** The voice page went on listening to a session that was gone for up to 25 seconds (Krystal 32.0.3).
+- **The voice page can be talked to without Windows** (`tools/voice-check/run.sh`): a question, a tool, talking over an answer, Mute and Unmute by voice, and a harness that starts again.
+- **The trial talks to the harness over the Agent Client Protocol,** as every surface does.
+
 ## 0.15.0
 
 - **An action names its window, and the agent brings it to the front.** `click`, `open_item`, `right_click`, `scroll`, `type_text` and `press_keys` take `window`, and without it are for the one in front.

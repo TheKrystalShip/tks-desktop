@@ -11,6 +11,7 @@ dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
 tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>. CHECKS_ONLY names one check
 (cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
+tools/voice-check/run.sh                      # talks to the voice page in a browser: a harness, a front, the speech daemon and the model of this machine
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
 
@@ -50,7 +51,7 @@ Shut them down when they are not in use: their memory is the game servers'.
   position up to half a second late, with half-way values in between.
 - `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
-- `src/Desktop/Harness`: the harness's two routes, and `Work`, whether the agent has a task.
+- `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.
 - `src/Desktop/Windows`, `src/Desktop/Linux`: those of each. A new system is a third folder and a line in `Platform`.

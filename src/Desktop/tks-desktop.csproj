@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- An MCP server over stdio, published natively on the system it runs on. What each system does its own way is behind
@@ -35,7 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.8.0" />
+    <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.11.0" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <!-- The loader of Edge's web view alone, linked into the program; the view itself comes with Windows. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" ExcludeAssets="all" GeneratePathProperty="true" />

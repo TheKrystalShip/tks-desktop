@@ -87,53 +87,86 @@ def prove(machine, tasks):
 
 
 class Harness:
-    def __init__(self, address):
+    """The harness, talked to as a client of the Agent Client Protocol, version 2, through tks-acp."""
+
+    def __init__(self, address, acp):
         self.address = address
         for _ in range(120):
             try:
-                agent = json.load(self.ask('GET', '/agents'))['agents'][0]
-                if profile := agent.get('profileHash'):
-                    self.profile = profile
-                    return
+                if json.load(self.ask('GET', '/agents'))['agents'][0].get('profileHash'):
+                    break
             except (urllib.error.URLError, OSError):
                 pass
             time.sleep(0.25)
-        sys.exit('The harness did not read the agent: see harness.log')
+        else:
+            sys.exit('The harness did not read the agent: see harness.log')
+        self.client = subprocess.Popen([acp, '--agent', 'desktop', '--person', 'tester', '--name', 'Tester', '--harness', address],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.sent = 0
+        self.request('initialize', {'protocolVersion': 2, 'capabilities': {}, 'info': {'name': 'trial', 'version': '1'}})
 
-    def ask(self, method, path, body=None):
-        request = urllib.request.Request(self.address + path, json.dumps(body).encode() if body is not None else None, method=method,
-                                         headers={'Content-Type': 'application/json', 'X-Assistant-Agent': 'desktop'})
+    def ask(self, method, path):
+        request = urllib.request.Request(self.address + path, method=method, headers={'X-Assistant-Agent': 'desktop'})
         return urllib.request.urlopen(request, timeout=LONGEST + 60)
+
+    def call(self, method, params):
+        self.sent += 1
+        self.client.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.sent, 'method': method, 'params': params}) + '\n')
+        self.client.stdin.flush()
+        return self.sent
+
+    def request(self, method, params):
+        sent = self.call(method, params)
+        for message in self.messages():
+            if message.get('id') == sent and 'method' not in message:
+                return message['result']
+
+    def messages(self):
+        for line in self.client.stdout:
+            message = json.loads(line)
+            if 'error' in message:
+                sys.exit(f'The harness refused a request: {message["error"]}')
+            yield message
+        sys.exit('The harness ended the connection: see harness.log')
+
+    def begin(self):
+        return self.request('session/new', {'cwd': '/'})['sessionId']
 
     def turn(self, conversation, ask, log):
         """One request of a person, to its end: how it ended, the reply, and how many calls it took."""
-        ended, answer, question, calls = 'cut off', '', '', 0
-        body = {'messageId': uuid.uuid4().hex, 'profileHash': self.profile, 'conversationId': conversation, 'prompt': ask,
-                'person': {'subject': 'tester', 'displayName': 'Tester'}, 'timeZone': 'Europe/Madrid'}
+        texts, calls, running = {}, set(), False
         late = threading.Event()
         halt = threading.Timer(LONGEST, lambda: (late.set(), self.ask('POST', '/halt')))
         halt.start()
         started = time.time()
+        self.call('session/prompt', {'sessionId': conversation, 'prompt': [{'type': 'text', 'text': ask}]})
         try:
-            with self.ask('POST', '/turns', body) as stream:
-                for line in stream:
-                    if not line.startswith(b'data: '):
-                        continue
-                    frame = json.loads(line[6:])
-                    if frame['type'] in ('heartbeat', 'text.delta', 'reasoning.delta', 'thinking.delta'):
-                        continue
-                    log.write(json.dumps({'at': round(time.time() - started, 2), **frame}, ensure_ascii=False) + '\n')
-                    if frame['type'] == 'tool.started':
-                        calls += 1
-                    elif frame['type'] == 'question':
-                        question = ' '.join(q.get('question', '') for q in frame.get('questions', []))
-                    elif frame['type'] == 'turn.final':
-                        ended, answer = 'reply', frame.get('text') or question
-                    elif frame['type'] == 'turn.error':
-                        ended, answer = 'too late' if late.is_set() else 'error', frame.get('message') or frame.get('code') or ''
+            for message in self.messages():
+                if message.get('method') != 'session/update' or message['params']['sessionId'] != conversation:
+                    continue
+                update = message['params']['update']
+                kind = update['sessionUpdate']
+                if kind == 'agent_message_chunk':
+                    texts[update['messageId']] = texts.get(update['messageId'], '') + update['content'].get('text', '')
+                    continue
+                if kind in ('agent_thought', 'agent_thought_chunk'):
+                    continue
+                log.write(json.dumps({'at': round(time.time() - started, 2), **update}, ensure_ascii=False) + '\n')
+                if kind == 'agent_message':
+                    texts[update['messageId']] = ''.join(part.get('text', '') for part in update['content'])
+                elif kind == 'tool_call_update':
+                    calls.add(update['toolCallId'])
+                elif kind == 'state_update' and update['state'] == 'running':
+                    running = True
+                elif kind == 'state_update' and update['state'] == 'idle' and running:
+                    break
         finally:
             halt.cancel()
-        return ended, answer, calls, time.time() - started
+        answer = '\n'.join(text for text in texts.values() if text)
+        log.write(json.dumps({'at': round(time.time() - started, 2), 'answer': answer}, ensure_ascii=False) + '\n')
+        if update.get('stopReason') in ('end_turn', 'max_turn_requests'):
+            return 'reply', answer, len(calls), time.time() - started
+        return 'too late' if late.is_set() else 'error', update.get('error', {}).get('message', ''), len(calls), time.time() - started
 
 
 class Wire:
@@ -183,7 +216,7 @@ def attempt(machine, harness, wire, name, task, folder):
     except ScriptFailed as failed:
         print(f'{name} could not be set up, and is once more. {failed}', flush=True)
         machine.run(machine.reset, '\n'.join(task.get('start', [])))
-    conversation = 'trial-' + uuid.uuid4().hex[:8]
+    conversation = harness.begin()
     # What the person asked before in the same conversation, and what they did themselves since.
     asks = [(task['first']['ask'], task['first'].get('then', [])), (task['ask'], [])] if 'first' in task else [(task['ask'], [])]
     with (folder / 'turn.jsonl').open('w', buffering=1) as log:
@@ -239,7 +272,7 @@ def main():
     pages.Site(int(os.environ['TRIAL_SITE']))
     if asked.prove:
         sys.exit(prove(machine, {n: t for n, t in tasks.items() if 'check' in t}))
-    harness, wire, came = Harness(os.environ['TRIAL_HARNESS']), Wire(asked.folder), []
+    harness, wire, came = Harness(os.environ['TRIAL_HARNESS'], os.environ['TRIAL_ACP']), Wire(asked.folder), []
     try:
         # Each round does every task once, so that a machine that slows down or warms up is spread over all of them.
         for turn in range(1, asked.repeat + 1):

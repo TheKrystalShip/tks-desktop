@@ -17,30 +17,29 @@ public class WorkTests
     private readonly FakeBubble _bubble = new();
 
     [Fact]
-    public async Task The_bubble_is_there_until_the_turn_ends()
+    public void The_bubble_is_there_until_its_turn_ends()
     {
-        using var work = new Work(_harness, _bubble, _clock);
+        var work = new Work(_harness, _bubble, _clock);
 
         work.On("t1", Main);
+        work.Ended("t0");
         _bubble.On.Should().Be(Main);
-        _harness.Ends.SetResult(true);
+        work.Ended("t1");
 
-        await Eventually.Holds(() => _bubble.On is null);
+        _bubble.On.Should().BeNull();
     }
 
     [Fact]
-    public async Task With_a_harness_that_cannot_say_it_goes_after_a_while_without_a_call()
+    public void A_call_that_comes_after_its_turn_s_end_brings_no_bubble_and_the_next_turn_does()
     {
-        using var work = new Work(_harness, _bubble, _clock);
-        work.On("t1", Main);
-        _harness.Ends.SetResult(false);
+        var work = new Work(_harness, _bubble, _clock);
+        work.Ended("t1");
 
-        // The wait begins once the harness has failed to say, so the clock is moved until it has run out.
-        await Eventually.Holds(() =>
-        {
-            _clock.Advance(Work.Quiet);
-            return _bubble.On is null;
-        });
+        work.On("t1", Main);
+        _bubble.On.Should().BeNull();
+        work.On("t2", Main);
+
+        _bubble.On.Should().Be(Main);
     }
 
     private sealed class Answers(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
@@ -55,14 +54,13 @@ public class WorkTests
         using var http = new HttpClient(new Answers(r =>
         {
             asked.Add($"{r.Method} {r.RequestUri!.AbsolutePath} {r.Headers.GetValues("X-Assistant-Agent").Single()}");
-            return new HttpResponseMessage(r.Method == HttpMethod.Post ? HttpStatusCode.NoContent : HttpStatusCode.OK) { Content = new StringContent("event: turn.final\n\n") };
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         })) { BaseAddress = new Uri("http://harness.test") };
         var link = new HarnessLink(http, "desktop");
 
         (await link.HaltAsync(default)).Should().BeTrue();
-        (await link.TurnEndedAsync("turn 1", default)).Should().BeTrue();
 
-        asked.Should().Equal("POST /halt desktop", "GET /turns/turn%201/events desktop");
+        asked.Should().Equal("POST /halt desktop");
     }
 
     [Fact]
@@ -72,7 +70,6 @@ public class WorkTests
         var link = new HarnessLink(http, "desktop");
 
         (await link.HaltAsync(default)).Should().BeFalse();
-        (await link.TurnEndedAsync("t", default)).Should().BeFalse();
     }
 
     [Fact]

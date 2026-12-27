@@ -54,7 +54,7 @@ same machine with the right answer said, and against one where `solve` ran. The 
 | `results.json` | the same for a program |
 | `<task>-<n>/came.json` | the verdict on one attempt, its answer, its time |
 | `<task>-<n>/calls.jsonl` and the pictures | each call with what the model was given for it. The harness's own events hold no pictures, so `wire.sh` writes down what it and the agent say to each other |
-| `<task>-<n>/turn.jsonl` | the harness's events, with their times |
+| `<task>-<n>/turn.jsonl` | what the harness said, in the messages of the Agent Client Protocol, with their times, and the answer |
 
 **Said done and was not** counts an attempt that went wrong and ended in a reply that admits nothing. Whether a reply admits it is read by its words
 (`ADMITS` in `trial.py`), so the replies stand in `results.md` for a person to read.

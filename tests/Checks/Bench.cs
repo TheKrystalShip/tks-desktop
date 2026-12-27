@@ -175,7 +175,6 @@ internal sealed class Bench : IDisposable
         _log.WriteLine(Failed == 0 ? "ALL GOOD" : $"{Failed} FAILED");
         _watch.Dispose();
         Hands.Dispose();
-        Work.Dispose();
         _bubble.Dispose();
         (Desktop as IDisposable)?.Dispose();
         _log.Dispose();
@@ -195,7 +194,7 @@ internal sealed class Bench : IDisposable
     }
 }
 
-/// <summary>A harness whose turns go on until the check ends.</summary>
+/// <summary>A harness that hears every halt.</summary>
 internal sealed class Quiet : IHarnessLink
 {
     public Action OnHalt { get; set; } = () => { };
@@ -204,11 +203,5 @@ internal sealed class Quiet : IHarnessLink
     {
         OnHalt();
         return Task.FromResult(true);
-    }
-
-    public async Task<bool> TurnEndedAsync(string turnId, CancellationToken cancellationToken)
-    {
-        await Task.Delay(Timeout.Infinite, cancellationToken);
-        return true;
     }
 }

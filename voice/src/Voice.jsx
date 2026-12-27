@@ -111,6 +111,8 @@ export function Voice({ client, app }) {
       if (voice.handleEvent(e)) return;
       if (e.type === "turn.started" && e.conversationId === conversationId) follow(e.turnId);
     },
+    // The assistant may have started again meanwhile, and then the session is gone.
+    onResync: voice.refresh,
   });
 
   // The session stands from the start and for as long as the app does: one that ended (the assistant started again) is

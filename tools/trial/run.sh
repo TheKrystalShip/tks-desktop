@@ -6,7 +6,7 @@
 # published harness (HARNESS_BIN, a folder holding tks-assistant), and a model server at Llm__Endpoint with its key in
 # TKS_SUITE_MODEL_KEY_FILE, as the behaviour suites take it.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; repo="$here/../.."; system="${1:?windows or linux}"; shift
+here="$(cd "$(dirname "$0")" && pwd)"; repo="$here/../.."; assistant="${ASSISTANT_REPO:-$repo/../tks-assistant}"; system="${1:?windows or linux}"; shift
 case "$system" in
     windows) vm="${DESKTOP_VM:-$HOME/vm/win10-desktop}"; at=2222; rid=win-x64; port=18192 ;;
     linux) vm="${DESKTOP_VM:-$HOME/vm/arch-i3}"; at=2223; rid=linux-x64; port=18194 ;;
@@ -91,6 +91,9 @@ if [[ -n "$prove" ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"; e
     cd "$bin"; exec ./tks-assistant
 ) >"$out/harness.log" 2>&1 & pids+=($!)
 export TRIAL_HARNESS="http://127.0.0.1:$port"
+# The trial talks to the harness as a client of the Agent Client Protocol does, through this program.
+dotnet publish "$assistant/src/Acp" -c Release -r linux-x64 --self-contained -p:PublishAot=false -p:PublishSingleFile=true -v q -nologo -o "$root/acp"
+export TRIAL_ACP="$root/acp/tks-acp"
 export TRIAL_ABOUT="tks-desktop $version on $system, $(date +%F): $tried"
 # A run that breaks off is recorded too, with the tasks it did.
 failed=0; python3 -Bu "$here/trial.py" "$system" "$out" "$@" || failed=$?
