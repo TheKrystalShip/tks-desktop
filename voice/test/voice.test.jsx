@@ -25,7 +25,6 @@ function assistant() {
     events: ({ onEvent }) => { push = onEvent; onEvent({ type: "hello" }); return new Promise(() => {}); },
     emit: (e) => act(async () => push(e)),
     voice: () => Promise.resolve(null),
-    voiceAlive: () => Promise.resolve(null),
     openVoice: vi.fn((body) => Promise.resolve({ sessionId: "s" + ++sessions, speak: body.speak, conversationId: body.conversationId, commands: [] })),
     closeVoice: vi.fn(() => Promise.resolve(null)),
     utterance: vi.fn(),

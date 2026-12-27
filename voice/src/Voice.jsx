@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, useConversationStream, useHandsFree, useTalkOver, useVoiceSession,
+  applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, usePersonEvents, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
 
 // How often the loudness of the assistant's voice is told while it plays, and how long after a failure to open the session
@@ -103,7 +103,7 @@ export function Voice({ client, app }) {
     }
   };
 
-  useConversationStream({
+  usePersonEvents({
     client,
     clientKey: "local",
     enabled: true,

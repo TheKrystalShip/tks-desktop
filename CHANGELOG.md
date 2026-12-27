@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1
+
+- **Talking goes to the assistant over one connection,** the Agent Client Protocol's, as messages do. The page asks for nothing else and sends no sign that it is there. It needs the harness 24.0.0 and the front
+  6.0.0 beside it. Nothing sounds or looks different.
+
 ## 0.17.0
 
 - **Task Manager shows the assistant as one app,** "TKS Assistant" under Apps, with all it runs within, and *End task* on it ends everything. Its programs were strewn over the background processes.
