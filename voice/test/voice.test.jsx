@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { chatAudio } from "@thekrystalship/krystal-chat";
+import { assistantSays } from "@thekrystalship/krystal-chat/lib/acpSays";
 import { Voice } from "../src/Voice.jsx";
 
 // The microphone is the listener's: what the page hands it is what is under test, and a test speaks through it.
@@ -29,8 +30,8 @@ function assistant() {
     closeVoice: vi.fn(() => Promise.resolve(null)),
     utterance: vi.fn(),
     say: vi.fn(() => Promise.resolve(new Blob(["sound"]))),
-    follow: vi.fn((id, { onEvent }) => new Promise((done) => { turns.set(id, { onEvent, done }); })),
-    turn: (id, ...frames) => act(async () => { const t = turns.get(id); frames.forEach(t.onEvent); t.done(); }),
+    follow: vi.fn((id, { onMessage }) => new Promise((done) => { turns.set(id, { onMessage, done }); })),
+    turn: (id, ...said) => act(async () => { const t = turns.get(id); said.forEach(t.onMessage); t.done(); }),
   };
 }
 
@@ -146,10 +147,11 @@ it("says aloud what a screen would have shown: a question and its choices, and a
   const { conversationId } = client.openVoice.mock.calls[0][0];
 
   await client.emit({ type: "turn.started", turnId: "t1", conversationId });
-  await client.turn("t1", { type: "question", questions: [{ question: "Which letter?", options: [{ label: "The first" }, { label: "The second" }] }] }, { type: "turn.final", text: "" });
+  const says = assistantSays("t1");
+  await client.turn("t1", says.questioned("q", [{ question: "Which letter?", options: [{ label: "The first" }, { label: "The second" }] }]), says.ended());
   await waitFor(() => expect(client.say).toHaveBeenCalledWith("Which letter? The first, or The second", expect.anything()));
 
   await client.emit({ type: "turn.started", turnId: "t2", conversationId });
-  await client.turn("t2", { type: "turn.error", code: "assistant_failed", message: "no" });
+  await client.turn("t2", assistantSays("t2").broke("assistant_failed", "no"));
   await waitFor(() => expect(client.say).toHaveBeenLastCalledWith(expect.stringContaining("something went wrong"), expect.anything()));
 });

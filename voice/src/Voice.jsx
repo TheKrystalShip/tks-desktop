@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  armAudio, chatAudio, chatUid, createSpokenReply, useConversationStream, useHandsFree, useTalkOver, useVoiceSession,
+  applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, useConversationStream, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
 
 // How often the loudness of the assistant's voice is told while it plays, and how long after a failure to open the session
@@ -82,17 +82,21 @@ export function Voice({ client, app }) {
     const reply = createSpokenReply({ onIdle: () => { if (spoken.current === reply) setSaying(false); } });
     spoken.current = reply;
     let heard = false;
-    let question = "";
+    // The turn as the chat reads one: its answer, and what it asks beside it.
+    let messages = /** @type {any[]} */ ([{ role: "assistant", content: "" }]);
     try {
       await client.follow(turnId, {
         signal: mine.signal,
-        onEvent: (e) => {
-          if (e.type === "audio.delta") { heard = true; setSaying(true); reply.push(e); }
-          else if (e.type === "question") question = spokenQuestion(e.questions);
-          else if (e.type === "turn.final") answer.current = e.text || question;
-          else if (e.type === "turn.error" && e.code !== "cancelled") { log("A turn failed: " + e.message); say(FAILED); }
+        onMessage: (message) => {
+          const sound = soundOf(message);
+          if (sound) { heard = true; setSaying(true); reply.push(sound); }
+          else messages = applyMessage(messages, message);
         },
       });
+      const said = messages.find((m) => m.role === "assistant");
+      if (said.error || said.ended === "cutoff") { log("A turn failed: " + said.errorText); say(FAILED); return; }
+      const question = spokenQuestion(messages.filter((m) => m.role === "question").flatMap((m) => m.questions));
+      answer.current = said.content || question;
       if (!heard && question) say(question);
     } catch (e) {
       if (!mine.signal.aborted) log("A turn could not be followed: " + e.message);
