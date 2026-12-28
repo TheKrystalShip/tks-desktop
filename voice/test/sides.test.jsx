@@ -92,17 +92,37 @@ it("is seen through while the mouse is on a side", () => {
 });
 
 it("shows the words as they are spoken, after those said before, and nothing of a sound that was no word", () => {
+  const open = () => !!document.querySelector(".side--you .side__words--open");
   tell(() => exchange.hearing("Tell Marta"));
-  expect(screen.getByText("Tell Marta").className).toContain("side__words--open");
+  expect([side("you"), open()]).toEqual(["Tell Marta", true]);
   tell(() => exchange.heard("Tell Marta that Saturday works", true, "anew"));
   tell(() => exchange.hearing("and put it"));
-  expect(screen.getByText("Tell Marta that Saturday works and put it")).toBeTruthy();
+  expect(side("you")).toBe("Tell Marta that Saturday works and put it");
   tell(() => exchange.hearing(""));
-  expect(screen.getByText("Tell Marta that Saturday works")).toBeTruthy();
+  expect(side("you")).toBe("Tell Marta that Saturday works");
   tell(() => exchange.heard("and put it in my calendar.", false, "more"));
-  expect(screen.getByText("Tell Marta that Saturday works and put it in my calendar.").className).not.toContain("side__words--open");
+  expect([side("you"), open()]).toEqual(["Tell Marta that Saturday works and put it in my calendar.", false]);
 
   tell(() => { exchange.unheard(); exchange.hearing("hm"); });
   tell(() => exchange.hearing(""));
   expect(document.querySelector(".side--you")).toBeNull();
+});
+
+it("shows a word plainly once two readings in a row have it, and quietly again when a later one does not", () => {
+  const unsure = () => [...document.querySelectorAll(".side--you .side__word--unsure")].map((e) => e.textContent).join(" ");
+  tell(() => exchange.hearing("Tell Mark"));
+  expect(unsure()).toBe("Tell Mark");
+  tell(() => exchange.hearing("Tell Marta that."));
+  expect(unsure()).toBe("Marta that.");
+  tell(() => exchange.hearing("tell Marta that Saturday works"));
+  expect(unsure()).toBe("Saturday works");
+  tell(() => exchange.hearing("Tell Martin that Saturday works"));
+  expect(unsure()).toBe("Martin that Saturday works");
+
+  tell(() => exchange.heard("Tell Marta that Saturday works", true, "anew"));
+  expect(unsure()).toBe("");
+  tell(() => exchange.hearing("and put"));
+  expect(unsure()).toBe("and put");
+  tell(() => exchange.heard("and put it in my calendar.", false, "more"));
+  expect(unsure()).toBe("");
 });

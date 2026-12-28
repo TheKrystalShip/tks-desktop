@@ -48,6 +48,7 @@ body {
 .side__words {
   display: -webkit-box;
   margin: 0;
+  color: var(--fg-1);
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -61,10 +62,11 @@ body {
   max-height: 80px;
 }
 
-.side__words--open {
-  color: var(--fg-2);
-  font-style: italic;
-}
+.side__words--open { font-style: italic; }
+
+/* A word turns from quiet to plain once it is certain. */
+.side__word { transition: color var(--d-base) var(--ease-out); }
+.side__word--unsure { color: var(--fg-2); }
 
 .side__line {
   display: flex;
@@ -139,6 +141,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .side,
+  .side__word,
   .exchange {
     animation: none;
     transition: none;

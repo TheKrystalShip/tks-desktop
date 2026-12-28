@@ -15,6 +15,7 @@ const ALONE_MS = 6000;
  * @typedef {object} Exchange
  * @property {string} you what the person says or has just said, "" for nothing
  * @property {boolean} open they may still go on
+ * @property {number} sure how many of those words, from the first, are certain
  * @property {string} say the sentence that is being said
  * @property {{ label: string, at: string } | null} step what the assistant does now, and the window it named for it
  * @property {{ content: string, status: string }[]} parts the assistant's own list of what is to do in this job
@@ -25,7 +26,18 @@ const ALONE_MS = 6000;
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, say: "", step: null, parts: [], working: false, end: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", step: null, parts: [], working: false, end: null, asked: "", answer: "" });
+
+/** The words of a text, as they are drawn. */
+const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
+// A capital or a full stop says how far the recogniser thinks the sentence goes, and not which word it is.
+const plain = (/** @type {string} */ word) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** How many words two readings begin with alike. */
+const alike = (/** @type {string[]} */ a, /** @type {string[]} */ b) => {
+  let n = 0;
+  while (n < a.length && n < b.length && plain(a[n]) === plain(b[n])) n++;
+  return n;
+};
 
 const done = (parts) => parts.filter((p) => p.status === "completed").length;
 
@@ -39,6 +51,9 @@ function createExchange() {
   let wholeAt = 0;
   // What the person had said when they went on: what is heard next follows it.
   let before = "";
+  // The reading before this one, of what is being said now.
+  /** @type {string[]} */
+  let read = [];
   // What was heard gives way once there is something on the other side, but not before it could be read.
   const giveWay = () => {
     if (!store.getState().you || store.getState().open) return;
@@ -57,27 +72,32 @@ function createExchange() {
       // A word more to a request at work is told alone, though it goes on a sentence that stands here.
       const you = before && !words.startsWith(before) ? `${before} ${words}` : words;
       before = open ? you : "";
+      read = [];
       if (!open) wholeAt = Date.now();
       const { asked } = store.getState();
-      set({ you, open, end: null, ...(asks ? { asked: asks === "anew" || words.startsWith(asked) ? words : `${asked} ${words}` } : {}) });
+      set({ you, open, sure: wordsOf(you).length, end: null, ...(asks ? { asked: asks === "anew" || words.startsWith(asked) ? words : `${asked} ${words}` } : {}) });
       if (!open) later("you", ALONE_MS, () => { if (!store.getState().working) set({ you: "" }); });
     },
     /**
-     * What the person says at this moment, as far as it is read: it may still change, and `heard` tells what it came to.
+     * What the person says at this moment, as far as it is read: it may still change, and `heard` tells what it came to. A word is
+     * certain once two readings in a row have it, since the recogniser guesses how an unfinished sentence ends and seldom twice alike.
      * @param {string} words "" when nothing came of it
      */
     hearing(words) {
       if (!words && !store.getState().open) return;
       never("you");
       const you = [before, words].filter(Boolean).join(" ");
-      set({ you, open: !!you, ...(words ? { end: null } : {}) });
+      const now = wordsOf(words);
+      const sure = wordsOf(before).length + alike(read, now);
+      read = now;
+      set({ you, sure, open: !!you, ...(words ? { end: null } : {}) });
     },
     /** What stands as said is whole: nothing more comes of it. */
     settled() {
       if (store.getState().open) this.heard(store.getState().you, false);
     },
     /** It was no word for the assistant. */
-    unheard() { never("you"); before = ""; set({ you: "", open: false }); },
+    unheard() { never("you"); before = ""; read = []; set({ you: "", open: false }); },
 
     /** The assistant begins to work on what was said last. */
     begins() {
@@ -111,6 +131,7 @@ function createExchange() {
     stopped() {
       never("say");
       before = "";
+      read = [];
       const { working, parts } = store.getState();
       if (!working) { set({ say: "" }); return; }
       const words = parts.length ? `Stopped, ${done(parts)} of ${parts.length} done` : "Stopped";
@@ -121,4 +142,4 @@ function createExchange() {
   });
 }
 
-export { createExchange, READ_MS, END_MS, SAID_MS, ALONE_MS };
+export { createExchange, wordsOf, READ_MS, END_MS, SAID_MS, ALONE_MS };

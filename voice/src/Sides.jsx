@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Icon, Kbd, SegmentBar, Spinner, TaskList, useResolvedTheme, useStore } from "@thekrystalship/krystal";
 import { renderMarkdown } from "@thekrystalship/krystal-chat";
+import { wordsOf } from "./exchange.js";
 import "./sides.css";
 
 // How long the card stays once the mouse is on neither the bubble nor the card, in milliseconds: the way between them.
@@ -74,7 +75,9 @@ export function Sides({ exchange, app, muted, hidden = false }) {
     <main className={"sides" + (over === "side" ? " sides--through" : "")}>
       <span ref={accent} className="sides__accent" />
       {you && !showsCard && (
-        <div ref={left} className="side side--you"><p className={"side__words" + (now.open ? " side__words--open" : "")}>{you}</p></div>
+        <div ref={left} className="side side--you"><p className={"side__words" + (now.open ? " side__words--open" : "")}>
+          <span>{wordsOf(you).map((word, i) => <React.Fragment key={i}>{i > 0 && " "}<span className={i < now.sure ? "side__word" : "side__word side__word--unsure"}>{word}</span></React.Fragment>)}</span>
+        </p></div>
       )}
       {(end || says || step) && !showsCard && (
         <div ref={right} className="side side--it">

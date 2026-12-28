@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- **A word turns white once it is certain,** while the person still speaks: two readings in a row have it. Until then it is gray, and it is gray again when a later reading does not have it. All of them are in italics until the sentence is whole.
+- **What was said and what is answered is white,** as it was drawn. Both were gray.
+
 ## 0.21.0
 
 - **What was said is understood sooner.** A sentence is read at its first quiet and not once the silence has lasted, the recogniser keeps its working memory between readings, and the words that show while the person speaks are read in about two
