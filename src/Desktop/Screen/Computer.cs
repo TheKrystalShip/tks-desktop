@@ -8,7 +8,8 @@ namespace TheKrystalShip.Desktop.Screen;
 /// <param name="Front">The window with the focus, null when none has it but the desktop.</param>
 /// <param name="Windows">The open windows, the front one first.</param>
 /// <param name="Covered">Those of them that stand on the screen behind others.</param>
-public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> Windows, IReadOnlySet<nint> Covered)
+/// <param name="Monitors">The computer's monitors.</param>
+public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> Windows, IReadOnlySet<nint> Covered, IReadOnlyList<MonitorInfo> Monitors)
 {
     /// <summary>The most windows that are told of at once, and the most characters of a title.</summary>
     private const int Most = 10, LongestTitle = 60;
@@ -20,7 +21,7 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
     {
         var windows = desktop.Windows();
         var front = desktop.Focused() is { Shell: false } focused ? focused : null;
-        return new ComputerState(front, windows, windows.Where((w, i) => !w.Minimized && w.Id != front?.Id && IsCovered(w, windows.Take(i))).Select(w => w.Id).ToHashSet());
+        return new ComputerState(front, windows, windows.Where((w, i) => !w.Minimized && w.Id != front?.Id && IsCovered(w, windows.Take(i))).Select(w => w.Id).ToHashSet(), desktop.Monitors());
     }
 
     // A window of which no more than an edge looks out is one a person does not see.
@@ -61,16 +62,22 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
         return $"'{(title.Length > LongestTitle ? title[..LongestTitle] + "…" : title)}' ({window.Program})";
     }
 
+    // Which monitor it stands on, where there is more than one.
+    private string On(WindowInfo window) =>
+        Monitors.Count > 1 && Monitors.FirstOrDefault(m => m.Bounds.Contains(window.Bounds.X + window.Bounds.Width / 2, window.Bounds.Y + window.Bounds.Height / 2)) is { } on ? $", on monitor {on.Number}" : "";
+
     /// <summary>What the model reads of it beside a person's message.</summary>
     public string Beside()
     {
-        var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}.");
+        var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}{On(Front)}.");
         var others = Windows.Where(w => w.Id != Front?.Id).ToList();
         if (others.Count > 0)
-            text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? ", out of sight" : Covered.Contains(w.Id) ? ", behind another window" : "")))
+            text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? ", out of sight" : Covered.Contains(w.Id) ? $"{On(w)}, behind another window" : On(w))))
                 .Append(others.Count > Most ? $"; and {others.Count - Most} more." : ".");
         else
             text.Append(Front is null ? " Nothing is open." : "\nNothing else is open.");
+        if (Monitors.Count > 1)
+            text.Append('\n').Append(Places.Told(Monitors));
         return text.Append("\n</computer>").ToString();
     }
 

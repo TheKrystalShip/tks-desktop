@@ -55,7 +55,7 @@ internal static class WindowsChecks
             await b.See("explorer", b.Hands.SwitchAsync(call, "explorer", default));
             await b.See("open-selected", b.Hands.PressAsync(call, "Enter", null, default));
             b.Say(b.Desktop.Focused()?.Title.Contains("double-click-me") == true, $"Enter opens the selected file (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("pointer", async () =>
@@ -70,7 +70,7 @@ internal static class WindowsChecks
             await b.See("desktop-2", b.Hands.LookAtMonitorAsync(call, 1, default));
             await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 2, "Double-clicked.", null, default));
             b.Say(b.Desktop.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close-bin", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-bin", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("settings and switching", async () =>
@@ -86,7 +86,7 @@ internal static class WindowsChecks
             b.Say(b.Desktop.Focused()?.Title == "Settings", "and the other again, without a click between");
             await PowerShell("(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }");
             b.Computer("In front: 'Settings'", "notepad)");
-            var closed = await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            var closed = await b.See("close-settings", b.Hands.CloseAsync(call, null, default));
             b.Say(closed.Content.Contains("'Settings' (applicationframehost) was closed."), "a window that an action closed is told");
         });
 
@@ -99,14 +99,14 @@ internal static class WindowsChecks
             foreach (var key in (string[])["Clear", "Three", "Seven", "Multiply by", "Four", "Eight", "Equals"])
                 calculator = await b.See(key, b.Hands.ClickAsync(call, key, null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(calculator.Content.Contains("Display is 1,776"), "keys clicked by name work out 37 times 48");
-            await b.See("close-calculator", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-calculator", b.Hands.CloseAsync(call, null, default));
 
             await b.See("files", b.Hands.OpenAsync(call, "File Explorer", default));
             var once = await b.See("select-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(once.Content.Contains("selected, and not opened"), "one click on a folder says it was not opened");
             await b.See("open-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 2, "Double-clicked.", null, default));
             b.Say(b.Desktop.Focused()?.Title == "Documents", $"a double click by name opens it (in front: {b.Desktop.Focused()?.Title})");
-            await b.See("close-files", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-files", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("bin", async () =>
@@ -197,7 +197,7 @@ internal static class WindowsChecks
                 b.Say(shown.Pictures.Count == 1 && Names(shown) == Names(again), $"{page} is shown as it still is a second and a half later");
             }
 
-            await b.See("close-settings", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-settings", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("loading", async () =>
@@ -264,7 +264,7 @@ internal static class WindowsChecks
 
             b.Say(took["moving"] < took["still"] * 1.5, $"ten clicks take about as long beside a moving picture, {took["moving"]} ms, as on a still page, {took["still"]} ms");
             var last = b.Ask();
-            await b.See("close-pages", b.Hands.PressAsync(last, "Alt+F4", null, default));
+            await b.See("close-pages", b.Hands.CloseAsync(last, null, default));
         });
 
         await b.Check("scrolling", async () =>
@@ -294,7 +294,7 @@ internal static class WindowsChecks
                     b.Say(share is > 0.6 and <= 1, $"{name}, {turn}: one page goes on by {share:0.00} of what shows, in {watch.ElapsedMilliseconds} ms");
                 }
 
-                await b.See("close-" + name, b.Hands.PressAsync(call, "Alt+F4", null, default));
+                await b.See("close-" + name, b.Hands.CloseAsync(call, null, default));
             }
 
             var text = Path.Combine(b.Folder, "long.txt");
@@ -305,7 +305,7 @@ internal static class WindowsChecks
             for (var i = 0; i < 20 && !said.Contains("nothing further") && !said.Contains("Nothing scrolls"); i++)
                 said = (await b.See($"text-{i}", b.Hands.ScrollAsync(last, "down", null, default))).Content;
             b.Say(said.Contains("nothing further") || said.Contains("Nothing scrolls"), $"a text is read to its end, which is said: {said}");
-            await b.See("close-text", b.Hands.PressAsync(last, "Alt+F4", null, default));
+            await b.See("close-text", b.Hands.CloseAsync(last, null, default));
         });
 
         await b.Check("renaming", async () =>
@@ -322,7 +322,7 @@ internal static class WindowsChecks
                 b.Say(Directory.Exists(Path.Combine(folder, name)), $"a new folder takes its name, typed into {field ?? "no field by name"}: {string.Join(", ", Directory.GetDirectories(folder).Select(Path.GetFileName))}");
             }
 
-            await b.See("close-folder", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-folder", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("typing", async () =>
@@ -356,7 +356,7 @@ internal static class WindowsChecks
                 b.Say(cut.Content.Contains("which now holds \"25/1\""), "a field that made something else of it is quoted");
                 var secret = await b.See("secret", b.Hands.TypeAsync(call, "harbour", "Secret", null, null, default));
                 b.Say(secret.Content.StartsWith("Typed it into 'Secret'. ", StringComparison.Ordinal), "a password is not doubted, and not told");
-                await b.See("close-typing", b.Hands.PressAsync(call, "Alt+F4", null, default));
+                await b.See("close-typing", b.Hands.CloseAsync(call, null, default));
             }
         });
 
@@ -386,7 +386,72 @@ internal static class WindowsChecks
             await b.Hands.PressAsync(call, "Ctrl+C", null, default);
             var letter = (await PowerShell("Get-Clipboard -Raw")).TrimEnd().ReplaceLineEndings("\n");
             b.Say(letter == $"{first}\n{wrapped}\n{line}\n{last}" && typed.Content.Contains(", below 'word 0 "), $"and below a line that is shown as several: {letter.Replace(wrapped, "...").ReplaceLineEndings("|")}");
-            await b.See("close-page", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            await b.See("close-page", b.Hands.CloseAsync(call, null, default));
+        });
+
+        await b.Check("arranging", async () =>
+        {
+            // A program of each kind: Windows' own frame, one that draws its own, and a store app.
+            foreach (var program in (string[])["Notepad", "File Explorer", "Microsoft Edge", "Settings"])
+            {
+                var call = b.Ask();
+                await b.See("arrange-" + program, b.Hands.OpenAsync(call, program, default));
+                await Task.Delay(1500);
+                var id = b.Desktop.Focused()!.Id;
+                WindowInfo It() => b.Desktop.Windows().First(w => w.Id == id);
+                MonitorInfo On() => b.Desktop.Monitors().First(m => m.Bounds.Contains(It().Bounds.X + It().Bounds.Width / 2, It().Bounds.Y + It().Bounds.Height / 2));
+                static bool Is(Area a, Area c) => Math.Abs(a.X - c.X) <= 2 && Math.Abs(a.Y - c.Y) <= 2 && Math.Abs(a.Width - c.Width) <= 2 && Math.Abs(a.Height - c.Height) <= 2;
+                foreach (var place in (string[])["left", "bottom right", "maximized", "right", "restored", "minimized", "top"])
+                {
+                    var came = await b.See($"{program}-{place}", b.Hands.ArrangeAsync(call, place, null, place == "minimized" || It().Minimized ? It().Title : null, default));
+                    var stands = It();
+                    var good = Places.Read(place) switch
+                    {
+                        Place.Minimized => stands.Minimized,
+                        Place.Maximized => stands.Maximized,
+                        Place.Restored => !stands.Maximized && !stands.Minimized,
+                        { } part => Is(stands.Bounds, Places.Part(part, On().Room)!.Value) || came.Content.Contains("does not go that small"),
+                        _ => false,
+                    };
+                    b.Say(good, $"{program}: {place} ({stands.Bounds}, {came.Content.Split('\n')[0]})");
+                }
+
+                if (b.Desktop.Monitors().Count > 1)
+                {
+                    foreach (var fills in (bool[])[false, true])
+                    {
+                        if (fills)
+                            await b.See($"{program}-fills", b.Hands.ArrangeAsync(call, "maximized", null, null, default));
+                        foreach (var _ in (int[])[1, 2])
+                        {
+                            var from = On().Number;
+                            var came = await b.See($"{program}-other-{fills}-{from}", b.Hands.ArrangeAsync(call, null, "other", null, default));
+                            var (bounds, room) = (It().Bounds, On().Room);
+                            b.Say(On().Number != from && It().Maximized == fills && (fills || Is(bounds, Places.Middle(bounds, room)) && bounds.Within(room) == bounds),
+                                $"{program}: from monitor {from} to the other{(fills ? ", maximized" : ", in its middle")} ({bounds} in {room}, {came.Content.Split('\n')[0]})");
+                        }
+                    }
+                }
+                else
+                {
+                    b.Note("one monitor alone: moving between two was not tried");
+                }
+
+                await b.See($"{program}-close", b.Hands.CloseAsync(call, null, default));
+                b.Say(b.Desktop.Windows().All(w => w.Id != id), $"{program}: closed");
+            }
+
+            // A question open before a window is what is closed, and the window under it stays.
+            var last = b.Ask();
+            await b.See("asks", b.Hands.OpenAsync(last, "Notepad", default));
+            await b.See("asks-type", b.Hands.TypeAsync(last, "not saved", null, null, null, default));
+            var asked = await b.See("asks-close", b.Hands.CloseAsync(last, null, default));
+            b.Say(asked.Content.Contains("still open") && b.Desktop.Focused()?.Class == "#32770", $"a program that asks whether to save stays open, and its question is shown ({asked.Content.Split('\n')[0]})");
+            var pressed = await b.See("asks-chord", b.Hands.PressAsync(last, "Alt+F4", null, default));
+            b.Say(pressed.IsError && b.Desktop.Focused()?.Class == "#32770", "Alt+F4 is not pressed");
+            var put = await b.See("asks-minimized", b.Hands.ArrangeAsync(last, "minimized", null, null, default));
+            b.Say(b.Desktop.Windows().Any(w => w.Program == "notepad" && w.Minimized), $"a dialog is minimized with its window ({put.Content.Split('\n')[0]})");
+            await PowerShell("Stop-Process -Name notepad -Force");
         });
 
         await b.Check("off limits", async () =>

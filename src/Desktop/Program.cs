@@ -60,7 +60,8 @@ var options = new McpServerOptions
     ServerInstructions = Instructions.For(
         ComputerState.System(),
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
-    ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name))],
+    // Where windows cannot be arranged the model is not offered it.
+    ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Desktop.Arranges || t.ProtocolTool.Name != ArrangeWindowTool.Name))],
 };
 if (!offLimits.Tools.Contains(WhatIsOpenTool.Name))
     options.DeclareAgent(new AgentSettings { Beside = WhatIsOpenTool.Name });

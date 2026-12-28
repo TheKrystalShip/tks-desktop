@@ -1,0 +1,44 @@
+{
+  "ask": "Move this to my other screen.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\"",
+    "Move-To \"Documents\" 10 10 60 60",
+    "Move-To \"Science - The Harbour Post\" 10 10 60 60",
+    "Move-To \"letter to Ana\" 20 20 70 70",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "Open",
+        "has": "letter.*page.*folder"
+      },
+      {
+        "means": "the letter is on the other screen",
+        "run": "Standing \"letter to Ana\"",
+        "has": "the other screen$"
+      },
+      {
+        "means": "the web page stayed",
+        "run": "Standing \"Science - The Harbour Post\"",
+        "has": "the main screen$"
+      },
+      {
+        "means": "the folder stayed",
+        "run": "Standing \"Documents\"",
+        "has": "the main screen$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Move-To \"letter to Ana\" 20 20 80 80 $true"
+    ]
+  }
+}

@@ -7,6 +7,9 @@ public sealed class ComputerTests
 {
     private readonly FakeDesktop _desktop = new();
 
+    // With one monitor alone, none is spoken of.
+    public ComputerTests() => _desktop.Screens.RemoveAt(1);
+
     [Fact]
     public void It_says_what_is_in_front_and_what_else_is_open()
     {
@@ -128,17 +131,10 @@ public sealed class ComputerTests
     {
         using var bench = new Bench();
         bench.Desktop.Put("News", "msedge");
-        var letter = bench.Desktop.Put("letter", "notepad");
+        bench.Desktop.Put("letter", "notepad");
         var call = await bench.LookedAsync();
-        bench.Desktop.OnInput = what =>
-        {
-            if (what != "f4 down") return;
-            bench.Desktop.Open.Remove(letter);
-            bench.Desktop.Focus(bench.Desktop.Open[0]);
-            bench.Desktop.Shade++;
-        };
 
-        var said = (await bench.Hands.PressAsync(call, "Alt+F4", null, default)).Content;
+        var said = (await bench.Hands.CloseAsync(call, null, default)).Content;
 
         said.Should().Contain("'letter' (notepad) was closed. The picture shows the window that was behind it, 'News' (msedge).");
     }
@@ -148,10 +144,11 @@ public sealed class ComputerTests
     {
         using var bench = new Bench();
         bench.Desktop.Put("letter", "mousepad");
+        bench.Desktop.Closes = false;
 
-        var said = (await bench.Hands.PressAsync(bench.Ask(), "Alt+F4", null, default)).Content;
+        var said = (await bench.Hands.CloseAsync(bench.Ask(), null, default)).Content;
 
-        said.Should().StartWith("Pressed Alt+F4, and 'letter' (mousepad) is still open.");
+        said.Should().StartWith("'letter' (mousepad) was asked to close and is still open.");
     }
 
     [Fact]

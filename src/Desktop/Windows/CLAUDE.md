@@ -7,6 +7,9 @@ machine.
   person's and can pull the stop. An unmarked click on the bubble mutes the microphone (`App/BubbleMouse.cs`).
 - **What has to come to the front goes through `ToFront`, or calls `MayComeForward` first.** Without that Windows refuses with no error, and the new window
   stays behind.
+- **A window is closed by `WM_SYSCOMMAND` and never by `WM_CLOSE`.** With a question open before it a window takes no notice of the first, and the second ends it
+  under the question.
+- **A window's rectangle has an invisible border, and `WindowInfo.Bounds` is without it.** `Put` adds it back.
 - **`RecycleBin` knows Windows' questions by the numbers of their texts in `shell32.dll`.** Add a question by its number and
   never by its words, which change with the language. The plain question is refused unless its text is known to mean the bin.
 

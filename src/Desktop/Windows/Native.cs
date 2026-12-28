@@ -58,6 +58,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial int ShowWindowAsync(nint window, int how);
     [LibraryImport("user32")] public static partial int IsWindowVisible(nint window);
     [LibraryImport("user32")] public static partial int IsIconic(nint window);
+    [LibraryImport("user32")] public static partial int IsZoomed(nint window);
     [LibraryImport("user32")] public static partial int GetWindowTextLengthW(nint window);
     [LibraryImport("user32")] public static partial int GetWindowTextW(nint window, char* text, int length);
     [LibraryImport("user32")] public static partial int GetClassNameW(nint window, char* text, int length);
@@ -89,6 +90,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial int GetMessageW(out Message message, nint window, uint from, uint to);
     [LibraryImport("user32")] public static partial int PeekMessageW(out Message message, nint window, uint from, uint to, uint remove);
     [LibraryImport("user32")] public static partial nint DispatchMessageW(in Message message);
+    [LibraryImport("user32")] public static partial int PostMessageW(nint window, uint message, nuint w, nint l);
     [LibraryImport("user32")] public static partial int PostThreadMessageW(uint thread, uint message, nuint w, nint l);
     [LibraryImport("kernel32")] public static partial uint GetCurrentThreadId();
     [LibraryImport("user32", SetLastError = true)] public static partial int RegisterRawInputDevices(RawDevice* devices, uint count, uint size);

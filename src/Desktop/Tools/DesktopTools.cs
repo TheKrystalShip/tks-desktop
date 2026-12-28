@@ -39,8 +39,16 @@ public sealed record TypeArgs(
     [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
 
 public sealed record KeysArgs(
-    [property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+F4.")] string Keys,
+    [property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+Left.")] string Keys,
     [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+
+public sealed record ArrangeArgs(
+    [property: Description("Where it goes: " + Places.Names + ".")] string? Place = null,
+    [property: Description("The monitor it goes to: left, right, other, main or its number. Leave it out to stay on the one it is on.")] string? Monitor = null,
+    [property: Description("The window, by its title, a part of it or its program's name. Leave it out for the one in front.")] string? Window = null);
+
+public sealed record CloseArgs(
+    [property: Description("The window, by its title, a part of it or its program's name. Leave it out for the one in front.")] string? Window = null);
 
 public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.")] int Seconds);
 
@@ -55,6 +63,8 @@ public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.
 [JsonSerializable(typeof(ScrollArgs))]
 [JsonSerializable(typeof(TypeArgs))]
 [JsonSerializable(typeof(KeysArgs))]
+[JsonSerializable(typeof(ArrangeArgs))]
+[JsonSerializable(typeof(CloseArgs))]
 [JsonSerializable(typeof(WaitArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
@@ -168,7 +178,25 @@ internal sealed partial class PressKeysTool : AgentTool<KeysArgs>
         await context.Operator().PressAsync(context.Call, args.Keys, args.Window, context.CancellationToken);
 }
 
-[AgentTool("wait", ToolClass.Read, Parallel = false, Repeatable = true, Order = 14, Title = "Wait {seconds} s")]
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 14, Title = "Arrange a window")]
+[Description("Minimizes, maximizes or restores a window, puts it in a half or a quarter of the screen, or moves it to another monitor. It stays open.")]
+internal sealed partial class ArrangeWindowTool : AgentTool<ArrangeArgs>
+{
+    public const string Name = "arrange_window";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(ArrangeArgs args, ToolContext context) =>
+        await context.Operator().ArrangeAsync(context.Call, args.Place, args.Monitor, args.Window, context.CancellationToken);
+}
+
+[AgentTool("close_window", ToolClass.Write, Parallel = false, Replay = false, Order = 15, Title = "Close a window")]
+[Description("Closes a window, only when the person asked to close it.")]
+internal sealed partial class CloseWindowTool : AgentTool<CloseArgs>
+{
+    protected override async ValueTask<ToolOutcome> RunAsync(CloseArgs args, ToolContext context) =>
+        await context.Operator().CloseAsync(context.Call, args.Window, context.CancellationToken);
+}
+
+[AgentTool("wait", ToolClass.Read, Parallel = false, Repeatable = true, Order = 16, Title = "Wait {seconds} s")]
 [Description("Waits for something slow to finish, then shows you the screen.")]
 internal sealed partial class WaitTool : AgentTool<WaitArgs>
 {

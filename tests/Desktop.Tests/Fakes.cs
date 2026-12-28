@@ -178,6 +178,70 @@ internal sealed class FakeDesktop : IDesktop
         if (Brings) _focused = window;
     }
 
+    /// <summary>Whether a window that is asked to close does.</summary>
+    public bool Closes { get; set; } = true;
+
+    public void Close(WindowInfo window)
+    {
+        Did($"close {window.Title}");
+        if (!Closes) return;
+        Open.RemoveAll(w => w.Id == window.Id);
+        if (_focused?.Id == window.Id) _focused = LeavesEmpty ? null : Open.FirstOrDefault(w => !w.Minimized);
+        Shade++;
+    }
+
+    /// <summary>Whether nothing comes to the front as the window there goes.</summary>
+    public bool LeavesEmpty { get; set; }
+
+    public bool Arranges { get; set; } = true;
+
+    /// <summary>What a program makes of the area its window is given: a least size, or another size on another monitor.</summary>
+    public Func<Area, Area> Takes { get; set; } = area => area;
+
+    /// <summary>How a window that is minimized or maximized stood before.</summary>
+    private readonly Dictionary<nint, WindowInfo> _before = [];
+
+    public void Stand(WindowInfo window, Standing how)
+    {
+        Did($"{how} {window.Title}".ToLowerInvariant());
+        var now = Open.First(w => w.Id == window.Id);
+        if (how == Standing.Restored)
+        {
+            Change(_before.Remove(window.Id, out var was) ? was : now);
+            if (Open.First(w => w.Id == window.Id) is { Maximized: true } still) _before[window.Id] = still with { Maximized = false, Bounds = Own(still) };
+            return;
+        }
+
+        if (how == Standing.Minimized && now.KeepsSize)
+        {
+            // A dialog, which goes with the window it belongs to.
+            Open.RemoveAll(w => w.Id == window.Id);
+            _focused = null;
+            Shade++;
+            return;
+        }
+
+        _before[window.Id] = now;
+        var on = Screens.First(m => m.Bounds.Contains(now.Bounds.X + now.Bounds.Width / 2, now.Bounds.Y + now.Bounds.Height / 2));
+        Change(how == Standing.Minimized ? now with { Minimized = true } : now with { Maximized = true, Bounds = on.Room });
+        if (how == Standing.Minimized && _focused?.Id == window.Id) _focused = LeavesEmpty ? null : Open.FirstOrDefault(w => !w.Minimized);
+    }
+
+    private static Area Own(WindowInfo window) => window.Bounds with { Width = 400, Height = 200 };
+
+    public void Put(WindowInfo window, Area area)
+    {
+        Did($"put {window.Title} {area.X},{area.Y} {area.Width}x{area.Height}");
+        Change(Open.First(w => w.Id == window.Id) with { Bounds = Takes(area) });
+    }
+
+    private void Change(WindowInfo to)
+    {
+        Open[Open.FindIndex(w => w.Id == to.Id)] = to;
+        if (_focused?.Id == to.Id) _focused = to;
+        Shade++;
+    }
+
     public IReadOnlyList<string> Programs() => [.. Installed.Keys];
 
     bool IDesktop.Open(string program)

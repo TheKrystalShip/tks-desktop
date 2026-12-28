@@ -36,20 +36,20 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
             pinned.Free();
         }
 
-        var found = new List<(Area Bounds, bool Primary, double Scale)>();
+        var found = new List<(Area Bounds, Area Room, bool Primary, double Scale)>();
         foreach (var handle in handles)
         {
             var info = new Native.MonitorData { Bytes = (uint)sizeof(Native.MonitorData) };
             if (Native.GetMonitorInfoW(handle, ref info) == 0)
                 continue;
             var scale = Native.GetDpiForMonitor(handle, 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1;
-            found.Add((AreaOf(info.Monitor), (info.Flags & 1) != 0, scale));
+            found.Add((AreaOf(info.Monitor), AreaOf(info.Work), (info.Flags & 1) != 0, scale));
         }
 
         if (found.Count == 0)
             throw new InvalidOperationException("This session has no monitor.");
         return [.. found.OrderByDescending(m => m.Primary).ThenBy(m => m.Bounds.X).ThenBy(m => m.Bounds.Y)
-            .Select((m, i) => new MonitorInfo(i + 1, m.Bounds, m.Primary, m.Scale))];
+            .Select((m, i) => new MonitorInfo(i + 1, m.Bounds, m.Primary, m.Scale) { Room = m.Room })];
     }
 
     [UnmanagedCallersOnly]
@@ -104,6 +104,7 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
 
     private const long Popup = 0x80000000;
     private const long Caption = 0x00C00000;
+    private const long SizingFrame = 0x00040000;
     private const long ToolWindow = 0x80;
     private const long Transparent = 0x20;
 
@@ -149,7 +150,8 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
             Text(Native.GetWindowTextLengthW(window) + 1, (text, length) => Native.GetWindowTextW(window, (char*)text, length)),
             program, type, BoundsOf(window), Native.IsIconic(window) != 0, above,
             // A notification is the shell's too, though it takes the keyboard as a window does.
-            ShellClasses.Contains(type) || program == "shellexperiencehost");
+            ShellClasses.Contains(type) || program == "shellexperiencehost",
+            Native.IsZoomed(window) != 0, (Native.GetWindowLongPtrW(window, -16) & SizingFrame) == 0);
     }
 
     private static string ClassOf(nint window) => Text(256, (text, length) => Native.GetClassNameW(window, (char*)text, length));
@@ -244,6 +246,37 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         if (Native.IsIconic(window.Id) != 0)
             Native.ShowWindowAsync(window.Id, restore);
         ToFront(window.Id);
+    }
+
+    // What the button in the title bar sends, and Alt+F4. A window with a question open before it takes no notice of it, where WM_CLOSE
+    // would end it under the question.
+    public void Close(WindowInfo window)
+    {
+        const uint command = 0x0112;
+        const nuint close = 0xF060;
+        Native.PostMessageW(window.Id, command, close, 0);
+    }
+
+    public bool Arranges => true;
+
+    // Asked of the window's own program, and never waited for: one that hangs would hold the emergency stop.
+    public void Stand(WindowInfo window, Standing how)
+    {
+        const int maximize = 3, minimize = 6, restore = 9;
+        const uint owner = 3;
+        // A dialog minimized by itself becomes a stump of a title bar above the taskbar.
+        var which = how == Standing.Minimized && Native.GetAncestor(window.Id, owner) is var its and not 0 ? its : window.Id;
+        Native.ShowWindowAsync(which, how switch { Standing.Minimized => minimize, Standing.Maximized => maximize, _ => restore });
+    }
+
+    public void Put(WindowInfo window, Area area)
+    {
+        const uint noOrder = 0x4, noActivate = 0x10, notWaiting = 0x4000;
+        Native.GetWindowRect(window.Id, out var rect);
+        // The border it is resized by is part of it, and is not seen.
+        var (whole, seen) = (AreaOf(rect), BoundsOf(window.Id));
+        Native.SetWindowPos(window.Id, 0, area.X - (seen.X - whole.X), area.Y - (seen.Y - whole.Y),
+            area.Width + whole.Width - seen.Width, area.Height + whole.Height - seen.Height, noOrder | noActivate | notWaiting);
     }
 
     /// <summary>Gives a window the keyboard, whichever program the person was in.</summary>

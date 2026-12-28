@@ -130,14 +130,21 @@ internal sealed unsafe class XDesktop : IDesktop, IDisposable
     }
 
     // Asked as a taskbar asks, which every manager follows: to the window's workspace, and out of hiding.
-    public void Bring(WindowInfo window)
+    public void Bring(WindowInfo window) => AskManager(window, "_NET_ACTIVE_WINDOW", 2);
+
+    // The manager asks the program, which may ask the person first.
+    public void Close(WindowInfo window) => AskManager(window, "_NET_CLOSE_WINDOW", 0, 2);
+
+    // The 2 says that it is the person's wish, as a pager's is, and no program's own.
+    private void AskManager(WindowInfo window, string what, long first, long second = 0)
     {
         const int clientMessage = 33;
         const nint toTheManager = 0x180000;
         lock (_eyes)
         {
-            var e = new X.Event { Type = clientMessage, Window = window.Id, MessageType = _properties.Atom("_NET_ACTIVE_WINDOW"), Format = 32 };
-            e.Longs[0] = 2;
+            var e = new X.Event { Type = clientMessage, Window = window.Id, MessageType = _properties.Atom(what), Format = 32 };
+            e.Longs[0] = first;
+            e.Longs[1] = second;
             X.XSendEvent(_look, _root, 0, toTheManager, ref e);
             X.XSync(_look, 0);
         }

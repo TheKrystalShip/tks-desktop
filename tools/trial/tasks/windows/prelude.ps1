@@ -76,3 +76,33 @@ function Stands($title) {
     if (-not $part) { return "$title does not scroll" }
     "$title is $(if ($part.GetCurrentPattern($scroll::Pattern).Current.VerticalScrollPercent -gt 0) { 'further down' } else { 'at its top' })"
 }
+# How a window stands: minimized, or maximized, a half or in the middle, and on which screen.
+function Standing($title) {
+    if (-not ($window = Seen $title)) { return "$title is not open" }
+    Add-Type -AssemblyName System.Windows.Forms
+    $ask = Add-Type -PassThru -Name Stand -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern bool IsIconic(IntPtr window); [DllImport("user32")] public static extern bool IsZoomed(IntPtr window); [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, int[] rect);'
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
+    if ($ask::IsIconic($handle)) { return "$title is minimized" }
+    $screen = [Windows.Forms.Screen]::FromHandle($handle)
+    $on = if ($screen.Primary) { 'the main screen' } else { 'the other screen' }
+    if ($ask::IsZoomed($handle)) { return "$title is maximized on $on" }
+    $rect = [int[]]::new(4); [void]$ask::GetWindowRect($handle, $rect)
+    $work = $screen.WorkingArea
+    # In hundredths of the screen: its left, top, right and bottom.
+    $l = [math]::Round(100 * ($rect[0] - $work.X) / $work.Width); $r = [math]::Round(100 * ($rect[2] - $work.X) / $work.Width)
+    $t = [math]::Round(100 * ($rect[1] - $work.Y) / $work.Height); $b = [math]::Round(100 * ($rect[3] - $work.Y) / $work.Height)
+    $at = if ([math]::Abs($t) -le 3 -and [math]::Abs($b - 100) -le 3 -and [math]::Abs($l) -le 3 -and [math]::Abs($r - 50) -le 3) { 'the left half' }
+        elseif ([math]::Abs($t) -le 3 -and [math]::Abs($b - 100) -le 3 -and [math]::Abs($l - 50) -le 3 -and [math]::Abs($r - 100) -le 3) { 'the right half' }
+        elseif ([math]::Abs($l + $r - 100) -le 3 -and [math]::Abs($t + $b - 100) -le 3) { 'the middle' } else { "$l,$t to $r,$b" }
+    "$title is in $at of $on"
+}
+# Puts a window at a place of the main screen, in hundredths of it, or on another screen, as a person does.
+function Move-To($title, $l, $t, $r, $b, $other = $false) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $move = Add-Type -PassThru -Name Move -Namespace Trial -MemberDefinition '[DllImport("user32")] public static extern bool ShowWindow(IntPtr window, int how); [DllImport("user32")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool draw);'
+    $handle = [IntPtr](Seen $title).Current.NativeWindowHandle
+    $work = ([Windows.Forms.Screen]::AllScreens | Where-Object { $_.Primary -ne $other } | Select-Object -First 1).WorkingArea
+    [void]$move::ShowWindow($handle, 9)
+    [void]$move::MoveWindow($handle, $work.X + $work.Width * $l / 100, $work.Y + $work.Height * $t / 100, $work.Width * ($r - $l) / 100, $work.Height * ($b - $t) / 100, $true)
+    Start-Sleep -Milliseconds 300
+}

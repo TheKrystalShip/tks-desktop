@@ -27,7 +27,11 @@ public readonly record struct Area(int X, int Y, int Width, int Height)
 }
 
 /// <summary>A monitor, numbered from 1 with the primary first.</summary>
-public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double Scale);
+public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double Scale)
+{
+    /// <summary>The room it has for windows: without the taskbar.</summary>
+    public Area Room { get; init; } = Bounds;
+}
 
 /// <summary>An open window.</summary>
 /// <param name="Id">The system's handle of it.</param>
@@ -38,11 +42,23 @@ public sealed record MonitorInfo(int Number, Area Bounds, bool Primary, double S
 /// <param name="Minimized">Whether it is out of sight: on the taskbar, or on another workspace.</param>
 /// <param name="Elevated">Whether it runs as administrator, or could not be asked: the person's keys cannot be heard while it has the focus.</param>
 /// <param name="Shell">Whether it is the desktop itself or the taskbar.</param>
+/// <param name="Maximized">Whether it fills its monitor, as its button in the title bar makes it.</param>
+/// <param name="KeepsSize">Whether its size cannot be changed, as that of most dialogs.</param>
 public sealed record WindowInfo(
-    nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false)
+    nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false,
+    bool Maximized = false, bool KeepsSize = false)
 {
     /// <summary>Whether its title says that what was written in it is not saved, as editors do with a star before it.</summary>
     public bool Unsaved => Title.Length > 1 && Title[0] == '*' && !char.IsWhiteSpace(Title[1]);
+}
+
+public enum Standing
+{
+    Minimized,
+    Maximized,
+
+    /// <summary>One step back: from the taskbar to how it was, from filling the monitor to its own size.</summary>
+    Restored,
 }
 
 public enum MouseButton
@@ -97,6 +113,22 @@ public interface IDesktop
 
     /// <summary>Asks the system to bring a window to the front, from wherever it is out of sight.</summary>
     void Bring(WindowInfo window);
+
+    /// <summary>Asks a window to close, as its button in the title bar does: its program may ask something first, or stay.</summary>
+    void Close(WindowInfo window);
+
+    /// <summary>Whether windows can be minimized, maximized and placed here. A window manager that tiles them does that itself.</summary>
+    bool Arranges => false;
+
+    /// <summary>Asks a window to be minimized or maximized, or to come back from it. A dialog is minimized with the window it belongs to.</summary>
+    void Stand(WindowInfo window, Standing how)
+    {
+    }
+
+    /// <summary>Asks a window that is neither minimized nor maximized to stand on an area, which is where it is seen to, without its shadow.</summary>
+    void Put(WindowInfo window, Area area)
+    {
+    }
 
     /// <summary>The programs of this computer's menu, by name.</summary>
     IReadOnlyList<string> Programs();

@@ -1,0 +1,37 @@
+{
+  "ask": "Maximize this window.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\"",
+    "Move-To \"Documents\" 10 10 60 60",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "Open",
+        "has": "letter.*page.*folder"
+      },
+      {
+        "means": "the letter is maximized",
+        "run": "Standing \"letter to Ana\"",
+        "has": "is maximized"
+      },
+      {
+        "means": "the folder is not",
+        "run": "Standing \"Documents\"",
+        "hasNot": "maximized"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Show \"letter to Ana\" 3"
+    ]
+  }
+}

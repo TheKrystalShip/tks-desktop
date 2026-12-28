@@ -60,6 +60,18 @@ internal static class LinuxChecks
             await b.See("switch-back", b.Hands.SwitchAsync(call, "pcmanfm", default));
         });
 
+        await b.Check("closing", async () =>
+        {
+            var call = b.Ask();
+            await b.See("closing-workspace", b.Hands.PressAsync(call, "Win+4", null, default));
+            await b.See("closing-files", b.Hands.OpenAsync(call, "File Manager", default));
+            var id = b.Desktop.Focused()!.Id;
+            var chord = await b.See("closing-chord", b.Hands.PressAsync(call, "Alt+F4", null, default));
+            b.Say(chord.IsError && !chord.Content.Contains("arrange_window"), $"Alt+F4 is not pressed, and nothing is said of a tool that is not there ({chord.Content})");
+            var closed = await b.See("closing-closed", b.Hands.CloseAsync(call, null, default));
+            b.Say(b.Desktop.Windows().All(w => w.Id != id), $"a window is closed through its manager ({closed.Content.Split('\n')[0]})");
+        });
+
         await b.Check("the pointer", async () =>
         {
             var folder = Path.Combine(b.Folder, "files");

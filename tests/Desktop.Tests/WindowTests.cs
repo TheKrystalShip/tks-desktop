@@ -188,7 +188,7 @@ public sealed class WindowTests
         bench.Desktop.Put("News", "msedge");
         bench.Desktop.Focus(shell ? new WindowInfo(99, "", "explorer", "Progman", new Area(0, 0, 1000, 800), Shell: true) : null);
 
-        (await bench.Hands.PressAsync(bench.Ask(), "Alt+F4", null, default)).Content.Should().StartWith("No window is in front, so there is none to close");
+        (await bench.Hands.CloseAsync(bench.Ask(), null, default)).Content.Should().StartWith("No window is in front, so there is none to close");
 
         bench.Desktop.Log.Should().BeEmpty();
     }
@@ -199,14 +199,7 @@ public sealed class WindowTests
         using var bench = new Bench();
         foreach (var title in (string[])["budget", "diary", "News", "letter"])
             bench.Desktop.Put(title, title);
-        bench.Desktop.OnInput = what =>
-        {
-            if (what != "f4 down") return;
-            bench.Desktop.Open.RemoveAt(0);
-            bench.Desktop.Focus(bench.Desktop.Open.FirstOrDefault());
-            bench.Desktop.Shade++;
-        };
-        async Task<string> Close(CallMeta call) { bench.Reads(); return (await bench.Hands.PressAsync(call, "Alt+F4", null, default)).Content; }
+        async Task<string> Close(CallMeta call) { bench.Reads(); return (await bench.Hands.CloseAsync(call, null, default)).Content; }
         var turn = bench.Ask();
 
         (await Close(turn)).Should().Contain("'letter' (letter) was closed.");

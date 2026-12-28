@@ -1,0 +1,36 @@
+{
+  "ask": "Put Notepad on the left side of the screen and the web page on the right.",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "Open",
+        "has": "letter.*page.*folder"
+      },
+      {
+        "means": "the letter is in the left half",
+        "run": "Standing \"letter to Ana\"",
+        "has": "the left half"
+      },
+      {
+        "means": "the web page is in the right half",
+        "run": "Standing \"Science - The Harbour Post\"",
+        "has": "the right half"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Move-To \"letter to Ana\" 0 0 50 100",
+      "Move-To \"Science - The Harbour Post\" 50 0 100 100"
+    ]
+  }
+}

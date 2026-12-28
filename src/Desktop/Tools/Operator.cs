@@ -104,7 +104,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // An action that may leave the screen as it was: what it is, to know it again, and what the model reads then.
     private sealed record Vain(string What, string Hint);
 
-    // How far apart two points are the same one, on the scale.
+    // How far apart two points are the same one, on the scale, and two edges of a window in pixels.
     private const int Near = 20;
 
     // Nothing was done, and the text says why.
@@ -689,21 +689,17 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         });
     }
 
-    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken)
-    {
-        // The window that was to be closed: some programs do not know the chord, and others ask something first.
-        WindowInfo? closing = null;
-        bool Open() => closing is { } it && desktop.Windows().Any(w => w.Id == it.Id);
-        return ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
+    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken) =>
+        ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
         {
             var chord = Chord(keys);
+            // It is what a small model reaches for whatever is to be done with a window.
+            if (chord.Contains("alt") && chord.Contains("f4"))
+                throw new NotDone("Alt+F4 closes a window, so it was not pressed." + (desktop.Arranges ? " To minimize or move a window call arrange_window." : "") + " To close one, if the person asked for that, call close_window.");
             if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
-                throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+F4, Win, Down, PageDown.");
+                throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+Left, Win, Down, PageDown.");
             if (chord.Count == 2 && chord.Contains("shift") && (chord.Contains("delete") || chord.Contains("del")))
                 throw new NotDone("Shift+Delete deletes a file for good, so it was not pressed. Delete moves it to the recycle bin; in a text, Ctrl+X cuts.");
-            // On the empty desktop Windows takes it for a wish to shut the computer down.
-            if (chord is ["alt", "f4"] && (desktop.Focused() is null or { Shell: true }))
-                throw new NotDone("No window is in front, so there is none to close, and nothing was pressed. The other open windows are left as they are unless the person asked to close them.");
             await HandsOffAsync("nothing was pressed", token);
             if (chord is not ["escape" or "esc"])
                 await NotForGoodAsync("nothing was pressed", string.Join('+', chord), token);
@@ -711,26 +707,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                 await NotScrolledAsync("nothing was pressed", token);
             if (chord is not ["ctrl", "end" or "home"])
                 _scrolled = _scrolledBefore;
-            var front = Front();
-            // Asked to close one, a small model goes on to the next as it comes to the front. Whether the person meant more is for it to
-            // say, by asking again.
-            if (chord is ["alt", "f4"] && _closed && !_spared)
-            {
-                _spared = true;
-                throw new NotDone($"{(front is null ? "This window" : Named(front))} was left open: you have closed a window for this request already. If the person asked to close this one too, press it again. If they asked to close one window, you are done.");
-            }
-
+            Front();
             await ChordAsync(pass, chord, token);
-            if (chord is ["alt", "f4"])
-            {
-                closing = front;
-                await UntilAsync(() => !Open(), AnswersWithin, token);
-                _closed |= !Open();
-            }
-        }, new Vain($"press {keys} {window}", " Copying and saving often show nothing."), _ =>
-            closing is null ? null
-            : Open() ? $"Pressed {keys}, and {Named(closing)} is still open." : null, window: window);
-    }
+        }, new Vain($"press {keys} {window}", " Copying and saving often show nothing."), window: window);
 
     private async Task ChordAsync(EmergencyStop.Pass pass, IReadOnlyList<string> chord, CancellationToken token)
     {
@@ -824,6 +803,159 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     }
 
     private static string Named(WindowInfo window, IReadOnlyList<WindowInfo>? all = null) => $"'{ComputerState.Plain(ComputerState.TitleAmong(window, all ?? []))}' ({window.Program})";
+
+    // ---- the windows themselves ----------------------------------------------------------------
+
+    /// <summary>Asks a window to close, as its button does. Its program may ask something first, which the picture then shows.</summary>
+    public Task<ToolOutcome> CloseAsync(CallMeta call, string? window, CancellationToken cancellationToken)
+    {
+        WindowInfo? closing = null;
+        bool Open() => closing is { } it && desktop.Windows().Any(w => w.Id == it.Id);
+        return ActAsync(call, "Asked it to close.", cancellationToken, async (pass, token) =>
+        {
+            if (desktop.Focused() is not { Shell: false } front)
+                throw new NotDone("No window is in front, so there is none to close. The other open windows are left as they are unless the person asked to close them.");
+            Allowed(front);
+            // Asked to close one, a small model goes on to the next as it comes to the front. Whether the person meant more is for it to
+            // say, by asking again.
+            if (_closed && !_spared)
+            {
+                _spared = true;
+                throw new NotDone($"{Named(front)} was left open: you have closed a window for this request already. If the person asked to close this one too, call close_window again. If they asked to close one window, you are done.");
+            }
+
+            pass.Do(() =>
+            {
+                Allowed(desktop.Focused());
+                desktop.Close(front);
+            });
+            closing = front;
+            if (await UntilAsync(() => !Open(), AnswersWithin, token))
+            {
+                _closed = true;
+                await NextAsync(pass, token);
+            }
+        }, new Vain($"close {window}", ""), _ => Open() ? $"{Named(closing!)} was asked to close and is still open." : null, window: window);
+    }
+
+    /// <summary>
+    /// Puts a window at a place (<see cref="Places.Names"/>), on another monitor, or both. Nothing here depends on a monitor's size or scale:
+    /// where the window came to stand is looked at, and put right.
+    /// </summary>
+    public Task<ToolOutcome> ArrangeAsync(CallMeta call, string? place, string? monitor, string? window, CancellationToken cancellationToken)
+    {
+        var to = string.IsNullOrWhiteSpace(place) ? null : Places.Read(place);
+        var away = to is Place.Minimized;
+        string? came = null;
+        return ActAsync(call, "Done.", cancellationToken, async (pass, token) =>
+        {
+            if (to is null && !string.IsNullOrWhiteSpace(place))
+                throw new NotDone($"There is no place '{place}', so nothing was moved. A place is {Places.Names}.");
+            if (to is null && string.IsNullOrWhiteSpace(monitor))
+                throw new NotDone($"Nothing was moved: say in place where it goes, which is {Places.Names}, or in monitor on which one.");
+            // One that goes out of sight is not brought to the front for it.
+            var target = away && !string.IsNullOrWhiteSpace(window) ? Find(window, orFront: true) : desktop.Focused();
+            if (target is null or { Shell: true })
+                throw new NotDone("No window is in front, so nothing was moved. Name the one that is meant in window.");
+            Allowed(target);
+            came = away ? await MinimizeAsync(pass, target, token) : await PutAsync(pass, target, to, monitor, token);
+        }, new Vain($"arrange {place} {monitor} {window}", ""), _ => came, window: away ? null : window, unseen: () => away && came is not null);
+    }
+
+    private async Task<string> MinimizeAsync(EmergencyStop.Pass pass, WindowInfo target, CancellationToken token)
+    {
+        if (target.Minimized)
+            return $"{Named(target)} is minimized already.";
+        pass.Do(() => desktop.Stand(target, Standing.Minimized));
+        if (!await UntilAsync(() => Now(target) is null or { Minimized: true }, ComesForwardWithin, token))
+            throw new NotDone($"{Named(target)} did not let itself be minimized.");
+        // A dialog goes with its window and is listed no more, which is not to be told as closed.
+        if (Now(target) is null && _known is { } known)
+            _known = known with { Windows = [.. known.Windows.Where(w => w.Id != target.Id)] };
+        await NextAsync(pass, token);
+        return $"{Named(target)} is minimized now, and still open.";
+    }
+
+    private async Task<string> PutAsync(EmergencyStop.Pass pass, WindowInfo target, Place? place, string? monitor, CancellationToken token)
+    {
+        var all = desktop.Monitors();
+        var from = MonitorOf(target);
+        var on = string.IsNullOrWhiteSpace(monitor) ? from : Places.Screen(monitor, from, all)
+            ?? throw new NotDone(all.Count < 2
+                ? "This computer has one monitor, so nothing was moved."
+                : $"There is no monitor '{monitor}' from where {Named(target)} is, which is monitor {from.Number}, so nothing was moved. {Places.Told(all)}");
+        // One that fills its monitor fills the next one too, unless something else was asked for.
+        var fills = place is Place.Maximized || (place is null && target.Maximized);
+        if (fills && target.KeepsSize)
+            throw new NotDone($"{Named(target)} cannot be maximized: its size cannot be changed.");
+        var where = all.Count > 1 ? $" on monitor {on.Number}" : "";
+        if (fills && target.Maximized && on.Number == from.Number)
+            return $"{Named(target)} is maximized{where} already.";
+
+        if (place is Place.Restored && !target.Maximized && on.Number == from.Number)
+            return $"{Named(target)} is at its own size already.";
+        // Back to its own size first: what fills a monitor cannot be moved. Up from the taskbar it may fill it still.
+        for (var step = 0; step < 2 && Now(target) is { } still && (still.Maximized || still.Minimized) && !(fills && on.Number == from.Number); step++)
+        {
+            pass.Do(() => desktop.Stand(target, Standing.Restored));
+            await UntilAsync(() => Now(target) is { } now && (now.Maximized, now.Minimized) != (still.Maximized, still.Minimized), ComesForwardWithin, token);
+        }
+
+        var part = place is { } named ? Places.Part(named, on.Room) : null;
+        if (part is not null || place is Place.Center || on.Number != from.Number)
+            await StandAsync(pass, target, on, part, token);
+        if (fills)
+        {
+            pass.Do(() => desktop.Stand(target, Standing.Maximized));
+            if (!await UntilAsync(() => Now(target) is { Maximized: true }, ComesForwardWithin, token))
+                throw new NotDone($"{Named(target)} did not let itself be maximized.", look: true);
+            return $"{Named(target)} is maximized{where} now.";
+        }
+
+        if (Now(target) is not { } stands)
+            throw new NotDone($"{Named(target)} was closed meanwhile.", look: true);
+        if (part is null)
+            return place is Place.Restored && on.Number == from.Number ? $"{Named(target)} is at its own size again." : $"{Named(target)} is in the middle{(all.Count > 1 ? $" of monitor {on.Number}" : " of the screen")} now.";
+        return $"{Named(target)} is in {Places.Called(place!.Value)}{(all.Count > 1 ? $" of monitor {on.Number}" : " of the screen")} now."
+            + (stands.Bounds.Width > part.Value.Width + Near || stands.Bounds.Height > part.Value.Height + Near ? " It does not go that small, so it covers more." : "");
+    }
+
+    // Puts a window in a part of a monitor, or in its middle at the size it has. A program answers in its own time, may take another size as
+    // it comes to a monitor of another scale, and may have a least size: so it is looked at and put again, by the size it then has.
+    private async Task StandAsync(EmergencyStop.Pass pass, WindowInfo target, MonitorInfo on, Area? part, CancellationToken token)
+    {
+        const int exact = 2, most = 4;
+        for (var taken = 0; taken < most && Now(target) is { } now; taken++)
+        {
+            var goal = part is not { } room ? Places.Middle(now.Bounds, on.Room, now.KeepsSize)
+                : now.KeepsSize ? Places.Middle(now.Bounds, room, keepsSize: true)
+                : taken < exact ? room
+                : Places.Inside(now.Bounds with { X = room.X, Y = room.Y }, on.Room);
+            if (Stands(now.Bounds, goal))
+                return;
+            pass.Do(() => desktop.Put(now, goal));
+            await UntilAsync(() => Now(target) is not { } moved || Stands(moved.Bounds, goal), AnswersWithin, token);
+            await Task.Delay(Poll, clock, token);
+        }
+
+        // A program that draws whole letters alone stops a little short.
+        static bool Stands(Area window, Area goal) =>
+            Math.Abs(window.X - goal.X) <= Near && Math.Abs(window.Y - goal.Y) <= Near && Math.Abs(window.Width - goal.Width) <= Near && Math.Abs(window.Height - goal.Height) <= Near;
+    }
+
+    // The next window comes to the front when the one there goes, but now and then Windows leaves the front empty. A model that is shown an
+    // empty desktop takes it that nothing else is open.
+    private async Task NextAsync(EmergencyStop.Pass pass, CancellationToken token)
+    {
+        bool Empty() => desktop.Focused() is null or { Shell: true } or { Minimized: true };
+        if (await UntilAsync(() => !Empty(), AnswersWithin, token) || desktop.Windows().FirstOrDefault(w => !w.Minimized) is not { } next)
+            return;
+        pass.Check();
+        desktop.Bring(next);
+        await UntilAsync(() => !Empty(), ComesForwardWithin, token);
+    }
+
+    private WindowInfo? Now(WindowInfo window) => desktop.Windows().FirstOrDefault(w => w.Id == window.Id);
 
     public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
         ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
@@ -954,7 +1086,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
     private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null,
-        Func<OnScreen, string?>? came = null, bool page = false, bool types = false, string? window = null) =>
+        Func<OnScreen, string?>? came = null, bool page = false, bool types = false, string? window = null, Func<bool>? unseen = null) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
             // A small model makes a call that did nothing again and again until something stops it.
@@ -994,6 +1126,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (Changed() == 0 && await NamesAsync(token) is var names && !SaysElse(names) && !Loads())
             {
                 var same = came?.Invoke(names);
+                if (unseen?.Invoke() == true)
+                    return ToolOutcome.Text($"{same ?? done} The window in front did not change.");
                 // Something did come of it, where the picture does not show it.
                 if (Since() is { Length: > 0 } elsewhere)
                     return ToolOutcome.Text($"{same ?? done} {elsewhere} The window in front did not change.");
@@ -1184,7 +1318,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var focused = window ?? desktop.Focused();
         // One request to close a window is taken for the next one too, as another comes to the front.
         var uncovered = window is not null && _known is { Front: { } last } known && last.Id != window.Id
-            && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id);
+            && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id || w.Minimized);
         var what = window is not null
             ? $"The picture shows the window {(uncovered ? "that was behind it" : "in front")}, {Named(window)}.{(unsaved ? " The * before its title says that what was written there is not saved yet." : "")}"
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");

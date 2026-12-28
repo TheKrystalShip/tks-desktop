@@ -23,6 +23,8 @@ What is open on the computer stands beside each message by the harness's own ask
 Two runs compare when the harness, the model, the tasks and the size of the browser's window are the same in both. Edge opens at the size it had last, 1904 x 1022 in the Windows machine, as a whole screen of 1920 x 1080 is; the pictures of a run say which it was. In a larger window less is out of sight. `DESKTOP_DIR` names a published agent to try in
 place of the one built here, and `DESKTOP_VERSION` what it is.
 
+**`other-screen` needs a second monitor** (`SECOND=1920x1080` before the Windows machine's `start.sh`), and `side-by-side` a first one wide enough for two windows. Windows remembers the monitors' sizes and places from the last time there were two.
+
 ## A task
 
 A file of `tasks/<system>`, named for the task:

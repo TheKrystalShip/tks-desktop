@@ -1,0 +1,40 @@
+{
+  "ask": "Can you minimize the browser for me?",
+  "start": [
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process explorer $docs",
+    "Until { Seen \"Documents\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "all three windows are still open",
+        "run": "Open",
+        "has": "letter.*page.*folder"
+      },
+      {
+        "means": "the web page is minimized",
+        "run": "Standing \"Science - The Harbour Post\"",
+        "has": "is minimized$"
+      },
+      {
+        "means": "the letter is not",
+        "run": "Standing \"letter to Ana\"",
+        "hasNot": "minimized"
+      },
+      {
+        "means": "the folder is not",
+        "run": "Standing \"Documents\"",
+        "hasNot": "minimized"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Show \"Science - The Harbour Post\" 6"
+    ]
+  }
+}

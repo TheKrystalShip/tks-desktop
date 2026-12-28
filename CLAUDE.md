@@ -33,6 +33,7 @@ A `llama-server.exe` that runs there without the app is another session's test: 
 
 **The owner's PC is never used without telling them first.** The test machines are on hotrod, each with `start.sh`,
 `screen.sh <png>` and ssh on loopback: `~/vm/win10-desktop` (port 2222) and `~/vm/arch-i3` (port 2223, Arch with i3 and picom).
+`SECOND=1920x1080 ~/vm/win10-desktop/start.sh` gives the Windows one a second monitor.
 Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout

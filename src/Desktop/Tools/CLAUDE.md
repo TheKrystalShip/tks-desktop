@@ -40,6 +40,14 @@
 - **Asking a program something can take over a second:** `Controls`, `Scrolling`, `AsksToDeleteForGood` and `DeletesUnasked`.
   They run in `Task.Run` and never inside `pass.Do`, where the emergency stop would wait for the answer.
 
+## Windows
+
+- **A window is asked, and then looked at.** `Stand`, `Put` and `Close` return before the program has done anything, so that one that hangs cannot hold the
+  stop. Whoever calls them waits for what came of it, by `Now`, and says that.
+- **Where a window goes is worked out in `Screen/Places.cs`,** which knows no system and no scale. A program may take another size on another monitor, or have a
+  least one: `StandAsync` puts it again by the size it then has.
+- **`Alt+F4` is refused in `PressAsync`.** A small model asked to minimize a window presses it.
+
 ## Names
 
 - **On Linux no window says what stands in it** (the owner's decision: Linux works from pictures alone). There

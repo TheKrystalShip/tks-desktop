@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+
+- **The assistant has a way to handle windows.** `arrange_window` minimizes, maximizes or restores one, puts it in a half, a quarter or the middle of the screen, and moves it to another monitor. Asked to minimize a window it had none, and tried what it knew: the window's menu, `F11`, `Win+D`, which hides everything, and now and then `Alt+F4`.
+- **Any number of monitors, of any size and scale.** A window that goes to another one stands in its middle. Beside each message the assistant is told how many there are and which one each window is on.
+- **`Alt+F4` is never pressed.** Closing is a tool of its own, `close_window`, and an answer to `Alt+F4` names both. It asks the program to close, so what is not saved is still asked about.
+- **A window is closed on Linux too,** where i3 does not know `Alt+F4`. `arrange_window` is on Windows alone, as a window manager that tiles places the windows itself.
+
 ## 0.24.3
 
 - **The first version everybody can install.** The setup program installs the app, and the app gets a model that suits the graphics card, Whisper and Smart Turn on its first start. It needs Windows 10 from version 2004 and an NVIDIA card with 6 GB or more. The first start has only been

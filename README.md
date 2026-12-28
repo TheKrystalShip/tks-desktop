@@ -75,7 +75,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 ## What the agent does
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
-  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`. Every action answers with
+  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`. Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What never rests, such as a
   video, is waited for once, for two seconds, and passed over by the actions after it.
@@ -83,8 +83,11 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.
 - **It adds a line where it is asked to**, at the end of a text or below one of its lines, and finds the place itself.
-- **It knows what is open**: the windows, and which is in front, stand beside each message of the person's (`what_is_open`, a tool the harness calls and the model never sees; it takes a harness from 22.1.0). After an action it is told which windows that closed, and which opened out of sight.
+- **It knows what is open**: the windows, and which is in front, stand beside each message of the person's (`what_is_open`, a tool the harness calls and the model never sees; it takes a harness from 22.1.0). With more than one monitor it is told which each window is on. After an action it is told which windows that closed, and which opened out of sight.
 - **It brings a window to the front itself** when an action names one that is not, and does nothing when that window does not come.
+- **It minimizes, maximizes, restores and places a window** in a half, a quarter or the middle of the screen, and moves it to another monitor, of however many there are. There it stands in the middle at the size it has, made smaller only when it would
+  not fit, and one that filled its monitor fills the next. The agent asks Windows for it and looks where the window came to stand, so a monitor's size and scale do not matter. On Linux the window manager places the windows.
+- **It closes a window with `close_window` alone**, which asks the program as its button does, so that it can ask about what is not saved. `Alt+F4` is never pressed. After one window is closed the next is held back once.
 - **It scrolls by a page**, which it measures: the part of the window that scrolls, how far a notch of the wheel goes there, and how much is left. A page is a little less than what shows, so no line is missed.
 - **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
