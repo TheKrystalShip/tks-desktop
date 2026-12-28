@@ -147,3 +147,7 @@ body {
     transition: none;
   }
 }
+
+/* ---- it cannot answer: why, and what there is to do about it ---- */
+.exchange__failed { display: flex; align-items: flex-start; gap: 9px; }
+.exchange__failed > svg { flex: none; margin-top: 3px; color: var(--danger-fg); }

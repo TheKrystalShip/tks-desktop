@@ -136,8 +136,8 @@ public sealed class Downloads(Fetch fetch, Action changed)
                     Got(wanted, at, file.Bytes);
                 }
 
-                if (wanted.Part.Id == Part.EngineId)
-                    Unpack(wanted.Part, wanted.Into);
+                if (wanted.Part.Into is { } unpacked)
+                    Unpack(wanted.Part, unpacked, wanted.Into);
                 lock (_gate)
                     wanted.Done = true;
                 changed();
@@ -194,18 +194,19 @@ public sealed class Downloads(Fetch fetch, Action changed)
     private static long Held(string file) =>
         new FileInfo(file) is { Exists: true } whole ? whole.Length : new FileInfo(file + Fetch.Unfinished) is { Exists: true } part ? part.Length : 0;
 
-    // llama.cpp stands in its folder whole or not at all: a server without its libraries ends as it starts.
-    private static void Unpack(Part part, Selection into)
+    // It stands in its folder whole or not at all: a program without its libraries ends as it starts.
+    private static void Unpack(Part part, Unpacked unpacked, Selection into)
     {
-        var (engine, half) = (Path.Combine(into.Folder, Selection.EngineFolder), Path.Combine(into.Folder, Selection.EngineFolder + Fetch.Unfinished));
+        var whole = Path.Combine(into.Folder, unpacked.Folder);
+        var half = whole + Fetch.Unfinished;
         if (Directory.Exists(half))
             Directory.Delete(half, recursive: true);
         foreach (var file in part.Files)
             ZipFile.ExtractToDirectory(into.At(file), half);
-        Selection.Name(half);
-        if (Directory.Exists(engine))
-            Directory.Delete(engine, recursive: true);
-        Directory.Move(half, engine);
+        Selection.Name(half, unpacked.Release);
+        if (Directory.Exists(whole))
+            Directory.Delete(whole, recursive: true);
+        Directory.Move(half, whole);
         foreach (var file in part.Files)
             File.Delete(into.At(file));
     }

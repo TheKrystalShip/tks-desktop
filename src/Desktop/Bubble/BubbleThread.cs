@@ -57,7 +57,8 @@ public sealed class BubbleThread : IBubble, IDisposable
     private MonitorInfo? _on;
     private bool _shown;
     private bool _ended;
-    private (bool Faded, bool Mark, bool Talking) _pose;
+    private (bool Faded, bool Mark, bool Talking, AvatarPose Avatar) _pose;
+    private Avatar? _avatar;
     private double _level;
     private volatile BubbleSpot? _spot;
 
@@ -85,19 +86,19 @@ public sealed class BubbleThread : IBubble, IDisposable
     /// <summary>Where the bubble's core is, or null while it is not shown.</summary>
     public BubbleSpot? Spot => _spot;
 
-    /// <summary>The pose of the voice: faded while it hears nothing, with the crossed microphone or without, and drawn back while the person talks.</summary>
-    public void Pose(bool faded, bool mark, bool talking)
+    /// <summary>The pose of the voice: faded while it hears nothing, with the crossed microphone or without, drawn back while the person talks, and what its avatar does.</summary>
+    public void Pose(bool faded, bool mark, bool talking, AvatarPose avatar = AvatarPose.Rests)
     {
         lock (_gate)
-            _pose = (faded, mark, talking);
+            _pose = (faded, mark, talking, avatar);
         _asked.Set();
     }
 
-    /// <summary>The colour it is drawn in from now on.</summary>
-    public void Accent((byte R, byte G, byte B) accent)
+    /// <summary>The colour it is drawn in from now on, and who sits in it; null for nobody.</summary>
+    public void Look((byte R, byte G, byte B) accent, Avatar? avatar)
     {
         lock (_gate)
-            _accent = accent;
+            (_accent, _avatar) = (accent, avatar);
         _asked.Set();
     }
 
@@ -135,6 +136,7 @@ public sealed class BubbleThread : IBubble, IDisposable
         var visible = false;
         var clock = Stopwatch.StartNew();
         var last = clock.Elapsed;
+        var (posed, since) = (AvatarPose.Rests, last);
         while (true)
         {
             var state = model.State;
@@ -143,15 +145,18 @@ public sealed class BubbleThread : IBubble, IDisposable
             bool shown;
             double level;
             (byte R, byte G, byte B) accent;
-            (bool Faded, bool Mark, bool Talking) pose;
+            (bool Faded, bool Mark, bool Talking, AvatarPose Avatar) pose;
+            Avatar? avatar;
             lock (_gate)
             {
                 if (_ended)
                     return;
-                (on, shown, level, pose, accent) = (_on, _shown, _level, _pose, _accent);
+                (on, shown, level, pose, accent, avatar) = (_on, _shown, _level, _pose, _accent, _avatar);
             }
 
             var now = clock.Elapsed;
+            if (pose.Avatar != posed)
+                (posed, since) = (pose.Avatar, now);
             var step = visible ? Math.Min(0.05, (now - last).TotalSeconds) : 0;
             last = now;
             if (shown)
@@ -169,7 +174,7 @@ public sealed class BubbleThread : IBubble, IDisposable
                 var margin = (int)(Margin * on.Scale);
                 if (pixels.Length != size * size * 4)
                     pixels = new byte[size * size * 4];
-                painter.Paint(state, size, accent, pixels, pose.Mark);
+                painter.Paint(state, size, accent, pixels, pose.Mark, avatar?.At(posed, (now - since).TotalSeconds, still: !_surface.Animates));
                 var room = _surface.WorkArea(on);
                 var (x, y) = _place == BubblePlace.TopCentre
                     ? (room.X + (room.Width - size) / 2, room.Y)

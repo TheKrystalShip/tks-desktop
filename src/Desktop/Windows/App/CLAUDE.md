@@ -13,6 +13,10 @@ A change here is tried by starting the app on Windows.
   among the background processes. Only what the app starts itself is grouped, and the agent, which the harness starts, because it is the same program.
 - **What a program of the job starts is outside the job,** so that what the agent opened for the person stays open. A program in
   `StackPlan` that starts helpers of its own has to end them itself, or they outlive an app that is killed.
+- **`Change` keeps the model server running until another company's agent has answered for itself,** and starts it before that one is given up. What did not come up is taken back without loading a model again. `Stack.Stop` is what ends a program for good; one that is only killed is
+  started again.
+- **A sign-in is the vendor's own program with the person's browser** (`SignIn`). The app reads its exit code and nothing it writes, which holds the address with the code in it.
+- **The bubble's colour is set by `Look` alone.** The palette's comes from the page at any time, and must not win while an agent answers.
 - **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse. `BubbleMouse` hands a press to
   `AppWindow.Do` and returns.
 - **The words and the bubble are two windows, one over the other, that agree on one place:** `PageWindow` stands at the top of the work area in the middle, as `BubbleThread` does, and `voice/src/sides.css` leaves room for a bubble of 109.33 px. Move one

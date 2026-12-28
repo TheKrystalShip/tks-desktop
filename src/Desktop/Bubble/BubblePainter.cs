@@ -21,9 +21,9 @@ public sealed class BubblePainter
     /// <summary>
     /// Fills <paramref name="pixels"/> (<paramref name="size"/> square; blue, green, red and alpha, premultiplied) with the box
     /// of the bubble in <paramref name="state"/>, the box scaled to the square and the bubble's own scale and opacity applied.
-    /// With <paramref name="mark"/> the crossed microphone stands over a muted one.
+    /// With <paramref name="mark"/> the crossed microphone stands over a muted one, in place of its <paramref name="avatar"/>.
     /// </summary>
-    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels, bool mark = true)
+    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels, bool mark = true, AvatarFrame? avatar = null)
     {
         var marked = mark ? state.Mark : 0;
         BubbleShape.Field(state, _field);
@@ -46,8 +46,15 @@ public sealed class BubblePainter
                     alpha = Over(alpha, opacity * Math.Clamp(0.5 - from / unit, 0, 1));
                 }
 
-                alpha = Over(alpha, Shape(bx, by, unit)) * state.Opacity;
+                alpha = Over(alpha, Shape(bx, by, unit));
                 double red = accent.R * alpha, green = accent.G * alpha, blue = accent.B * alpha;
+                if (avatar is not null && marked < 1 && avatar.Cover(bx - c, by - c, unit) * (1 - marked) is > 0 and var drawn)
+                {
+                    var with = avatar.Ink;
+                    (red, green, blue, alpha) = (red * (1 - drawn) + with.R * drawn, green * (1 - drawn) + with.G * drawn, blue * (1 - drawn) + with.B * drawn, Over(alpha, drawn));
+                }
+
+                (red, green, blue, alpha) = (red * state.Opacity, green * state.Opacity, blue * state.Opacity, alpha * state.Opacity);
                 if (marked > 0.001)
                 {
                     var ground = GroundOpacity * marked * Math.Clamp((SpeakingPresence.Core - distance) / unit + 0.5, 0, 1) * (1 - alpha);

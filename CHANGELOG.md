@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+
+- **Claude Code can answer in place of the model on the computer.** It is picked in the settings under *Model*, *Online*: one press gets it, signs the person in to their own account in their browser and has it answer. It works the desktop with the same tools, and nothing of its own: double Escape and what is off limits hold for it.
+- **The bubble shows who answers.** It is orange with Claude Code, and in the palette's colour with a model of the computer. One who sits in it can be put beside what the app keeps, as `avatars\claude-code.txt`; none comes with the program.
+- **The settings show the account, how much of it is used and until when, and its models.**
+- **When it cannot answer it says why:** nobody signed in, nothing left to use, no connection. A card under the bubble stays with what can be done about it, and nothing changes over by itself.
+- It takes a harness from 24.7.0 and a front from 6.3.0.
+
 ## 0.25.0
 
 - **The assistant has a way to handle windows.** `arrange_window` minimizes, maximizes or restores one, puts it in a half, a quarter or the middle of the screen, and moves it to another monitor. Asked to minimize a window it had none, and tried what it knew: the window's menu, `F11`, `Win+D`, which hides everything, and now and then `Alt+F4`.

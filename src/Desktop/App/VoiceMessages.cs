@@ -4,18 +4,23 @@ using System.Text.Json.Serialization;
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>What the voice page tells the app (<c>voice/src/appLink.js</c>); the kind says which of the rest is there.</summary>
+/// <param name="Working">A request is at work.</param>
+/// <param name="Saying">The assistant is heard.</param>
+/// <param name="Stuck">It stands beside the bubble why the assistant cannot answer.</param>
 /// <param name="Accent">The palette's accent: red, green and blue.</param>
 /// <param name="Sides">Where the words beside the bubble stand on the page.</param>
 /// <param name="Card">Where the last exchange stands on it, while it shows.</param>
 public sealed record FromPage(
     string Kind, string? State = null, bool Muted = false, bool Talking = false, double Level = 0, string? Text = null,
-    IReadOnlyList<byte>? Accent = null, IReadOnlyList<PagePlace>? Sides = null, PagePlace? Card = null);
+    IReadOnlyList<byte>? Accent = null, IReadOnlyList<PagePlace>? Sides = null, PagePlace? Card = null,
+    bool Working = false, bool Saying = false, bool Stuck = false);
 
 /// <summary>A place on the page, in its own pixels.</summary>
 public sealed record PagePlace(double X, double Y, double Width, double Height);
 
 /// <summary>What the app tells the voice page.</summary>
-public sealed record ToPage(string Kind, bool Muted = false, string? Over = null, double? X = null, double? Y = null)
+public sealed record ToPage(
+    string Kind, bool Muted = false, string? Over = null, double? X = null, double? Y = null, string? Words = null, IReadOnlyList<PageAct>? Acts = null, bool? Failed = null)
 {
     /// <summary>The person pulled the emergency stop: what is being said is no longer wanted either.</summary>
     public static readonly ToPage Hush = new("hush");
@@ -33,6 +38,13 @@ public sealed record ToPage(string Kind, bool Muted = false, string? Over = null
 
     /// <summary>The person pressed the card, at a place of the page.</summary>
     public static ToPage Press(double x, double y) => new("press", X: x, Y: y);
+
+    /// <summary>Why the assistant does not answer, which stands until something is done about it.</summary>
+    /// <param name="why">Null for a request that failed by itself.</param>
+    public static ToPage Cannot(Cannot? why) => new("cannot", Words: why?.Words, Acts: why?.Acts, Failed: true);
+
+    /// <summary>Something was done about why it did not answer.</summary>
+    public static readonly ToPage Can = new("cannot");
 }
 
 /// <summary>What the front answers of its health: whether the harness holds the agent.</summary>
@@ -47,4 +59,5 @@ public sealed record SpeechHealth(bool Hear, bool? Loaded = null);
 [JsonSerializable(typeof(Remembered))]
 [JsonSerializable(typeof(FrontHealth))]
 [JsonSerializable(typeof(SpeechHealth))]
+[JsonSerializable(typeof(OutsideTold))]
 public sealed partial class AppJson : JsonSerializerContext;

@@ -118,7 +118,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     private DesktopApp()
     {
-        _bubble = new BubbleThread(new BubbleWindow(), Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, BubblePlace.TopCentre);
+        _bubble = new BubbleThread(new BubbleWindow(), Accent, BubblePlace.TopCentre);
         _mouse = new BubbleMouse(
             () => _places with { Bubble = _bubble.Spot },
             over => _window.Do(() => Say(ToPage.Point(over))),
@@ -127,6 +127,7 @@ internal sealed partial class DesktopApp : IDisposable
         _downloads = new Downloads(new Fetch(Remote), DownloadsChanged);
         _remembered = Standing(_remembered);
         _selection = Selection.Of(_remembered, _card, Hardware.ModelsFolder());
+        Look();
         // The agent hears the stop by itself and cuts what it does. Here the voice falls silent, and the bubble leaves for a moment: it was heard.
         _stop = new EmergencyStop(TimeProvider.System, () => { });
         _stop.Pulled += () => _window.Do(Hush);
@@ -224,7 +225,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     // The page opens once the model has loaded, the harness holds the agent and the speech daemon hears.
     private async Task<bool> UpAsync() =>
-        await IsUpAsync(_modelServer + "/health").ConfigureAwait(false)
+        (_environment.ContainsKey("Harness__Outside__Vendor") || await IsUpAsync(_modelServer + "/health").ConfigureAwait(false))
         && await IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, h => h.Registered).ConfigureAwait(false)
         && await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Hear).ConfigureAwait(false);
 
@@ -240,6 +241,8 @@ internal sealed partial class DesktopApp : IDisposable
                 {
                     _up = true;
                     OpenVoice();
+                    // It starts its program too, before the person says something.
+                    _ = ReadOutsideAsync();
                 });
                 return;
             }
@@ -316,9 +319,9 @@ internal sealed partial class DesktopApp : IDisposable
                 Place();
                 break;
             case "theme" when Remembered.Colour(told.Accent) is { } accent:
-                _bubble.Accent(accent);
                 if (Remembered.Colour(_remembered.Accent) != accent)
                     Remember(_remembered with { Accent = told.Accent });
+                Look();
                 break;
             case "copy":
                 _page.Copy(told.Text ?? "");
@@ -326,10 +329,19 @@ internal sealed partial class DesktopApp : IDisposable
             case "log":
                 Log("voice: " + told.Text);
                 break;
+            case "failed":
+                _ = SayWhyAsync();
+                break;
+            case "act":
+                _window.Do(() => Act(told.Text));
+                break;
             case "state":
                 var first = _standing is null;
                 if (told.State != _standing?.State)
                     Log("voice: " + told.State);
+                // A request that is over has used something of the account.
+                if (_standing is { Working: true } && !told.Working && _settings is not null)
+                    _ = ReadOutsideAsync();
                 _standing = told;
                 // A page just opened knows nothing of a press made while it was loading; from then on it is the one that knows,
                 // since the person can also end the listening by saying so.
@@ -351,7 +363,7 @@ internal sealed partial class DesktopApp : IDisposable
     private void Pose()
     {
         var standing = VoiceStanding.Of(_standing, _muted);
-        _bubble.Pose(standing.Faded, standing.Mark, standing.Talking);
+        _bubble.Pose(standing.Faded, standing.Mark, standing.Talking, standing.Avatar);
     }
 
     private void Mute(bool muted)
@@ -424,6 +436,7 @@ internal sealed partial class DesktopApp : IDisposable
         switch (asked.Kind)
         {
             case "open":
+                _ = ReadOutsideAsync();
                 break;
             case "dark":
                 window.Dark(asked.On);
@@ -502,7 +515,7 @@ internal sealed partial class DesktopApp : IDisposable
         var chosen = Choices();
         var monitors = _desktop.Monitors();
         var told = new ToSettings(
-            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Set?.Name ?? Path.GetFileNameWithoutExtension(_selection.Model),
+            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
             [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models());
@@ -593,6 +606,7 @@ internal sealed partial class DesktopApp : IDisposable
         Log("Closing");
         _ending.Cancel();
         _downloads.Pause();
+        StopSigningIn();
         _away = true;
         _bubble.Hide();
         _mouse.Dispose();

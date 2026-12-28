@@ -38,18 +38,23 @@ public sealed record ToSettings(
 /// <param name="List">The language models.</param>
 /// <param name="Hearing">What hears.</param>
 /// <param name="Turn">What tells that the person has finished.</param>
+/// <param name="Online">Who may answer in place of the language model.</param>
 /// <param name="Download">How the downloads stand.</param>
 public sealed record ModelsTold(
-    bool First, CardTold? Card, string Folder, long? Free, long Needed, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn, DownloadStanding Download)
+    bool First, CardTold? Card, string Folder, long? Free, long Needed, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
+    IReadOnlyList<OnlineTold> Online, DownloadStanding Download)
 {
-    public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading";
+    public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing";
 
     /// <param name="chosen">What runs, or on the first start is to run.</param>
     /// <param name="next">What is being changed to; null while nothing is.</param>
     /// <param name="failed">The model that was tried last and did not start, and why.</param>
     /// <param name="memory">The bytes of the computer's memory that are free.</param>
+    /// <param name="entering">The agent that is to answer and is asked whether somebody is signed in to it, or waited for until somebody is.</param>
+    /// <param name="outside">How the agent that answers stands.</param>
     public static ModelsTold Of(
-        bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory)
+        bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory,
+        (string Id, bool Waits)? entering = null, OutsideTold? outside = null)
     {
         ModelTold Told(string id, string name, long bytes, bool here, bool recommended, string mine, string? changing, string? problem)
         {
@@ -58,19 +63,33 @@ public sealed record ModelsTold(
             return new(id, name, bytes, state, part?.Got ?? 0, recommended, problem, failed is { } last && last.Id == id ? last.Why : null);
         }
 
-        IReadOnlyList<ModelTold> With(IEnumerable<ModelTold> known, string mine, string? changing) =>
-            [.. known, .. new[] { mine, changing }.OfType<string>().Distinct().Where(Path.IsPathRooted).Select(own => Told(own, Path.GetFileNameWithoutExtension(own), Size(own), here: true, recommended: false, mine, changing, null))];
+        IReadOnlyList<ModelTold> With(IEnumerable<ModelTold> known, string mine, string? changing, string? kept = null) =>
+            [.. known, .. new[] { mine, changing, kept }.OfType<string>().Distinct().Where(Path.IsPathRooted).Select(own => Told(own, Path.GetFileNameWithoutExtension(own), Size(own), here: true, recommended: false, mine, changing, null))];
 
         string? Other(Func<Selection, string> of) => next is not null && of(next) != of(chosen) ? of(next) : null;
+
+        // While another company's agent answers no model does, and the one to go back to is there as any other.
+        static string Answers(Selection selection) => selection.Agent is null ? selection.Model : "";
+
+        OnlineTold Agent(OnlineAgent agent)
+        {
+            var part = download.Parts.FirstOrDefault(p => p.Id == agent.Id && !p.Done);
+            var loads = next?.Online == agent.Id;
+            var state = loads ? Loading
+                : chosen.Online == agent.Id && next is null ? Used
+                : entering is { } at && at.Id == agent.Id ? at.Waits ? Signing : Loading
+                : part is not null ? Getting : chosen.Has(agent) ? Here : Absent;
+            return new(agent.Id, agent.Name, agent.Goes, Part.Of(agent).Bytes, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, chosen.Online == agent.Id ? outside : null);
+        }
 
         var recommended = Catalog.For(card);
         return new(
             first, card is null ? null : new CardTold(card.Name, card.Gigabytes, card.Problem), chosen.Folder, free, chosen.Missing().Sum(p => p.Bytes),
-            With(Catalog.Models.Select(m => Told(m.Id, m.Name, m.Bytes, chosen.Has(m), m == recommended, chosen.Model, Other(s => s.Model), Unfit(m, card, memory))), chosen.Model, Other(s => s.Model)),
+            With(Catalog.Models.Select(m => Told(m.Id, m.Name, m.Bytes, chosen.Has(m), m == recommended, Answers(chosen), Other(Answers), Unfit(m, card, memory))), Answers(chosen), Other(Answers), chosen.Model),
             With(Catalog.Hearing.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
             [.. With(Catalog.Turn.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Turn, Other(s => s.Turn), null)), chosen.Turn, Other(s => s.Turn)),
                 Told(Selection.None, "None, the pause alone", 0, here: true, recommended: false, chosen.Turn, Other(s => s.Turn), null)],
-            download);
+            [.. Catalog.Online.Select(Agent)], download);
     }
 
     private static string? Unfit(ModelSet model, GraphicsCard? card, long memory) =>
@@ -90,7 +109,18 @@ public sealed record CardTold(string Name, int Gigabytes, string? Problem);
 /// <param name="Got">The bytes there are of it while it is being got.</param>
 /// <param name="Unfit">Why it cannot run on this computer; null when it can.</param>
 /// <param name="Failed">Why it did not start when it was tried last.</param>
-public sealed record ModelTold(string Id, string Name, long Bytes, string State, long Got, bool Recommended, string? Unfit, string? Failed);
+public sealed record ModelTold(string Id, string Name, long Bytes, string State, long Got, bool Recommended, string? Unfit, string? Failed)
+{
+    /// <summary>A file of the person's own, which is theirs to delete.</summary>
+    public bool Own => Path.IsPathRooted(Id);
+}
+
+/// <summary>Another company's agent as the person picks it.</summary>
+/// <param name="Goes">Whom their words and pictures go to.</param>
+/// <param name="State">One of <see cref="ModelsTold"/>'s.</param>
+/// <param name="Failed">Why it did not start when it was tried last.</param>
+/// <param name="Standing">How it stands while it answers; null until that is known.</param>
+public sealed record OnlineTold(string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(FromSettings))]

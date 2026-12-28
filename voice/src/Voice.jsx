@@ -54,6 +54,8 @@ export function Voice({ client, app }) {
   // The press on Mute, for what is written above the session that holds it.
   const muteRef = React.useRef((/** @type {boolean} */ _on) => {});
 
+  const { working, cannot } = useStore(exchange, (s) => s);
+
   const log = (text) => app.tell({ kind: "log", text });
   // The turn at work is over for the person, whatever it still says of itself.
   const stopped = React.useCallback(() => {
@@ -79,6 +81,9 @@ export function Voice({ client, app }) {
       exchange.said();
     }
   };
+
+  const sayRef = React.useRef(say);
+  sayRef.current = say;
 
   const voice = useVoiceSession({
     client,
@@ -142,7 +147,7 @@ export function Voice({ client, app }) {
       });
       if (mine.signal.aborted) return;
       const said = messages.find((m) => m.role === "assistant");
-      if (said.error || said.ended === "cutoff") { log("A turn failed: " + said.errorText); exchange.ends("", FAILED); say(FAILED); return; }
+      if (said.error || said.ended === "cutoff") { log("A turn failed: " + said.errorText); exchange.ends(""); app.tell({ kind: "failed" }); return; }
       const question = spokenQuestion(messages.filter((m) => m.role === "question").flatMap((m) => m.questions));
       answer.current = said.content || question;
       exchange.ends(answer.current);
@@ -197,13 +202,18 @@ export function Voice({ client, app }) {
 
   React.useEffect(() => app.listen((message) => {
     if (message.kind === "hush") { hush(); stopped(); }
+    if (message.kind === "cannot") {
+      exchange.cannot(message.words ? { words: message.words, acts: message.acts } : null);
+      if (message.words) sayRef.current(message.words);
+      else if (message.failed) { exchange.ends("", FAILED); sayRef.current(FAILED); }
+    }
     if (message.kind === "mute") {
       if (message.muted) setTalking(false);
       muteRef.current(message.muted);
     }
-  }), [app, stopped]);
+  }), [app, exchange, stopped]);
 
-  React.useEffect(() => { app.tell({ kind: "state", state, muted, talking: talking && !muted }); }, [app, state, muted, talking]);
+  React.useEffect(() => { app.tell({ kind: "state", state, muted, talking: talking && !muted, working, saying, stuck: !!cannot }); }, [app, state, muted, talking, working, saying, cannot]);
   const detects = !!voice.mic.activity;
   React.useEffect(() => {
     if (state === "listening") app.tell({ kind: "log", text: `Listening: echo cancelled ${echoCancelled}, voice detector ${detects}` });

@@ -154,7 +154,25 @@ it("says aloud what a screen would have shown: a question and its choices, and a
 
   await client.emit({ type: "turn.started", turnId: "t2", conversationId });
   await client.turn("t2", assistantSays("t2").broke("assistant_failed", "no"));
+  expect(told).toContainEqual({ kind: "failed" });
+  await toPage({ kind: "cannot", failed: true });
   await waitFor(() => expect(client.say).toHaveBeenLastCalledWith(expect.stringContaining("something went wrong"), expect.anything()));
+});
+
+it("says why the assistant cannot answer, and tells the app that it stands so until something is done about it", async () => {
+  const client = await begun();
+  const { conversationId } = client.openVoice.mock.calls[0][0];
+  await client.emit({ type: "turn.started", turnId: "t1", conversationId });
+  expect(state()).toMatchObject({ working: true, stuck: false });
+  await client.turn("t1", assistantSays("t1").broke("assistant_failed", "no"));
+
+  await toPage({ kind: "cannot", failed: true, words: "Claude Code is not signed in", acts: [{ id: "signIn", label: "Sign in" }] });
+  await waitFor(() => expect(client.say).toHaveBeenLastCalledWith("Claude Code is not signed in", expect.anything()));
+  expect(state()).toMatchObject({ working: false, stuck: true });
+
+  await toPage({ kind: "cannot" });
+  expect(state()).toMatchObject({ stuck: false });
+  expect(client.say).toHaveBeenCalledTimes(1);
 });
 
 it("shows what it heard and the step it is at, with the window the step names", async () => {

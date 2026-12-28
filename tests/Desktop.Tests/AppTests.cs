@@ -107,9 +107,9 @@ public class AppTests
     public void The_settings_page_reads_what_the_app_holds()
     {
         var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], new SpeechTuning(false, 2, 100), false,
-            new ModelsTold(false, new("RTX 3060", 12, null), "D:", 5, 0, [new("a", "A", 7, "used", 0, true, null, null)], [], [], DownloadStanding.None));
+            new ModelsTold(false, new("RTX 3060", 12, null), "D:", 5, 0, [new("a", "A", 7, "used", 0, true, null, null)], [], [], [new("c", "C", "Them", 9, "used", 0, null, new OutsideTold("ready", Used: [new("PT5H", 11.5)]))], DownloadStanding.None));
         JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings).Should().Be(
-            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"speech":{"keepMemory":false,"threads":2,"rate":100},"restarting":false,"models":{"first":false,"card":{"name":"RTX 3060","gigabytes":12,"problem":null},"folder":"D:","free":5,"needed":0,"list":[{"id":"a","name":"A","bytes":7,"state":"used","got":0,"recommended":true,"unfit":null,"failed":null}],"hearing":[],"turn":[],"download":{"parts":[],"running":false,"problem":null}}}""");
+            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"speech":{"keepMemory":false,"threads":2,"rate":100},"restarting":false,"models":{"first":false,"card":{"name":"RTX 3060","gigabytes":12,"problem":null},"folder":"D:","free":5,"needed":0,"list":[{"id":"a","name":"A","bytes":7,"state":"used","got":0,"recommended":true,"unfit":null,"failed":null,"own":false}],"hearing":[],"turn":[],"online":[{"id":"c","name":"C","goes":"Them","bytes":9,"state":"used","got":0,"failed":null,"standing":{"state":"ready","until":null,"account":null,"email":null,"model":null,"models":null,"used":[{"window":"PT5H","percent":11.5,"until":null}]}}],"download":{"parts":[],"running":false,"problem":null}}}""");
         JsonSerializer.Deserialize("""{"kind":"terminals","on":true}""", SettingsJson.Default.FromSettings).Should().Be(new FromSettings("terminals", On: true));
     }
 
@@ -163,6 +163,36 @@ public class AppTests
             .Should().Be(new FromPage("state", "capturing", Talking: true));
         JsonSerializer.Deserialize("""{"kind":"level","level":0.25}""", AppJson.Default.FromPage)!.Level.Should().Be(0.25);
         JsonSerializer.Serialize(ToPage.Mute(true), AppJson.Default.ToPage).Should().Be("""{"kind":"mute","muted":true}""");
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"state","state":"listening"}""", AvatarPose.Rests)]
+    [InlineData("""{"kind":"state","state":"capturing","talking":true,"working":true}""", AvatarPose.Hears)]
+    [InlineData("""{"kind":"state","state":"listening","working":true}""", AvatarPose.Works)]
+    [InlineData("""{"kind":"state","state":"listening","working":true,"saying":true}""", AvatarPose.Talks)]
+    [InlineData("""{"kind":"state","state":"listening","stuck":true}""", AvatarPose.Sleeps)]
+    [InlineData("""{"kind":"state","state":"starting"}""", AvatarPose.Sleeps)]
+    public void The_one_in_the_bubble_does_what_the_voice_does(string told, AvatarPose pose) =>
+        VoiceStanding.Of(JsonSerializer.Deserialize(told, AppJson.Default.FromPage), false).Avatar.Should().Be(pose);
+
+    [Fact]
+    public void An_avatar_stands_in_the_middle_of_the_bubble_and_moves_by_its_pictures()
+    {
+        var avatar = Avatar.Read(["; one", "ink 250 240 230", "cell 4 4", "rests 100", "###", "###", "###", "rests 50", "...", "...", "...", "works 10", "#..", "...", "..."]);
+        avatar.At(AvatarPose.Rests, 0.05, still: false).Cover(0, 0, 1).Should().Be(1);
+        avatar.At(AvatarPose.Rests, 0.12, still: false).Cover(0, 0, 1).Should().Be(0);
+        avatar.At(AvatarPose.Rests, 0.12, still: true).Cover(0, 0, 1).Should().Be(1);
+        avatar.At(AvatarPose.Sleeps, 0, still: false).Cover(-4, -4, 1).Should().Be(1, "a pose without pictures is the one at rest");
+        avatar.At(AvatarPose.Works, 0, still: false).Cover(4, 4, 1).Should().Be(0);
+        FluentActions.Invoking(() => Avatar.Read(["ink 1 2 3", "cell 1 1", "works 5", "#", "##"])).Should().Throw<FormatException>();
+
+        var model = new SpeakingPresence();
+        model.Start(reduced: true);
+        var pixels = new byte[164 * 164 * 4];
+        new BubblePainter().Paint(model.Step(0.016, 0), 164, (0xD7, 0x77, 0x57), pixels, avatar: avatar.At(AvatarPose.Rests, 0, still: true));
+        const int centre = (82 * 164 + 82) * 4, beside = (82 * 164 + 82 + 20) * 4;
+        pixels[centre..(centre + 4)].Should().Equal(230, 240, 250, 255);
+        pixels[beside..(beside + 3)].Should().Equal(0x57, 0x77, 0xD7);
     }
 
     [Fact]

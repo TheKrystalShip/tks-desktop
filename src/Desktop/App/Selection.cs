@@ -5,7 +5,9 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Model">One of <see cref="Catalog.Models"/> by its id, or the path of a file of the person's own.</param>
 /// <param name="Hearing">The same of <see cref="Catalog.Hearing"/>.</param>
 /// <param name="Turn">The same of <see cref="Catalog.Turn"/>, or <see cref="None"/>.</param>
-public sealed record Selection(string Folder, string Model, string Hearing, string Turn)
+/// <param name="Online">Who answers in place of <paramref name="Model"/>, one of <see cref="Catalog.Online"/> by its id; null while the model does.</param>
+/// <param name="OnlineModel">Which of its models, by its own name for it; null for the one the harness takes.</param>
+public sealed record Selection(string Folder, string Model, string Hearing, string Turn, string? Online = null, string? OnlineModel = null)
 {
     /// <summary>No model tells that the person has finished: their pause alone does.</summary>
     public const string None = "none";
@@ -13,14 +15,15 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>The folder of llama.cpp, within <see cref="Folder"/>.</summary>
     public const string EngineFolder = "llama.cpp";
 
-    /// <summary>The release of llama.cpp the app put there itself. A folder without this file is the person's own, and stays as it is.</summary>
+    /// <summary>The release of what the app unpacked there itself. A folder without this file is the person's own, and stays as it is.</summary>
     private const string ReleaseFile = "tks-release.txt";
 
     /// <summary>What was chosen, and what is recommended where nothing was.</summary>
     public static Selection Of(Remembered chosen, GraphicsCard? card, string folder) => new(
-        chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.Hearing[0].Id, chosen.Turn ?? Catalog.Turn[0].Id);
+        chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.Hearing[0].Id, chosen.Turn ?? Catalog.Turn[0].Id,
+        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.OnlineModel);
 
-    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn };
+    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online, OnlineModel = OnlineModel };
 
     public string At(RemoteFile file) => Path.Combine(Folder, file.Folder, file.Name);
 
@@ -30,23 +33,27 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public bool Has(ModelSet model) => model.Files.All(Has);
 
     /// <summary>llama.cpp's server, as the app is tried with it or as the person put it there.</summary>
-    public bool HasEngine
+    public bool HasEngine => Has(Part.Engine.Into!, "llama-server.exe");
+
+    public bool Has(OnlineAgent agent) => Has(Part.Of(agent).Into!, agent.Program);
+
+    private bool Has(Unpacked unpacked, string program)
     {
-        get
-        {
-            var at = Path.Combine(Folder, EngineFolder);
-            if (!File.Exists(Path.Combine(at, "llama-server.exe")))
-                return false;
-            var release = Path.Combine(at, ReleaseFile);
-            return !File.Exists(release) || File.ReadAllText(release).Trim() == Catalog.EngineRelease;
-        }
+        var at = Path.Combine(Folder, unpacked.Folder);
+        if (!File.Exists(Path.Combine(at, program)))
+            return false;
+        var release = Path.Combine(at, ReleaseFile);
+        return !File.Exists(release) || File.ReadAllText(release).Trim() == unpacked.Release;
     }
 
-    /// <summary>Says of a folder of llama.cpp which release the app put in it.</summary>
-    public static void Name(string engine) => File.WriteAllText(Path.Combine(engine, ReleaseFile), Catalog.EngineRelease);
+    /// <summary>A program of an agent's.</summary>
+    public string At(OnlineAgent agent, string program) => Path.Combine(Folder, Part.Of(agent).Into!.Folder, program);
 
-    /// <summary>Whether the folder of llama.cpp is one the app made.</summary>
-    public static bool Made(string engine) => File.Exists(Path.Combine(engine, ReleaseFile));
+    /// <summary>Says of a folder which release the app put in it.</summary>
+    public static void Name(string folder, string release) => File.WriteAllText(Path.Combine(folder, ReleaseFile), release);
+
+    /// <summary>Whether a folder is one the app made.</summary>
+    public static bool Made(string folder) => File.Exists(Path.Combine(folder, ReleaseFile));
 
     /// <summary>What is still to be got before this can run, the small parts first.</summary>
     public IReadOnlyList<Part> Missing()
@@ -57,10 +64,27 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
                 parts.Add(Part.Of(speech));
         if (!HasEngine)
             parts.Add(Part.Engine);
-        if (Set is { } set && !Has(set))
+        if (Agent is { } agent)
+        {
+            if (!Has(agent))
+                parts.Add(Part.Of(agent));
+        }
+        else if (Set is { } set && !Has(set))
+        {
             parts.Add(Part.Of(set));
+        }
+
         return parts;
     }
+
+    /// <summary>Who answers in place of the language model; null while it does.</summary>
+    public OnlineAgent? Agent => Catalog.Online.FirstOrDefault(a => a.Id == Online);
+
+    /// <summary>Whether the language model is there to be gone back to.</summary>
+    public bool HasModel => Set is { } set ? Has(set) : File.Exists(Model);
+
+    /// <summary>What people call the language model.</summary>
+    public string ModelName => Set?.Name ?? Path.GetFileNameWithoutExtension(Model);
 
     /// <summary>The language model as the app knows it; null for a file of the person's own.</summary>
     public ModelSet? Set => Catalog.Models.FirstOrDefault(m => m.Id == Model);
@@ -77,6 +101,14 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             ["Speech__TurnModelPath"] = Turn == None ? "" : Known(Catalog.Turn, Turn) is { } turn ? At(turn.File) : Turn,
             ["Speech__SpeechModelPath"] = At(Catalog.Voice.File),
         };
+        if (Agent is { } agent)
+        {
+            with["Harness__Outside__Vendor"] = agent.Id;
+            with["Harness__Outside__Program"] = At(agent, agent.Program);
+            with["Harness__Outside__Runtime"] = At(agent, agent.Runtime);
+            with["Harness__Outside__Model"] = OnlineModel ?? "";
+        }
+
         if (Set is { } set)
         {
             with["LLAMA_ARG_MODEL"] = At(set.Model);
@@ -120,33 +152,45 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     };
 
     /// <summary>
-    /// Deletes what the app got into the folder: its own files by their names, and llama.cpp where the app put it. Anything else in the folder is the person's and stays.
+    /// Deletes what the app got into the folder: its own files by their names, and what it unpacked. Anything else in the folder is the person's and stays.
     /// </summary>
     public static void DeleteAll(string folder)
     {
         var here = new Selection(folder, "", "", None);
-        RemoteFile[] files = [.. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Engine];
+        RemoteFile[] files =
+        [
+            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Engine,
+            .. Catalog.Online.Select(a => a.Archive),
+        ];
         foreach (var file in files)
             Fetch.Delete(here.At(file));
-        foreach (var engine in new[] { Path.Combine(folder, EngineFolder), Path.Combine(folder, EngineFolder + Fetch.Unfinished) })
-            if (Directory.Exists(engine) && (Made(engine) || engine.EndsWith(Fetch.Unfinished, StringComparison.Ordinal)))
-                Directory.Delete(engine, recursive: true);
-        foreach (var emptied in new[] { Path.Combine(folder, "models"), Path.Combine(folder, "voice-models"), folder })
+        foreach (var unpacked in Catalog.Online.Select(Part.Of).Prepend(Part.Engine).Select(p => Path.Combine(folder, p.Into!.Folder)).SelectMany(at => new[] { at, at + Fetch.Unfinished }))
+            if (Directory.Exists(unpacked) && (Made(unpacked) || unpacked.EndsWith(Fetch.Unfinished, StringComparison.Ordinal)))
+                Directory.Delete(unpacked, recursive: true);
+        foreach (var emptied in new[] { Path.Combine(folder, "models"), Path.Combine(folder, "voice-models"), Path.Combine(folder, "outside"), folder })
             if (Directory.Exists(emptied) && !Directory.EnumerateFileSystemEntries(emptied).Any())
                 Directory.Delete(emptied);
     }
 }
 
-/// <summary>One thing to get, as the person sees it: a model with all its files, or llama.cpp.</summary>
-public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> Files)
+/// <summary>Where the archives of a part are unpacked to.</summary>
+/// <param name="Folder">Within the folder of the <see cref="Selection"/>.</param>
+/// <param name="Release">Which release they are of.</param>
+public sealed record Unpacked(string Folder, string Release);
+
+/// <summary>One thing to get, as the person sees it: a model with all its files, llama.cpp, or another company's agent.</summary>
+/// <param name="Into">Set when its files are archives.</param>
+public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> Files, Unpacked? Into = null)
 {
     public const string EngineId = "engine";
 
-    public static Part Engine { get; } = new(EngineId, "NVIDIA support", Catalog.Engine);
+    public static Part Engine { get; } = new(EngineId, "NVIDIA support", Catalog.Engine, new(Selection.EngineFolder, Catalog.EngineRelease));
 
     public static Part Of(ModelSet model) => new(model.Id, model.Name, model.Files);
 
     public static Part Of(SpeechModel model) => new(model.Id, model.Name, [model.File]);
+
+    public static Part Of(OnlineAgent agent) => new(agent.Id, agent.Name, [agent.Archive], new(Path.Combine(agent.Archive.Folder, agent.Id), agent.Release));
 
     public long Bytes => Files.Sum(f => f.Bytes);
 }

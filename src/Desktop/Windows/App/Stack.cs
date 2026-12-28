@@ -23,7 +23,9 @@ internal sealed class Stack : IDisposable
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Process> _running = [];
     private readonly HashSet<string> _asked = [];
-    private readonly HashSet<string> _kept = [];
+    // The programs that are kept running, each until its source is cancelled, and the last work on each, ended or not.
+    private readonly Dictionary<string, CancellationTokenSource> _kept = [];
+    private readonly Dictionary<string, Task> _work = [];
     private volatile IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
     private readonly CancellationTokenSource _ending = new();
 
@@ -50,26 +52,46 @@ internal sealed class Stack : IDisposable
         lock (_gate)
         {
             _environment = plan.Environment;
-            wanted = [.. plan.Programs.Where(p => (names.Length == 0 || names.Contains(p.Name)) && !_kept.Contains(p.Name))];
+            wanted = [.. plan.Programs.Where(p => (names.Length == 0 || names.Contains(p.Name)) && !_kept.ContainsKey(p.Name))];
             if (wanted.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
                 throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
-            _kept.UnionWith(wanted.Select(p => p.Name));
+            foreach (var program in wanted)
+            {
+                var until = _kept[program.Name] = CancellationTokenSource.CreateLinkedTokenSource(_ending.Token);
+                var before = _work.GetValueOrDefault(program.Name) ?? Task.CompletedTask;
+                _work[program.Name] = Task.Run(async () =>
+                {
+                    // One that was ended lets go of its log and its port first.
+                    await before.ConfigureAwait(false);
+                    await KeepAsync(program, until.Token).ConfigureAwait(false);
+                });
+            }
         }
-
-        foreach (var program in wanted)
-            _ = Task.Run(() => KeepAsync(program));
     }
 
-    private async Task KeepAsync(StackProgram program)
+    /// <summary>Ends a program for good, until it is started again. One that does not run is let be.</summary>
+    public void Stop(string name)
+    {
+        lock (_gate)
+        {
+            if (!_kept.Remove(name, out var until))
+                return;
+            until.Cancel();
+            if (_running.TryGetValue(name, out var process))
+                End(process);
+        }
+    }
+
+    private async Task KeepAsync(StackProgram program, CancellationToken until)
     {
         var retry = new Retry();
-        while (!_ending.IsCancellationRequested)
+        while (!until.IsCancellationRequested)
         {
             var clock = Stopwatch.StartNew();
             try
             {
-                var code = await RunAsync(program).ConfigureAwait(false);
-                if (_ending.IsCancellationRequested)
+                var code = await RunAsync(program, until).ConfigureAwait(false);
+                if (until.IsCancellationRequested)
                     return;
                 Say($"{program.Name} ended with code {code}");
             }
@@ -88,11 +110,11 @@ internal sealed class Stack : IDisposable
             Ended?.Invoke(program.Name);
             var wait = retry.After(clock.Elapsed);
             Say($"{program.Name} is started again in {wait.TotalSeconds:0} s");
-            await Task.Delay(wait, _ending.Token).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
+            await Task.Delay(wait, until).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
         }
     }
 
-    private async Task<int> RunAsync(StackProgram program)
+    private async Task<int> RunAsync(StackProgram program, CancellationToken until)
     {
         var start = new ProcessStartInfo(program.File, program.Arguments)
         {
@@ -109,8 +131,9 @@ internal sealed class Stack : IDisposable
         using var process = new Process { StartInfo = start };
         lock (_gate)
         {
-            if (_ending.IsCancellationRequested)
+            if (until.IsCancellationRequested)
                 return 0;
+            _asked.Remove(program.Name);
             process.Start();
             if (AppNative.AssignProcessToJobObject(_job, process.Handle) == 0)
             {

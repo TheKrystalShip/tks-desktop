@@ -3,7 +3,7 @@ namespace TheKrystalShip.Desktop.App;
 /// <summary>A program the app runs: its file, what it is started with, and the name its log goes by.</summary>
 public sealed record StackProgram(string Name, string File, string Arguments = "");
 
-/// <summary>Everything the app starts, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
+/// <summary>Everything the app starts, which is no model server while another company's agent answers, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
 public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDictionary<string, string> Environment)
 {
     /// <summary>Where the front answers, which is the voice page's own address.</summary>
@@ -63,7 +63,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
         environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
         return new StackPlan(
             [
-                new(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags),
+                .. models.Agent is null ? [new StackProgram(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags)] : Array.Empty<StackProgram>(),
                 new(HarnessName, At("harness", "tks-assistant.exe")),
                 new(FrontName, At("front", "tks-assistant-front.exe")),
                 new(VoiceName, At("voice", "tks-voice.exe")),

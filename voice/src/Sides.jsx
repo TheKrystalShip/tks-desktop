@@ -55,9 +55,10 @@ export function Sides({ exchange, app, muted, hidden = false }) {
   }, [app, theme]);
 
   const you = muted || !shown ? "" : now.you;
-  const showsCard = shown && open && !!now.asked && (now.working || !!now.answer);
-  const end = shown ? now.end : null;
-  const says = shown && !end && now.say;
+  const { cannot } = now;
+  const showsCard = !cannot && shown && open && !!now.asked && (now.working || !!now.answer);
+  const end = shown && !cannot ? now.end : null;
+  const says = shown && !cannot && !end && now.say;
   const step = shown && !end && !says && now.working ? now.step : null;
   const parts = now.parts;
 
@@ -67,7 +68,7 @@ export function Sides({ exchange, app, muted, hidden = false }) {
     const watch = new ResizeObserver(tell);
     [left, right, card].forEach((r) => r.current && watch.observe(r.current));
     return () => watch.disconnect();
-  }, [app, you, end, says, step, parts, showsCard, now.answer, theme]);
+  }, [app, you, end, says, step, parts, showsCard, cannot, now.answer, theme]);
 
   const copy = () => { app.tell({ kind: "copy", text: now.answer }); setCopied(true); };
 
@@ -91,6 +92,18 @@ export function Sides({ exchange, app, muted, hidden = false }) {
             <SegmentBar className="side__parts" label="Parts of the job" segments={parts.map((p) => ({ tone: SEGMENT[p.status] }))} />
           )}
         </div>
+      )}
+      {cannot && (
+        <section ref={card} className="exchange" aria-label="The assistant cannot answer">
+          {now.asked && <p className="exchange__asked">{now.asked}</p>}
+          <div className="exchange__answer exchange__failed"><Icon name="circle-alert" size={14} />{cannot.words}</div>
+          <footer className="exchange__foot exchange__acts">
+            {cannot.acts.map((a, i) => (
+              <Button key={a.id} variant={i === 0 && cannot.acts.length > 1 ? "primary" : "secondary"} size="sm" icon={a.id === "signIn" ? "log-in" : undefined}
+                onClick={() => app.tell({ kind: "act", text: a.id })}>{a.label}</Button>
+            ))}
+          </footer>
+        </section>
       )}
       {showsCard && (
         <section ref={card} className="exchange" aria-label="The last exchange">

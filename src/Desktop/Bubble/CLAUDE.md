@@ -15,6 +15,8 @@ fails here when the reference moves, until step 3.
 - **`shadow.json` is copied and not tested.** The desktop has no header for the bubble's shadow to hang from. The model still
   computes `Depth`, because the reference uses it to say when the bubble is at rest.
 
+- **The avatar is no part of the reference.** It is drawn over the bubble and moves by its own pictures, and `kgsm-docs/decisions/0237-another-companys-agent-wears-its-own-colour-in-the-bubble.md` says what it may. A mark of another company is never committed here: this repository is public.
+
 ## What looks wrong and is meant
 
 - **`model.Mute(pose.Faded)` in `BubbleThread` also fades a bubble nobody muted.** The reference has one faded pose, and the app

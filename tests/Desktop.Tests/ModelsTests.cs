@@ -165,7 +165,7 @@ public sealed class ModelsTests : IDisposable
     [Fact]
     public async Task Llama_cpp_stands_whole_in_its_folder_with_the_release_it_is()
     {
-        var part = new Part(Part.EngineId, "NVIDIA support", [Offer("server.zip", Zip("llama-server.exe")), Offer("cuda.zip", Zip("cublas64_13.dll"))]);
+        var part = Part.Engine with { Files = [Offer("server.zip", Zip("llama-server.exe")), Offer("cuda.zip", Zip("cublas64_13.dll"))] };
         var watched = new Watched(_remote);
         Here.HasEngine.Should().BeFalse();
 
@@ -294,6 +294,69 @@ public sealed class ModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task Another_company_s_agent_answers_with_its_programs_and_no_language_model_is_needed()
+    {
+        var claude = Catalog.Online[0];
+        var here = Here with { Online = claude.Id, OnlineModel = "opus" };
+        here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine", "claude-code");
+
+        var watched = new Watched(_remote);
+        watched.Downloads.Get([Part.Of(claude) with { Files = [Offer("claude.zip", Zip(claude.Program))] }], here);
+        await watched.Until(s => s is { Running: false, Parts.Count: 1 });
+        watched.Downloads.Standing.Problem.Should().BeNull();
+        here.Has(claude).Should().BeTrue();
+        File.WriteAllText(Path.Combine(_folder, "outside", claude.Id, "tks-release.txt"), "0.1");
+        here.Has(claude).Should().BeFalse("an earlier release is got anew");
+
+        var plan = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "");
+        plan.Programs.Select(p => p.Name).Should().Equal("harness", "front", "voice");
+        (plan.Environment["Harness__Outside__Vendor"], plan.Environment["Harness__Outside__Model"]).Should().Be(("claude-code", "opus"));
+        plan.Environment["Harness__Outside__Program"].Should().Be(Path.Combine(_folder, "outside", claude.Id, claude.Program));
+        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here, "key", "").Environment.Keys.Should().NotContain(k => k.StartsWith("Harness__Outside"));
+
+        Selection.Of(here.In(new Remembered()), Card, "elsewhere").Should().Be(here);
+        File.WriteAllText(Path.Combine(_folder, "mine.txt"), "x");
+        Selection.DeleteAll(_folder);
+        Directory.Exists(Path.Combine(_folder, "outside")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_page_is_told_who_answers_and_where_the_way_to_them_stands()
+    {
+        var with = Here with { Online = "claude-code" };
+        ModelsTold Told(Selection chosen, Selection? next = null, (string, bool)? entering = null, OutsideTold? outside = null) =>
+            ModelsTold.Of(false, Card, chosen, next, null, DownloadStanding.None, 5, 0, entering, outside);
+
+        Told(Here).Online.Single().State.Should().Be("absent");
+        Told(Here, entering: ("claude-code", true)).Online.Single().State.Should().Be("signing");
+        var going = Told(Here, with);
+        (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
+        var answers = Told(with, outside: new OutsideTold("ready", Account: "Claude Max"));
+        (answers.List[0].State, answers.Online[0].State, answers.Online[0].Standing!.Account).Should().Be(("absent", "used", "Claude Max"));
+        var back = Told(with, Here);
+        (back.List[0].State, back.Online[0].State).Should().Be(("loading", "absent"));
+    }
+
+    [Fact]
+    public void Why_an_agent_cannot_answer_is_said_with_what_can_be_done_about_it()
+    {
+        var with = Here with { Online = "claude-code" };
+        var now = new DateTimeOffset(2026, 12, 28, 18, 0, 0, TimeSpan.FromHours(1));
+
+        Cannot.Of(Here, null, now).Should().BeNull();
+        Cannot.Of(with, null, now).Should().BeNull();
+        Cannot.Of(with, new OutsideTold("ready"), now).Should().BeNull();
+        var signedOut = Cannot.Of(with, new OutsideTold("signed-out"), now)!;
+        signedOut.Words.Should().Be("Claude Code is not signed in");
+        signedOut.Acts.Should().Equal(new PageAct("signIn", "Sign in"), new PageAct("settings", "Settings"));
+        Cannot.Of(with, new OutsideTold("spent", now.AddHours(3).ToUniversalTime()), now)!.Words.Should().Be("Claude Code has nothing left to use until 21:00");
+        Cannot.Of(with, new OutsideTold("spent", now.AddDays(3)), now)!.Words.Should().Be("Claude Code has nothing left to use until Thursday 18:00");
+
+        var own = Own("mine.gguf", "gemma4");
+        Cannot.Of(with with { Model = own }, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));
+    }
+
+    [Fact]
     public void Only_what_the_app_got_is_deleted_with_it()
     {
         foreach (var file in new[] { Here.At(Catalog.Models[0].Model), Here.At(Catalog.Models[1].Model) + ".part", Here.At(Catalog.Voice.File), Path.Combine(_folder, "models", "mine.gguf"), Path.Combine(_folder, "llama.cpp", "llama-server.exe") })
@@ -306,7 +369,7 @@ public sealed class ModelsTests : IDisposable
         Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Should().BeEquivalentTo("mine.gguf", "llama-server.exe");
         Directory.Exists(Path.Combine(_folder, "voice-models")).Should().BeFalse();
 
-        Selection.Name(Path.Combine(_folder, "llama.cpp"));
+        Selection.Name(Path.Combine(_folder, "llama.cpp"), "b1");
         Selection.DeleteAll(_folder);
         Directory.Exists(Path.Combine(_folder, "llama.cpp")).Should().BeFalse();
     }

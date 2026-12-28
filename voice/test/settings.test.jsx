@@ -16,6 +16,7 @@ const MODELS = {
   list: [model("a", "Alpha", "used", { recommended: true }), model("b", "Beta", "here"), model("c", "Gamma", "absent"), model("d", "Delta", "absent", { unfit: "Needs 24 GB of graphics memory" })],
   hearing: [model("small", "Whisper small", "used", { bytes: 4.88e8, recommended: true }), model("base", "Whisper base", "absent", { bytes: 1.48e8 })],
   turn: [model("smart", "Smart Turn", "used", { bytes: 3.2e7, recommended: true }), model("none", "None, the pause alone", "here", { bytes: 0 })],
+  online: [{ id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null }],
   download: { parts: [], running: false, problem: null },
 };
 const TOLD = {
@@ -148,6 +149,43 @@ it("gets, uses and deletes a model, and offers none that cannot run here", async
   await tell(withModels({ list: [{ ...MODELS.list[0], state: "here" }, { ...MODELS.list[1], state: "loading" }] }));
   expect(button("Use").disabled).toBe(true);
   expect(button("Loading")).toBeTruthy();
+
+  await tell(withModels({ list: [MODELS.list[0], { ...MODELS.list[1], own: true }] }));
+  expect(screen.queryByRole("button", { name: "Delete Beta" })).toBeNull();
+});
+
+it("has another company's agent answer with one press, on the account the person signs in to", async () => {
+  await shown();
+  tab("Model");
+  const online = (more) => tell(withModels({ list: [{ ...MODELS.list[0], state: more.state === "used" ? "here" : "used" }], online: [{ ...MODELS.online[0], ...more }] }));
+  screen.getByText("254 MB. Your words and screenshots go to Anthropic");
+  fireEvent.click(button("Use Claude Code"));
+  expect(asked.at(-1)).toEqual({ kind: "answers", id: "claude-code" });
+
+  await online({ state: "signing" });
+  screen.getByText("Waiting for the sign-in in your browser");
+  fireEvent.click(button("Open again"));
+  fireEvent.click(button("Stop signing in"));
+  expect(asked.slice(-2)).toEqual([{ kind: "signIn", id: "claude-code" }, { kind: "stopGetting", id: "claude-code" }]);
+
+  const standing = {
+    state: "ready", account: "Claude Max", email: "marta@example.com", model: "sonnet", models: [{ id: "sonnet", name: "Sonnet 5.6" }, { id: "opus", name: "Opus 5.6" }],
+    used: [{ window: "PT5H", percent: 11.5, until: "2030-01-01T10:00:00Z" }, { window: "P30D", percent: 1, until: null }],
+  };
+  await online({ state: "used", standing });
+  screen.getByText("Claude Max, marta@example.com");
+  screen.getByText("12%, until Tuesday");
+  expect(screen.queryByRole("switch", { name: "Think before answering" })).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Model of Claude Code" }), { target: { value: "opus" } });
+  expect(asked.at(-1)).toEqual({ kind: "onlineModel", id: "opus" });
+
+  await online({ state: "used", standing: { state: "signed-out" } });
+  screen.getByText("Not signed in");
+  fireEvent.click(button("Sign in"));
+  expect(asked.at(-1)).toEqual({ kind: "signIn", id: "claude-code" });
+
+  await online({ state: "here", failed: "Did not start: its program does not start" });
+  screen.getByText("Did not start: its program does not start");
 });
 
 it("keeps whether it thinks first, which the voice page reads", async () => {

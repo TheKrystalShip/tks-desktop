@@ -18,6 +18,13 @@ These are the app's parts that can be tested on any system. What runs them is in
 - **`ModelSet.Card` is measured:** the model server's peak with this app's settings and two pictures, with the recogniser (0.84 GB) and Windows beside it. The 12B takes 8.8 GB, the E4B 5.4, the E2B 3.6. A larger context or step moves all of them.
 - **What is missing decides whether it is the first start** (`Selection.Missing`). A new kind of file belongs there, or the app starts without it and waits for four minutes.
 
+## Who answers online
+
+- **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
+- **`Release` is the one that was tried,** and its archive is unpacked like llama.cpp's: another release is got by every installation that uses it on its next start, before anything else starts. A new release is tried first for what `../tks-assistant/src/Harness.Outside/CLAUDE.md` lists.
+- **`Selection.Model` stays what it was while `Online` is set:** it is what is gone back to. Ask `Selection.Agent` first whether it is the one that answers.
+- **How the agent stands is the harness's to say** (`OutsideTold`, `GET /outside`), and its words for the person are written twice: `Cannot.Of` for the card and the voice, `trouble` in `voice/src/settings/Models.jsx` for the settings.
+
 ## The programs it starts
 
 - **`ModelFlags` is a copy** of the flags in `../tks-assistant/deploy/model-server/tks-model-server.service`, where each is

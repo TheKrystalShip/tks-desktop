@@ -51,6 +51,19 @@ it("has one segment for each part of the assistant's own list, and none without 
   expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("2");
 });
 
+it("keeps why the assistant cannot answer in a card, with what can be done, until something is", () => {
+  tell(() => { exchange.heard("Move the invoice.", false, "anew"); exchange.begins(); exchange.ends(""); });
+  tell(() => exchange.cannot({ words: "Claude Code is not signed in", acts: [{ id: "signIn", label: "Sign in" }, { id: "local", label: "Use Gemma 4 12B" }] }));
+  pass(60_000);
+  screen.getByText("Move the invoice.");
+  screen.getByText("Claude Code is not signed in");
+  act(() => screen.getByRole("button", { name: "Use Gemma 4 12B" }).click());
+  expect(told).toContainEqual({ kind: "act", text: "local" });
+
+  tell(() => exchange.begins());
+  expect(screen.queryByText("Claude Code is not signed in")).toBeNull();
+});
+
 it("says after a stop how much was done, and for a while", () => {
   tell(() => { exchange.begins(); exchange.does({ label: "Type", at: "" }, CALENDAR); exchange.stopped(); });
   expect(side("it")).toBe("Stopped, 1 of 2 done");

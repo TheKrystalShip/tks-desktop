@@ -15,6 +15,9 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "hearing" | "turn", id }          another speech model, got first where it is not there; "none" of `turn` is the pause alone
 //                { kind: "ownModel" | "ownHearing" | "ownTurn" }   the person picks a file of their own
 //                { kind: "getModel" | "stopGetting" | "deleteModel", id }
+//                { kind: "answers", id }                   another company's agent: got first, then signed in to in the browser, then it answers
+//                { kind: "signIn", id }                    the person's browser opens at its maker's page, again when it did before
+//                { kind: "onlineModel", id }               another of its models
 //                { kind: "folder" }                        the first start: the person picks where the models stand
 //                { kind: "download" }                      the first start: gets what is missing
 //                { kind: "pause" | "resume" }              the downloads
@@ -29,8 +32,30 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {"used" | "here" | "absent" | "getting" | "loading"} state
  * @property {number} got the bytes there are of it while it is being got
  * @property {boolean} recommended
+ * @property {boolean} own a file of the person's own, which is theirs to delete
  * @property {string | null} unfit why it cannot run on this computer
  * @property {string | null} failed why it did not start when it was tried last
+ */
+/**
+ * @typedef {object} Standing how the agent that answers stands, as the harness says it
+ * @property {"ready" | "signed-out" | "spent" | "unreachable" | "down"} state
+ * @property {string | null} until when there is something to use again
+ * @property {string | null} account
+ * @property {string | null} email
+ * @property {string | null} model
+ * @property {{ id: string, name: string }[] | null} models
+ * @property {{ window: string, percent: number, until: string | null }[] | null} used
+ */
+/**
+ * @typedef {object} OnlineAgent another company's agent, which may answer in place of the language model
+ * @property {string} id
+ * @property {string} name
+ * @property {string} goes whom the person's words and pictures go to
+ * @property {number} bytes
+ * @property {"used" | "here" | "absent" | "getting" | "loading" | "signing"} state
+ * @property {number} got
+ * @property {string | null} failed
+ * @property {Standing | null} standing
  */
 /**
  * @typedef {object} Models
@@ -42,6 +67,7 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {Model[]} list
  * @property {Model[]} hearing
  * @property {Model[]} turn
+ * @property {OnlineAgent[]} online
  * @property {{ parts: { id: string, name: string, bytes: number, got: number, done: boolean }[], running: boolean, problem: string | null }} download
  */
 /**

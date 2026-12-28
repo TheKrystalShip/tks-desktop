@@ -125,12 +125,24 @@ internal sealed partial class DesktopApp
         var id = asked.Id ?? "";
         switch (asked.Kind)
         {
+            case "answers" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
+                Enter(agent);
+                return true;
+            case "signIn" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
+                SignIn(agent);
+                return true;
+            case "onlineModel" when _selection.Agent is not null:
+                Change(_selection with { OnlineModel = id }, _selection.Agent.Id);
+                return true;
+            case "stopGetting" when _entering?.Id == id:
+                StopSigningIn();
+                return true;
             case "model" when _first:
                 _selection = _selection with { Model = id };
                 return true;
             case "model":
                 if (Catalog.Models.All(m => m.Id != id) || _selection.Has(Catalog.Models.First(m => m.Id == id)))
-                    Change(_selection with { Model = id }, id);
+                    Change(_selection with { Model = id, Online = null }, id);
                 return true;
             case "getModel" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model:
                 Get(Part.Of(model));
@@ -138,7 +150,7 @@ internal sealed partial class DesktopApp
             case "stopGetting":
                 GiveUp(id);
                 return true;
-            case "deleteModel" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && id != _selection.Model && id != _next?.Model:
+            case "deleteModel" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && (id != _selection.Model || _selection.Agent is not null) && id != _next?.Model:
                 foreach (var file in model.Files)
                     File.Delete(_selection.At(file));
                 return true;
@@ -148,7 +160,7 @@ internal sealed partial class DesktopApp
                     if (Selection.Refused(own) is { } refused)
                         Tell(refused + ".");
                     else
-                        Change(_selection with { Model = own }, own);
+                        Change(_selection with { Model = own, Online = null }, own);
                 }
 
                 return true;
@@ -194,15 +206,19 @@ internal sealed partial class DesktopApp
             Change(chosen(id), id);
     }
 
-    // The programs that read the models start again with the next ones. When they do not come up, those before come back.
-    private void Change(Selection next, string id)
+    // The programs that read the models start again with the next ones. When they do not come up, those before come back. The model server runs until
+    // another company's agent answers, and is started before that one is given up, so that what was there is there again at once.
+    private void Change(Selection next, string id, bool anew = false)
     {
-        if (_next is not null || next == _selection || _stack is not { } stack)
+        if (_next is not null || (next == _selection && !anew) || _stack is not { } stack)
             return;
-        Log($"The models change: {next.Model}, {next.Hearing}, {next.Turn}");
+        Log($"The models change: {next.Online ?? next.Model}, {next.Hearing}, {next.Turn}");
         (_next, _failed) = (next, null);
-        var language = next.Model != _selection.Model;
-        string[] programs = language ? [StackPlan.ModelServerName, StackPlan.HarnessName] : [StackPlan.VoiceName];
+        var before = _selection;
+        var language = anew || (next.Online, next.OnlineModel) != (before.Online, before.OnlineModel) || (next.Agent is null && next.Model != before.Model);
+        string[] programs = !language ? [StackPlan.VoiceName]
+            : before.Agent is null && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : [StackPlan.HarnessName];
+        string[] watched = language && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : programs;
         string? ended = null;
         stack.Ended += Note;
         Run(next);
@@ -210,14 +226,19 @@ internal sealed partial class DesktopApp
 
         void Note(string name)
         {
-            if (programs.Contains(name))
+            if (watched.Contains(name))
                 Volatile.Write(ref ended, name);
         }
 
         void Run(Selection models)
         {
-            _environment = Plan(models).Environment;
-            stack.Restart(Speech.In(_environment), programs);
+            var plan = Plan(models);
+            _environment = plan.Environment;
+            var environment = Speech.In(_environment);
+            // It has its own model in its environment already when it runs.
+            if (language && models.Agent is null)
+                stack.Start(plan with { Environment = environment }, StackPlan.ModelServerName);
+            stack.Restart(environment, programs);
         }
 
         async Task WaitAsync()
@@ -235,7 +256,10 @@ internal sealed partial class DesktopApp
                 up = language ? await UpAsync().ConfigureAwait(false) : await IsLoadedAsync().ConfigureAwait(false);
             }
 
-            var why = up ? language ? null : SpeechProblem() : language ? ModelProblem() : SpeechProblem() ?? "it did not load";
+            var why = up ? language ? null : SpeechProblem() : !language ? SpeechProblem() ?? "it did not load" : next.Agent is null ? ModelProblem() : "the logs say more";
+            var outside = why is null && next.Agent is not null ? await StandsAsync().ConfigureAwait(false) : null;
+            if (why is null && next.Agent is not null && outside is null or { State: OutsideTold.Down })
+                why = "its program does not start";
             stack.Ended -= Note;
             _window.Do(() =>
             {
@@ -243,8 +267,11 @@ internal sealed partial class DesktopApp
                 if (why is null)
                 {
                     _selection = next;
+                    _outside = outside;
                     Remember(next.In(_remembered));
                     Log("The models changed");
+                    if (language)
+                        Say(ToPage.Can);
                 }
                 else
                 {
@@ -255,6 +282,10 @@ internal sealed partial class DesktopApp
                         _ = LoadedAsync();
                 }
 
+                // What does not answer gives the graphics card its memory back.
+                if (_selection.Agent is not null)
+                    stack.Stop(StackPlan.ModelServerName);
+                Look();
                 TellSettings();
             });
         }
@@ -283,5 +314,5 @@ internal sealed partial class DesktopApp
     }
 
     private ModelsTold Models() => ModelsTold.Of(
-        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory());
+        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside);
 }

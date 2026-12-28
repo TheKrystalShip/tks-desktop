@@ -22,6 +22,18 @@ public sealed record ModelSet(
 /// <summary>A model of the speech daemon's.</summary>
 public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 
+/// <summary>Another company's agent that answers in place of the language model, on the person's own account with it.</summary>
+/// <param name="Id">What the harness knows it by.</param>
+/// <param name="Goes">Whom the person's words and pictures go to.</param>
+/// <param name="Release">The release of it the app is tried with.</param>
+/// <param name="Program">What speaks the Agent Client Protocol for it, a program of the archive.</param>
+/// <param name="Runtime">The vendor's own program, of the same archive.</param>
+/// <param name="SignIn">What <paramref name="Runtime"/> is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
+/// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
+/// <param name="Colour">The bubble's while it answers.</param>
+public sealed record OnlineAgent(
+    string Id, string Name, string Goes, string Release, RemoteFile Archive, string Program, string Runtime, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour);
+
 /// <summary>Everything the app can get by itself. Each entry's place, size and digest are its publisher's.</summary>
 public static class Catalog
 {
@@ -84,6 +96,15 @@ public static class Catalog
     /// <summary>What speaks.</summary>
     public static SpeechModel Voice { get; } = new("voice", "Voice", new("voice-models", "mesm-heart-v2g.onnx",
         Face + "mesmertech/mesm-tts/resolve/40a3b2aa25ac9f1eea64b7ecb1da39891590820e/onnx/heart/v2g.onnx", 2_320_277, "3194a5d447e4f34333f1764d3da4ffab546acee728d57539c887c5b6b4e8eb1a"));
+
+    /// <summary>The agents that may answer in place of the language model.</summary>
+    public static IReadOnlyList<OnlineAgent> Online { get; } =
+    [
+        new("claude-code", "Claude Code", "Anthropic", "0.120.1",
+            new("outside", "claude-code.zip", "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.120.1/claude-agent-acp-windows-x64.zip",
+                253_990_082, "feb1396b8a1d9db2b535350752d8f5529fd6f2da94f3d5b719b9f4b9e2522f6f"),
+            "claude-agent-acp.exe", "claude.exe", SignIn: "auth login", SignedIn: "auth status", (0xD7, 0x77, 0x57)),
+    ];
 
     /// <summary>The model to recommend for a card; null when the card is none the app runs on, or holds none of them.</summary>
     public static ModelSet? For(GraphicsCard? card) => card is { Problem: null } ? Models.FirstOrDefault(m => m.Memory == 0 && card.Holds(m)) : null;

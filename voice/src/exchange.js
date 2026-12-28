@@ -21,12 +21,13 @@ const ALONE_MS = 6000;
  * @property {{ content: string, status: string }[]} parts the assistant's own list of what is to do in this job
  * @property {boolean} working a turn runs
  * @property {{ kind: "stopped" | "failed", words: string } | null} end how a job ended that was not finished
+ * @property {{ words: string, acts: { id: string, label: string }[] } | null} cannot why the assistant cannot answer, until something is done about it
  * @property {string} asked what the last exchange began with
  * @property {string} answer what it came to
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, sure: 0, say: "", step: null, parts: [], working: false, end: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", step: null, parts: [], working: false, end: null, cannot: null, asked: "", answer: "" });
 
 /** The words of a text, as they are drawn. */
 const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
@@ -102,7 +103,7 @@ function createExchange() {
     /** The assistant begins to work on what was said last. */
     begins() {
       never("end", "say");
-      set({ working: true, answer: "", step: null, parts: [], end: null });
+      set({ working: true, answer: "", step: null, parts: [], end: null, cannot: null });
     },
     /** What it does now; null keeps what stood there, since the next step is about to come. */
     does(step, parts) {
@@ -127,9 +128,15 @@ function createExchange() {
       set({ end: { kind: "failed", words: failed } });
       later("end", END_MS, () => set({ end: null }));
     },
+    /** The assistant cannot answer, and why; null once something was done about it. */
+    cannot(why) {
+      if (why) never("you", "say", "end");
+      set({ cannot: why, ...(why ? { working: false, step: null, you: "", say: "", end: null, answer: "" } : {}) });
+    },
     /** The person pulled the emergency stop. */
     stopped() {
       never("say");
+      set({ cannot: null });
       before = "";
       read = [];
       const { working, parts } = store.getState();

@@ -14,9 +14,11 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Model">The same.</param>
 /// <param name="Hearing">The same.</param>
 /// <param name="Turn">The same.</param>
+/// <param name="Online">The same.</param>
+/// <param name="OnlineModel">The same.</param>
 public sealed record Remembered(
     IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null,
-    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null)
+    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null, string? Online = null, string? OnlineModel = null)
 {
     /// <summary>What was kept, or nothing when there is no file or it does not read.</summary>
     public static Remembered Read(string file)
