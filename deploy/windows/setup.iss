@@ -1,5 +1,6 @@
 ; The setup program of the app, compiled by scripts/installer.sh with Inno Setup:
-;   ISCC /DVersion=<version> /DFrom=<the folder bundle.sh filled> /DWebView=<Microsoft's MicrosoftEdgeWebview2Setup.exe> setup.iss
+;   ISCC /DVersion=<version> /DFrom=<the folder bundle.sh filled> /DWebView=<Microsoft's MicrosoftEdgeWebview2Setup.exe> [/DUninstaller=<folder>] setup.iss
+; or by .github/workflows/release.yml. With Uninstaller the first run leaves the uninstaller in that folder to be signed, and the next one takes it from there.
 ; It installs for the person who runs it, so Windows asks for no administrator. The models are not in it: the app gets them on its first start.
 
 #define Name "TKS Assistant"
@@ -8,6 +9,10 @@
 #define Window "TksDesktopApp"
 #define Id "{8E0B5C0B-3C1C-4F0F-9E43-6D3B0B7C5A17}"
 
+#ifndef Icon
+  #define Icon "..\..\src\Desktop\app.ico"
+#endif
+
 [Setup]
 AppId={{#Id}
 AppName={#Name}
@@ -15,6 +20,7 @@ AppVersion={#Version}
 AppVerName={#Name} {#Version}
 AppPublisher=TheKrystalShip
 VersionInfoVersion={#Version}
+VersionInfoProductTextVersion={#Version}
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#Name}
 DisableProgramGroupPage=yes
@@ -23,7 +29,7 @@ MinVersion=10.0.19041
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
-SetupIconFile={#SourcePath}\app.ico
+SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName={#Name}
 OutputBaseFilename=TKS-Assistant-Setup-{#Version}
@@ -31,6 +37,10 @@ Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=force
 RestartApplications=no
+#ifdef Uninstaller
+SignedUninstaller=yes
+SignedUninstallerDir={#Uninstaller}
+#endif
 
 [Tasks]
 Name: desktop; Description: "Create a desktop shortcut"

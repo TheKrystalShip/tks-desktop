@@ -1,0 +1,196 @@
+# Builds the app and its setup program on GitHub's own machine, has them signed, and publishes them. docs/releasing.md says how a release is made.
+#
+# A tag v<version> publishes. Started by hand it does everything but publish, and leaves the setup program with the run.
+# Signing needs SignPath (docs/code-signing.md). Until its settings are there, the build is the same and what it makes is not signed.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    env:
+      # The organization's packages are read with the run's own token.
+      NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      SIGNED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ env.SIGNED }}
+    steps:
+      # Git writes Windows' line ends otherwise, also into the texts the model reads, which stand in the code.
+      - name: Leave line ends as they are
+        run: git config --global core.autocrlf false && git config --global core.eol lf
+
+      - uses: actions/checkout@v7
+        with: { path: tks-desktop }
+
+      - name: The version, and the parts it is built from
+        id: version
+        run: |
+          cd tks-desktop
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Desktop/tks-desktop.csproj)"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then echo "::error::The tag is $GITHUB_REF_NAME and the program is $version"; exit 1; fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          sed -n 's/^ASSISTANT=/assistant=/p; s/^VOICE=/voice=/p' deploy/windows/parts.env >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with: { repository: TheKrystalShip/tks-assistant, ref: '${{ steps.version.outputs.assistant }}', path: tks-assistant }
+      - uses: actions/checkout@v7
+        with: { repository: TheKrystalShip/tks-voice, ref: '${{ steps.version.outputs.voice }}', path: tks-voice }
+
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, registry-url: 'https://npm.pkg.github.com', scope: '@thekrystalship' }
+
+      - name: Tests
+        run: |
+          cd tks-desktop
+          dotnet test tests/Desktop.Tests -nologo
+          cd voice && npm ci --no-audit --no-fund && npm run lint && npm test
+
+      - name: Build the programs
+        run: tks-desktop/scripts/publish.sh out/build
+
+      - name: Put the app together
+        run: tks-desktop/scripts/bundle.sh out
+
+      - name: Inno Setup, and Microsoft's installer of WebView2
+        run: |
+          . tks-desktop/deploy/windows/tools.env
+          curl -fsSL -o inno.exe "https://github.com/jrsoftware/issrc/releases/download/is-${INNO//./_}/innosetup-$INNO-x64.exe"
+          echo "$INNO_SHA256  inno.exe" | sha256sum -c
+          curl -fsSL -o webview.exe 'https://go.microsoft.com/fwlink/p/?LinkId=2124703'
+      - name: Check and install them
+        shell: pwsh
+        run: |
+          $signature = Get-AuthenticodeSignature webview.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'The installer of WebView2 is not signed by Microsoft' }
+          Start-Process ./inno.exe -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NOICONS', "/DIR=$pwd\inno"
+
+      # ── The app's own programs, signed before they are packed ─────────────────────────────────────────────
+      - name: The programs to sign
+        if: env.SIGNED == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory uninstaller, unsigned | Out-Null
+          # The first run stops once it has written the uninstaller, which is to be signed.
+          ./inno/ISCC.exe /Q "/DVersion=${{ steps.version.outputs.version }}" "/DFrom=$pwd\out\app" "/DWebView=$pwd\webview.exe" "/DUninstaller=$pwd\uninstaller" "/O$pwd\setup" tks-desktop\deploy\windows\setup.iss
+          $made = @(Get-ChildItem uninstaller -File)
+          if ($made.Count -ne 1) { throw "Inno Setup left $($made.Count) uninstallers" }
+          Copy-Item $made[0].FullName unsigned\uninstaller.exe
+          Copy-Item out\app\tks-desktop.exe, out\app\harness\tks-assistant.exe, out\app\front\tks-assistant-front.exe, out\app\voice\tks-voice.exe unsigned
+          exit 0
+      - uses: actions/upload-artifact@v7
+        if: env.SIGNED == 'true'
+        id: programs
+        with: { name: programs-unsigned, path: unsigned, retention-days: 3 }
+      - name: Sign the programs
+        if: env.SIGNED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: tks-desktop
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/') && 'release-signing' || 'test-signing' }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: signed
+      - name: Put them back
+        if: env.SIGNED == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item signed\tks-desktop.exe out\app
+          Copy-Item signed\tks-assistant.exe out\app\harness
+          Copy-Item signed\tks-assistant-front.exe out\app\front
+          Copy-Item signed\tks-voice.exe out\app\voice
+          Copy-Item signed\uninstaller.exe (Get-ChildItem uninstaller -File).FullName
+
+      # ── The setup program ─────────────────────────────────────────────────────────────────────────────────
+      - name: Make the setup program
+        shell: pwsh
+        run: |
+          $signed = if ($env:SIGNED -eq 'true') { "/DUninstaller=$pwd\uninstaller" }
+          ./inno/ISCC.exe /Q "/DVersion=${{ steps.version.outputs.version }}" "/DFrom=$pwd\out\app" "/DWebView=$pwd\webview.exe" $signed "/O$pwd\setup" tks-desktop\deploy\windows\setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        id: setup
+        with: { name: "${{ env.SIGNED == 'true' && 'setup-unsigned' || 'setup' }}", path: setup, compression-level: 0, retention-days: 7 }
+      - name: Sign the setup program
+        if: env.SIGNED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: tks-desktop
+          signing-policy-slug: ${{ startsWith(github.ref, 'refs/tags/') && 'release-signing' || 'test-signing' }}
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: setup-signed
+      - uses: actions/upload-artifact@v7
+        if: env.SIGNED == 'true'
+        with: { name: setup, path: setup-signed, compression-level: 0, retention-days: 7 }
+
+      # Installed, looked at and removed on the machine that built it: a setup program that does not install goes nowhere.
+      - name: Try it
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem ($env:SIGNED -eq 'true' ? 'setup-signed' : 'setup') -Filter *.exe).FullName
+          if ($env:SIGNED -eq 'true' -and $env:GITHUB_REF -like 'refs/tags/*' -and (Get-AuthenticodeSignature $setup).Status -ne 'Valid') { throw 'The setup program is not signed as it should be' }
+          $done = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER'
+          $at = "$env:LOCALAPPDATA\Programs\TKS Assistant"
+          if ($done.ExitCode) { throw "The setup ended with $($done.ExitCode)" }
+          $version = (Get-Item "$at\tks-desktop.exe").VersionInfo.ProductVersion
+          if ($version -ne '${{ steps.version.outputs.version }}') { throw "It installed $version" }
+          foreach ($file in 'harness\tks-assistant.exe', 'front\tks-assistant-front.exe', 'voice\tks-voice.exe', 'voice-page\settings.html', 'LICENSE', 'NOTICES.txt') { if (-not (Test-Path "$at\$file")) { throw "$file is missing" } }
+          Start-Process "$at\unins000.exe" -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
+          foreach ($i in 1..30) { if (Test-Path "$at\tks-desktop.exe") { Start-Sleep 1 } }
+          if (Test-Path "$at\tks-desktop.exe") { throw 'The uninstaller left the program' }
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: setup, path: setup }
+      - name: Publish the release
+        run: |
+          cd setup && sha256sum *.exe | tee SHA256SUMS.txt && cd ..
+          {
+            awk -v entry="## $VERSION" '$0 == entry { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
+            if [[ '${{ needs.build.outputs.signed }}' != true ]]; then echo; echo 'This version is not signed yet, so Windows warns of it: *More info*, then *Run anyway*.'; fi
+            echo; echo '[Code signing policy](https://github.com/TheKrystalShip/tks-desktop/blob/main/docs/code-signing.md)'
+          } >notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Assistant $VERSION" --notes-file notes.md --verify-tag setup/*.exe setup/SHA256SUMS.txt

@@ -22,14 +22,14 @@ are and are not done, with no model (`tools/trial/README.md`). **What came of ev
 
 On Linux it is `dotnet publish src/Desktop/tks-desktop.csproj -c Release -r linux-x64`, as clean.
 
-To put a new version on the owner's PC, when they ask for it and with their app closed:
+**`docs/releasing.md` says how a version gets out:** `scripts/release.sh` for everybody, through GitHub, and for the owner's PC, when they ask for it and with their app closed:
 
 ```bash
-scripts/publish-in-vm.sh <folder> app                 # builds it, in the test machine: the native program only builds on Windows
-scripts/deploy.sh mainpc E:/tks-assistant <folder>    # copies it over
+scripts/publish-in-vm.sh <folder> app      # builds the program, in the test machine
+scripts/deploy.sh mainpc <folder>          # updates the app that is installed there
 ```
 
-What it replaces is kept in `previous` there. A `llama-server.exe` that runs from that folder without the app is another session's test: ask, never stop it.
+A `llama-server.exe` that runs there without the app is another session's test: ask, never stop it.
 
 **The owner's PC is never used without telling them first.** The test machines are on hotrod, each with `start.sh`,
 `screen.sh <png>` and ssh on loopback: `~/vm/win10-desktop` (port 2222) and `~/vm/arch-i3` (port 2223, Arch with i3 and picom).
@@ -85,4 +85,5 @@ A folder with rules of its own has a CLAUDE.md. Read it before you edit there, a
 
 ## Versions
 
-`<Version>` in `src/Desktop/tks-desktop.csproj`, an entry in `CHANGELOG.md`, and an annotated tag `v<version>`, which stays local.
+`<Version>` in `src/Desktop/tks-desktop.csproj`, an entry in `CHANGELOG.md`, and an annotated tag `v<version>`. **A pushed tag is a release that people download,** so the tag of a version that is only for trying stays local, and `scripts/release.sh`, when the owner asks for a
+release, is what pushes one.

@@ -35,7 +35,7 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 
 ### Installing it
 
-`TKS-Assistant-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. Windows warns of a program it does not know: *More info*, then *Run anyway*.
+The setup program is on the [releases page](https://github.com/TheKrystalShip/tks-desktop/releases). `TKS-Assistant-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. Windows warns of a program it has not seen often: *More info*, then *Run anyway*.
 On its first start the app gets the rest itself, about 9 GB with the model for a card of 12 GB, into a folder the person picks. A download that is stopped goes on from where it was, also after the app was closed.
 
 It needs:
@@ -64,10 +64,13 @@ for whisper.cpp, or a Smart Turn model with the input of version 3. When one doe
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.
 
-### Building it
+### Building and publishing it
 
-`scripts/publish-in-vm.sh <folder>/build app harness front`, `scripts/bundle.sh <folder>` and `scripts/installer.sh <folder>`, which leaves the setup program in `<folder>`. `scripts/deploy.sh <host> <folder there> <folder>` copies
-the app to a computer over ssh instead.
+GitHub builds the setup program from a tag and publishes it, and a computer of one's own is updated over ssh without either: `docs/releasing.md`. The programs are native, so they are built on Windows.
+
+### Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). A release that is not signed says so. Who signs, what, and what the program sends where: [`docs/code-signing.md`](docs/code-signing.md).
 
 ## What the agent does
 

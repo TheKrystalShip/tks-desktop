@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+
+- **A release is built by GitHub** and stands on the releases page: the setup program with its digest, made from public code alone. It is ready to be signed by SignPath.
+- **The licences of everything the app carries** come with it, in `NOTICES.txt`.
+
 ## 0.24.0
 
 - **The app has a setup program.** `scripts/installer.sh` makes it: the Windows wizard, for one person, with no administrator. A newer one installs over an older one and closes the app first. Removing it asks whether the models, the settings and

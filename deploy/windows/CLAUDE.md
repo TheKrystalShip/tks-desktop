@@ -6,3 +6,4 @@
 - **A folder that is new in the bundle** goes into `[InstallDelete]` as well, or files of an older version stay among its own.
 - **The names it shares with the code:** the mutex and the entry of `Run` (`TKS Assistant`), the window's class (`AppWindow.Kind`), the argument `remove-models` (`StackPlan.RemoveRole`), and the folders in `%LOCALAPPDATA%` and `%APPDATA%`. When one
   is changed on one side alone, the setup no longer closes the app, or leaves something behind, and says nothing.
+- **`signpath/` is a copy** of what stands in SignPath, which reads its own. Change both together: a program that is added to the workflow's `The programs to sign` and not there makes the request fail.
