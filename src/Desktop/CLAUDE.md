@@ -27,4 +27,5 @@ This covers what the whole program shares, with `Stop/`, `Harness/` and `Pages/`
   `NotDone` into an answer.
 - **The stop compares two clocks:** when the turn began, by the harness's, and when the stop was pulled or this program
   started, by this computer's. On one computer they are the same. With a harness on another machine, as in the trial, a
-  difference between them refuses good calls with the words of a stop nobody pulled.
+  difference between them refuses good calls with the words of a stop nobody pulled, or, where the harness's clock is ahead,
+  lets calls through after a stop that was pulled. So the stop is tried by `tests/Checks`, on one computer, and never through the trial.
