@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- **What was said is understood sooner.** A sentence is read at its first quiet and not once the silence has lasted, the recogniser keeps its working memory between readings, and the words that show while the person speaks are read in about two
+  thirds of the time. It needs tks-voice 3.1.0 beside it.
+
 ## 0.20.0
 
 - **The person's words show while they speak,** from the first second on. They stand in the quiet style and may correct themselves until the sentence is heard, and the assistant acts on what it came to alone. It needs the front 6.2.0 and the

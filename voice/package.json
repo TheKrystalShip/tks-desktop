@@ -10,8 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@thekrystalship/krystal": "33.4.0",
-    "@thekrystalship/krystal-chat": "33.4.0",
+    "@thekrystalship/krystal": "33.5.0",
+    "@thekrystalship/krystal-chat": "33.5.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
