@@ -35,7 +35,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>llama.cpp's server, as the app is tried with it or as the person put it there.</summary>
     public bool HasEngine => Has(Part.Engine.Into!, "llama-server.exe");
 
-    public bool Has(OnlineAgent agent) => Has(Part.Of(agent).Into!, agent.Program);
+    /// <summary>Whether what joins an agent to the harness is there. One that needs nothing has it.</summary>
+    public bool Has(OnlineAgent agent) => Part.Of(agent) is not { } part || Has(part.Into!, Adapter.Node);
 
     private bool Has(Unpacked unpacked, string program)
     {
@@ -46,20 +47,19 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         return !File.Exists(release) || File.ReadAllText(release).Trim() == unpacked.Release;
     }
 
-    /// <summary>What an agent takes of the disk; 0 while it is not there.</summary>
+    /// <summary>What the app got for an agent takes of the disk; 0 while there is nothing.</summary>
     public long Size(OnlineAgent agent) =>
-        new DirectoryInfo(Path.Combine(Folder, Part.Of(agent).Into!.Folder)) is { Exists: true } at ? at.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
+        Part.Of(agent) is { } part && new DirectoryInfo(Path.Combine(Folder, part.Into!.Folder)) is { Exists: true } at ? at.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
 
-    /// <summary>Deletes an agent's programs, where the app put them.</summary>
+    /// <summary>Deletes what the app got for an agent. The maker's program is the person's and stays.</summary>
     public void Delete(OnlineAgent agent)
     {
-        var at = Path.Combine(Folder, Part.Of(agent).Into!.Folder);
+        if (Part.Of(agent) is not { } part)
+            return;
+        var at = Path.Combine(Folder, part.Into!.Folder);
         if (Directory.Exists(at) && Made(at))
             Directory.Delete(at, recursive: true);
     }
-
-    /// <summary>A program of an agent's.</summary>
-    public string At(OnlineAgent agent, string program) => Path.Combine([Folder, Part.Of(agent).Into!.Folder, .. program.Split('/')]);
 
     /// <summary>Says of a folder which release the app put in it.</summary>
     public static void Name(string folder, string release) => File.WriteAllText(Path.Combine(folder, ReleaseFile), release);
@@ -78,8 +78,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             parts.Add(Part.Engine);
         if (Agent is { } agent)
         {
-            if (!Has(agent))
-                parts.Add(Part.Of(agent));
+            if (!Has(agent) && Part.Of(agent) is { } part)
+                parts.Add(part);
         }
         else if (Known is { } set && !Has(set))
         {
@@ -105,7 +105,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public static SpeechModel? Find(IReadOnlyList<SpeechModel> list, string id) => list.FirstOrDefault(m => m.Id == id);
 
     /// <summary>The settings with these models in them.</summary>
-    public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings)
+    /// <param name="program">Where the program of the agent that answers was found; null where none does, or it was not.</param>
+    public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings, string? program = null)
     {
         var with = new Dictionary<string, string>(settings, StringComparer.Ordinal)
         {
@@ -116,10 +117,23 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         if (Agent is { } agent)
         {
             with["Harness__Outside__Vendor"] = agent.Id;
-            with["Harness__Outside__Program"] = At(agent, agent.Program);
-            with["Harness__Outside__Runtime"] = At(agent, agent.Runtime);
-            if (agent.Script is { } script)
-                with["Harness__Outside__Arguments__0"] = At(agent, script);
+            if (program is null)
+            {
+                // No file has that name, so the harness says at once that it does not start. An adapter would look for the program for a while.
+                with["Harness__Outside__Program"] = agent.Program.Name + " is not installed";
+            }
+            else if (agent.Adapter is { } adapter)
+            {
+                string At(string file) => Path.Combine([Folder, Part.Of(agent)!.Into!.Folder, .. file.Split('/')]);
+                with["Harness__Outside__Program"] = At(Adapter.Node);
+                with["Harness__Outside__Arguments__0"] = At(adapter.Script);
+                with["Harness__Outside__Runtime"] = program;
+            }
+            else
+            {
+                with["Harness__Outside__Program"] = program;
+            }
+
             foreach (var (id, value) in Set ?? new Dictionary<string, string>())
                 with["Harness__Outside__Options__" + id] = value;
         }
@@ -175,11 +189,11 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         RemoteFile[] files =
         [
             .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Engine,
-            .. Catalog.Online.SelectMany(a => a.Files),
+            .. Catalog.Online.SelectMany(a => a.Adapter?.Files ?? []),
         ];
         foreach (var file in files)
             Fetch.Delete(here.At(file));
-        foreach (var unpacked in Catalog.Online.Select(Part.Of).Prepend(Part.Engine).Select(p => Path.Combine(folder, p.Into!.Folder)).SelectMany(at => new[] { at, at + Fetch.Unfinished }))
+        foreach (var unpacked in Catalog.Online.Select(Part.Of).OfType<Part>().Prepend(Part.Engine).Select(p => Path.Combine(folder, p.Into!.Folder)).SelectMany(at => new[] { at, at + Fetch.Unfinished }))
             if (Directory.Exists(unpacked) && (Made(unpacked) || unpacked.EndsWith(Fetch.Unfinished, StringComparison.Ordinal)))
                 Directory.Delete(unpacked, recursive: true);
         foreach (var emptied in new[] { Path.Combine(folder, "models"), Path.Combine(folder, "voice-models"), Path.Combine(folder, "outside"), folder })
@@ -194,7 +208,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 public sealed record Unpacked(string Folder, string Release);
 
 /// <summary>One thing to get, as the person sees it: a model with all its files, llama.cpp, or another company's agent.</summary>
-/// <param name="Into">Set when its files are put together in a folder once they are there.</param>
+/// <param name="Into">Set when its files are archives.</param>
 public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> Files, Unpacked? Into = null)
 {
     public const string EngineId = "engine";
@@ -205,7 +219,8 @@ public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> File
 
     public static Part Of(SpeechModel model) => new(model.Id, model.Name, [model.File]);
 
-    public static Part Of(OnlineAgent agent) => new(agent.Id, agent.Name, agent.Files, new(Path.Combine("outside", agent.Id), agent.Release));
+    /// <summary>What joins an agent to the harness; null for one that needs nothing.</summary>
+    public static Part? Of(OnlineAgent agent) => agent.Adapter is { } adapter ? new(agent.Id, agent.Name, adapter.Files, new(Path.Combine("outside", agent.Id), adapter.Release)) : null;
 
     public long Bytes => Files.Sum(f => f.Bytes);
 }

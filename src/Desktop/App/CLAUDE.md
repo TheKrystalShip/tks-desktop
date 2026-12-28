@@ -22,7 +22,9 @@ These are the app's parts that can be tested on any system. What runs them is in
 
 - **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
 - **`HomeVariables` keep an agent's sign-in and settings in a folder of the app's.** The sign-in and the harness have to be told the same one, or the person signs in and nobody is.
-- **`Release` is the one that was tried,** and its archive is unpacked like llama.cpp's: another release is got by every installation that uses it on its next start, before anything else starts. A new release is tried first for what `../tks-assistant/src/Harness.Outside/CLAUDE.md` lists.
+- **The maker's program is the person's** (`MakersProgram`): the app installs, updates and deletes none. It is found again each time (`Installed.Find`), because it may come, go or change at any moment. `Oldest` is the oldest that was tried, and there is no newest: raise it when the adapter or the harness needs more.
+- **An `Adapter` is of one release,** pinned as every file the app gets, and is got anew by every installation that uses it when `Release` changes. It is changed when a maker's program does not work with it any more, and tried first as `../tks-assistant/src/Harness.Outside/CLAUDE.md` says. Its packages stand under `node_modules` because Node looks for
+  one another's there.
 - **`Selection.Model` stays what it was while `Online` is set:** it is what is gone back to. Ask `Selection.Agent` first whether it is the one that answers.
 - **What an agent lets be set is what it says itself** (`OutsideOptionTold`), and no option is named here. It says so only while it answers, so the last of it is kept (`AgentKept`), with what the person chose. The harness passes over a choice the agent has not.
 - **How the agent stands is the harness's to say** (`OutsideTold`, `GET /outside`), and its words for the person are written twice: `Cannot.Of` for the card and the voice, `cannot` in `voice/src/settings/Answers.jsx` for the settings.

@@ -18,6 +18,7 @@ import { Got, Loading, lower, size } from "./Models.jsx";
  * @property {string | null} trouble why it did not start, or cannot answer
  * @property {string} [model] the model it answers with, by its name
  * @property {boolean} [signIn] nobody is signed in to it
+ * @property {"Install" | "Update"} [get] what the person has to do with its maker's program before it can be used
  * @property {React.ReactNode} rows what it reports, a row each; null while there is nothing
  * @property {() => void} use
  */
@@ -57,12 +58,12 @@ const cannot = (standing) => {
 
 /** @param {{ app: Store, models: Models, provider: Provider, changing: boolean, open: boolean, onOpenChange: (open: boolean) => void }} props */
 function Entry({ app, models, provider, changing, open, onOpenChange }) {
-  const { id, name, mark, goes, state, bytes, got, trouble, model, signIn, rows, use } = provider;
+  const { id, name, mark, goes, state, bytes, got, trouble, model, signIn, get, rows, use } = provider;
   const { running, problem } = models.download;
   const stopped = state === "getting" && !running;
   // What is got is unpacked beside itself first.
   const full = state === "absent" && models.free !== null && models.free < 3 * bytes;
-  let sub = <>{state === "absent" && `${size(bytes)}. `}{full && `${size(models.free)} free. `}{goes}</>;
+  let sub = <>{state === "missing" && "Not installed. "}{state === "absent" && bytes > 0 && `${size(bytes)}. `}{full && `${size(models.free)} free. `}{goes}</>;
   if (state === "getting") sub = <Got got={got} bytes={bytes} more={stopped && problem ? `, ${lower(problem)}` : ""} />;
   else if (state === "signing") sub = <>Waiting for the sign-in in your browser</>;
   else if (trouble) sub = <>{trouble}</>;
@@ -70,8 +71,9 @@ function Entry({ app, models, provider, changing, open, onOpenChange }) {
   return (
     <SettingsRow mark={mark} title={name} sub={sub} tone={trouble || (stopped && problem) ? "danger" : undefined} value={open ? undefined : model}
       rows={rows} open={open} onOpenChange={onOpenChange}>
-      {state === "used" && !signIn && <span className="answers__used">In use</span>}
-      {state === "used" && signIn && <Button variant="secondary" size="sm" icon="log-in" onClick={ask("signIn")}>Sign in</Button>}
+      {state === "used" && !signIn && !get && <span className="answers__used">In use</span>}
+      {get && (state === "missing" || state === "used") && <Button variant="secondary" size="sm" icon="external-link" aria-label={`${get} ${name}`} onClick={ask("install")}>{get}</Button>}
+      {state === "used" && signIn && !get && <Button variant="secondary" size="sm" icon="log-in" onClick={ask("signIn")}>Sign in</Button>}
       {(state === "here" || state === "absent") && <Button variant="secondary" size="sm" aria-label={`Use ${name}`} disabled={changing || full} onClick={use}>Use</Button>}
       {state === "loading" && <Loading />}
       {state === "signing" && <Button variant="secondary" size="sm" icon="external-link" onClick={ask("signIn")}>Open again</Button>}
@@ -174,16 +176,17 @@ function Option({ app, agent, option, changing }) {
 
 /** @returns {Provider} */
 const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing) => {
-  const { id, name, goes, bytes, state, got, failed, standing, options, disk, look } = agent;
+  const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed } = agent;
   const model = options.find((o) => o.category === "model");
   const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
   const ready = state === "used" || state === "here" || state === "loading";
   return {
     id, name, mark: <Mark look={look} />, goes: `Your words and screenshots go to ${goes}`, state, bytes, got,
-    trouble: failed || (state === "used" ? cannot(standing) : null), signIn: standing?.state === "signed-out",
+    trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing) : null),
+    signIn: standing?.state === "signed-out", get: problem ? (installed ? "Update" : "Install") : undefined,
     model: model?.choices?.find((c) => c.id === model.value)?.name,
     use: () => app.ask("answers", { id }),
-    rows: ready ? (
+    rows: ready && (options.length > 0 || disk > 0) ? (
       <>
         {options.map((o) => <Option key={o.id} app={app} agent={agent} option={o} changing={changing} />)}
         {(standing?.used || []).filter((u) => USED[u.window]).map((u) => (
@@ -195,9 +198,11 @@ const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /**
           </SettingsRow>
         ))}
         {account && <SettingsRow icon="user" title="Account" value={account} />}
-        <SettingsRow icon="hard-drive" title="On the disk" value={size(disk)}>
-          {state === "here" && <Button variant="secondary" size="sm" aria-label={`Delete ${name}`} disabled={changing} onClick={() => app.ask("delete", { id })}>Delete</Button>}
-        </SettingsRow>
+        {disk > 0 && (
+          <SettingsRow icon="hard-drive" title="On the disk" value={size(disk)}>
+            {state === "here" && <Button variant="secondary" size="sm" aria-label={`Delete ${name}`} disabled={changing} onClick={() => app.ask("delete", { id })}>Delete</Button>}
+          </SettingsRow>
+        )}
       </>
     ) : null,
   };

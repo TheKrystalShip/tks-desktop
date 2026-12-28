@@ -20,8 +20,14 @@ internal sealed partial class DesktopApp
     private volatile bool _first;
     private int _telling;
 
-    private StackPlan Plan(Selection models) =>
-        StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "");
+    private StackPlan Plan(Selection models)
+    {
+        _program = models.Agent is { } agent ? FoundOf(agent).File : null;
+        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program);
+    }
+
+    // The maker's program the harness was started with; null for none, and for one that was not there.
+    private string? _program;
 
     // A file of the person's own that has gone is not looked for again.
     private static Remembered Standing(Remembered remembered)
@@ -130,6 +136,9 @@ internal sealed partial class DesktopApp
                 return true;
             case "signIn" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
                 SignIn(agent);
+                return true;
+            case "install" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
+                Programs.Start(agent.Program.Page);
                 return true;
             case "option" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && asked is { Option: { } option, Value: { } value }:
                 SetOption(agent, option, value);
@@ -362,5 +371,5 @@ internal sealed partial class DesktopApp
     }
 
     private ModelsTold Models() => ModelsTold.Of(
-        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf);
+        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf, FoundOf);
 }

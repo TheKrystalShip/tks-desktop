@@ -1,0 +1,29 @@
+using System.Text.RegularExpressions;
+
+namespace TheKrystalShip.Desktop.App;
+
+/// <summary>A program of an agent's maker, as it was found on this computer.</summary>
+/// <param name="File">Where it stands; null when it was not found.</param>
+/// <param name="Version">What it says it is; null when it does not say.</param>
+public sealed record Installed(string? File, Version? Version)
+{
+    public static Installed Not { get; } = new(null, null);
+
+    /// <summary>Why it cannot be used, as the person is told; null when it can.</summary>
+    public string? Problem(MakersProgram program) =>
+        File is null ? "Not installed" : Version is { } version && version < program.Oldest ? $"Version {version} is too old, {program.Oldest} is needed" : null;
+
+    /// <summary>Looks for it: where its installers put it, and then in the search path.</summary>
+    /// <param name="expand">Puts the system's variables into a place.</param>
+    /// <param name="path">The search path, as it is now: this process has the one from its start, and the program may have been installed since.</param>
+    public static string? Find(MakersProgram program, Func<string, string> expand, string path, Predicate<string> exists)
+    {
+        foreach (var place in program.Places.Select(expand).Concat(path.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(d => $"{expand(d).TrimEnd('\\')}\\{program.Name}.exe")))
+            if (!place.Contains('%') && exists(place))
+                return place;
+        return null;
+    }
+
+    /// <summary>The version in what a program writes of itself: <c>2.1.316 (Claude Code)</c>, <c>codex-cli 0.180.0</c>.</summary>
+    public static Version? VersionIn(string said) => Regex.Match(said, @"\d+\.\d+\.\d+") is { Success: true } found ? new Version(found.Value) : null;
+}

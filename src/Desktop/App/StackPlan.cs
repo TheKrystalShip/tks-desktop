@@ -41,11 +41,12 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <param name="models">The models, which win over the settings.</param>
     /// <param name="key">The model server's key, which <see cref="KeyFile"/> holds: any page open in a browser on this computer could use a server without one.</param>
     /// <param name="path">The search path this process has.</param>
-    public static StackPlan For(string folder, string kept, string self, IReadOnlyDictionary<string, string> settings, Selection models, string key, string path)
+    /// <param name="program">Where the program of the agent that answers was found.</param>
+    public static StackPlan For(string folder, string kept, string self, IReadOnlyDictionary<string, string> settings, Selection models, string key, string path, string? program = null)
     {
         string At(params string[] parts) => Path.Combine([folder, .. parts]);
         var engine = Path.Combine(models.Folder, Selection.EngineFolder);
-        var environment = new Dictionary<string, string>(models.In(settings), StringComparer.Ordinal)
+        var environment = new Dictionary<string, string>(models.In(settings, program), StringComparer.Ordinal)
         {
             // Whisper's CUDA build loads the libraries that stand beside llama.cpp's server.
             ["PATH"] = engine + Path.PathSeparator + path,

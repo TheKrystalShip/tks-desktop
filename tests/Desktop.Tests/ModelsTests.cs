@@ -183,12 +183,13 @@ public sealed class ModelsTests : IDisposable
         Here.HasEngine.Should().BeTrue();
     }
 
-    private static byte[] Zip(string name)
+    private static byte[] Zip(params string[] names)
     {
         var bytes = new MemoryStream();
         using (var zip = new ZipArchive(bytes, ZipArchiveMode.Create))
-        using (var entry = zip.CreateEntry(name).Open())
-            entry.Write("x"u8);
+            foreach (var name in names)
+                using (var entry = zip.CreateEntry(name).Open())
+                    entry.Write("x"u8);
         return bytes.ToArray();
     }
 
@@ -295,53 +296,80 @@ public sealed class ModelsTests : IDisposable
     }
 
     [Fact]
-    public async Task Another_company_s_agent_answers_with_its_programs_and_no_language_model_is_needed()
+    public async Task Another_company_s_agent_answers_with_its_maker_s_program_and_what_joins_it_and_no_language_model_is_needed()
     {
         var claude = Catalog.Online[0];
         var here = Here with { Online = claude.Id, Set = new Dictionary<string, string> { ["model"] = "opus", ["effort"] = "high" } };
         here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine", "claude-code");
 
         var watched = new Watched(_remote);
-        watched.Downloads.Get([Part.Of(claude) with { Files = [Offer("claude.zip", Zip(claude.Program))] }], here);
+        var (node, script) = (Offer("node.zip", Zip("node-v1/node.exe", "node-v1/npm.cmd")) with { Take = "node-v1/node.exe", To = "node.exe" },
+            Offer("acp.tgz", Tgz("package/dist/index.js")) with { Take = "package", To = "node_modules/@agentclientprotocol/claude-agent-acp" });
+        watched.Downloads.Get([Part.Of(claude)! with { Files = [node, script] }], here);
         await watched.Until(s => s is { Running: false, Parts.Count: 1 });
         watched.Downloads.Standing.Problem.Should().BeNull();
         here.Has(claude).Should().BeTrue();
         here.Size(claude).Should().BeGreaterThan(0);
+        Directory.GetFiles(_folder, "npm.cmd", SearchOption.AllDirectories).Should().BeEmpty("of Node its program alone is taken");
+
+        var plan = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "", @"C:\claude.exe");
+        plan.Programs.Select(p => p.Name).Should().Equal("harness", "front", "voice");
+        File.Exists(plan.Environment["Harness__Outside__Program"]).Should().BeTrue();
+        File.Exists(plan.Environment["Harness__Outside__Arguments__0"]).Should().BeTrue();
+        (plan.Environment["Harness__Outside__Vendor"], plan.Environment["Harness__Outside__Runtime"], plan.Environment["Harness__Outside__Options__model"], plan.Environment["Harness__Outside__Options__effort"])
+            .Should().Be(("claude-code", @"C:\claude.exe", "opus", "high"));
+        plan.Environment.Should().NotContainKey("Harness__Outside__Home");
+        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here, "key", "").Environment.Keys.Should().NotContain(k => k.StartsWith("Harness__Outside"));
         File.WriteAllText(Path.Combine(_folder, "outside", claude.Id, "tks-release.txt"), "0.1");
         here.Has(claude).Should().BeFalse("an earlier release is got anew");
-
-        var plan = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "");
-        plan.Programs.Select(p => p.Name).Should().Equal("harness", "front", "voice");
-        (plan.Environment["Harness__Outside__Vendor"], plan.Environment["Harness__Outside__Options__model"], plan.Environment["Harness__Outside__Options__effort"]).Should().Be(("claude-code", "opus", "high"));
-        plan.Environment["Harness__Outside__Program"].Should().Be(Path.Combine(_folder, "outside", claude.Id, claude.Program));
-        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here, "key", "").Environment.Keys.Should().NotContain(k => k.StartsWith("Harness__Outside"));
 
         var file = Path.Combine(_folder, "app.json");
         here.In(new Remembered()).With(claude.Id, new AgentKept(here.Set)).Write(file);
         Selection.Of(Remembered.Read(file), Card, "elsewhere").Should().BeEquivalentTo(here);
-        File.Delete(file);
-        File.WriteAllText(Path.Combine(_folder, "mine.txt"), "x");
         Selection.DeleteAll(_folder);
         Directory.Exists(Path.Combine(_folder, "outside")).Should().BeFalse();
     }
 
     [Fact]
-    public async Task An_agent_of_several_files_is_put_together_and_its_programs_are_told_a_folder_of_the_app_s()
+    public void An_agent_whose_program_speaks_for_itself_needs_nothing_of_the_app_s_but_a_folder()
     {
-        var codex = Catalog.Online.Single(a => a.Id == "codex");
-        var here = Here with { Online = codex.Id };
-        var watched = new Watched(_remote);
-        watched.Downloads.Get([Part.Of(codex) with { Files = [Offer("codex-acp.tgz", Tgz("package/dist/index.js")), Offer("node.exe", "node"u8.ToArray()), Offer("codex.tgz", Tgz("package/vendor/x86_64-pc-windows-msvc/bin/codex.exe"))] }], here);
-        await watched.Until(s => s is { Running: false, Parts.Count: 1 });
+        var agent = Catalog.Online.Single(a => a.Id == "antigravity");
+        var here = Here with { Online = agent.Id };
 
-        watched.Downloads.Standing.Problem.Should().BeNull();
-        here.Has(codex).Should().BeTrue();
-        var environment = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "").Environment;
-        foreach (var file in new[] { "Harness__Outside__Program", "Harness__Outside__Runtime", "Harness__Outside__Arguments__0" })
-            File.Exists(environment[file]).Should().BeTrue(environment[file]);
-        environment["Harness__Outside__Home"].Should().Be(Path.Combine("kept", "homes", "codex"));
-        Directory.GetFiles(Path.Combine(_folder, "outside")).Should().BeEmpty("what it was put together from is deleted");
-        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here with { Online = "claude-code" }, "key", "").Environment.Should().NotContainKeys("Harness__Outside__Home", "Harness__Outside__Arguments__0");
+        here.Has(agent).Should().BeTrue();
+        here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine");
+        var environment = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "", @"C:\agy.exe").Environment;
+        (environment["Harness__Outside__Program"], environment["Harness__Outside__Home"]).Should().Be((@"C:\agy.exe", Path.Combine("kept", "homes", "antigravity")));
+        environment.Should().NotContainKey("Harness__Outside__Arguments__0");
+        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here with { Online = "codex" }, "key", "").Environment["Harness__Outside__Program"].Should().Be("codex is not installed", "nothing is started, and it is said at once");
+    }
+
+    [Fact]
+    public void A_maker_s_program_is_looked_for_where_its_installers_put_it_and_then_in_the_search_path()
+    {
+        var codex = Catalog.Online.Single(a => a.Id == "codex").Program;
+        string? Find(string path, params string[] there) => Installed.Find(codex, p => p.Replace("%LOCALAPPDATA%", @"C:\local"), path, there.Contains);
+
+        Find(@"D:\tools", @"C:\local\Programs\OpenAI\Codex\bin\codex.exe", @"D:\tools\codex.exe").Should().Be(@"C:\local\Programs\OpenAI\Codex\bin\codex.exe");
+        Find(@"E:\none;D:\tools\;", @"D:\tools\codex.exe").Should().Be(@"D:\tools\codex.exe");
+        Find(@"E:\none").Should().BeNull();
+
+        Installed.Not.Problem(codex).Should().Be("Not installed");
+        new Installed("x", Installed.VersionIn("codex-cli 0.150.2")).Problem(codex).Should().Be("Version 0.150.2 is too old, 0.180.0 is needed");
+        new Installed("x", Installed.VersionIn("codex-cli 1.2.0")).Problem(codex).Should().BeNull("a newer one is taken as it is");
+        new Installed("x", Installed.VersionIn("who knows")).Problem(codex).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(".zip")]
+    [InlineData(".tgz")]
+    public void An_archive_that_names_a_place_outside_its_folder_is_not_unpacked(string ending)
+    {
+        var from = Path.Combine(_folder, "bad" + ending);
+        File.WriteAllBytes(from, ending == ".zip" ? Zip("package/../../out.txt") : Tgz("package/../../out.txt"));
+
+        FluentActions.Invoking(() => Archive.Unpack(from, new RemoteFile("", "bad" + ending, "", 0, "") { Take = "package" }, Path.Combine(_folder, "in"))).Should().Throw<InvalidDataException>();
+        File.Exists(Path.Combine(_folder, "out.txt")).Should().BeFalse();
     }
 
     private static byte[] Tgz(string name)
@@ -357,10 +385,13 @@ public sealed class ModelsTests : IDisposable
     public void The_page_is_told_who_answers_and_where_the_way_to_them_stands()
     {
         var with = Here with { Online = "claude-code" };
+        var found = Installed.Not;
         ModelsTold Told(Selection chosen, Selection? next = null, (string, bool)? entering = null, OutsideTold? outside = null) =>
-            ModelsTold.Of(false, Card, chosen, next, null, DownloadStanding.None, 5, 0, entering, outside);
+            ModelsTold.Of(false, Card, chosen, next, null, DownloadStanding.None, 5, 0, entering, outside, installed: _ => found);
 
-        Told(Here).Online[0].State.Should().Be("absent");
+        Told(Here).Online.Select(a => (a.State, a.Installed)).Should().AllBeEquivalentTo(("missing", false));
+        found = new Installed("there", null);
+        Told(Here).Online.Select(a => a.State).Should().Equal("absent", "absent", "here");
         Told(Here, entering: ("claude-code", true)).Online[0].State.Should().Be("signing");
         var going = Told(Here, with);
         (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
@@ -390,19 +421,23 @@ public sealed class ModelsTests : IDisposable
     public void Why_an_agent_cannot_answer_is_said_with_what_can_be_done_about_it()
     {
         var with = Here with { Online = "claude-code" };
+        var there = new Installed("there", null);
         var now = new DateTimeOffset(2026, 12, 28, 18, 0, 0, TimeSpan.FromHours(1));
 
-        Cannot.Of(Here, null, now).Should().BeNull();
-        Cannot.Of(with, null, now).Should().BeNull();
-        Cannot.Of(with, new OutsideTold("ready"), now).Should().BeNull();
-        var signedOut = Cannot.Of(with, new OutsideTold("signed-out"), now)!;
+        Cannot.Of(Here, there, null, now).Should().BeNull();
+        Cannot.Of(with, there, null, now).Should().BeNull();
+        Cannot.Of(with, there, new OutsideTold("ready"), now).Should().BeNull();
+        var signedOut = Cannot.Of(with, there, new OutsideTold("signed-out"), now)!;
         signedOut.Words.Should().Be("Claude Code is not signed in");
         signedOut.Acts.Should().Equal(new PageAct("signIn", "Sign in"), new PageAct("settings", "Settings"));
-        Cannot.Of(with, new OutsideTold("spent", now.AddHours(3).ToUniversalTime()), now)!.Words.Should().Be("Claude Code has nothing left to use until 21:00");
-        Cannot.Of(with, new OutsideTold("spent", now.AddDays(3)), now)!.Words.Should().Be("Claude Code has nothing left to use until Thursday 18:00");
+        Cannot.Of(with, there, new OutsideTold("spent", now.AddHours(3).ToUniversalTime()), now)!.Words.Should().Be("Claude Code has nothing left to use until 21:00");
+        Cannot.Of(with, there, new OutsideTold("spent", now.AddDays(3)), now)!.Words.Should().Be("Claude Code has nothing left to use until Thursday 18:00");
+
+        var gone = Cannot.Of(with, Installed.Not, new OutsideTold("down"), now)!;
+        (gone.Words, gone.Acts[0]).Should().Be(("Claude Code is not installed", new PageAct("install", "Install")));
 
         var own = Own("mine.gguf", "gemma4");
-        Cannot.Of(with with { Model = own }, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));
+        Cannot.Of(with with { Model = own }, there, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));
     }
 
     [Fact]

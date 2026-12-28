@@ -17,7 +17,7 @@ const MODELS = {
   hearing: [model("small", "Whisper small", "used", { bytes: 4.88e8, recommended: true }), model("base", "Whisper base", "absent", { bytes: 1.48e8 })],
   turn: [model("smart", "Smart Turn", "used", { bytes: 3.2e7, recommended: true }), model("none", "None, the pause alone", "here", { bytes: 0 })],
   online: [{
-    id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null, options: [], disk: 0,
+    id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null, options: [], disk: 0, problem: null, installed: true,
     look: { colour: [215, 119, 87], ink: [255, 244, 236], rows: ["##.#", "####"], width: 2, height: 3 },
   }],
   download: { parts: [], running: false, problem: null },
@@ -181,6 +181,17 @@ it("has another company's agent answer with one press, and shows what that one r
   expect(screen.queryByRole("button", { name: "Claude Code" }), "there is nothing to open yet").toBeNull();
   fireEvent.click(button("Use Claude Code"));
   expect(asked.at(-1)).toEqual({ kind: "answers", id: "claude-code" });
+
+  await online({ state: "missing", problem: "Not installed", installed: false });
+  screen.getByText("Not installed. Your words and screenshots go to Anthropic");
+  fireEvent.click(button("Install Claude Code"));
+  expect(asked.at(-1)).toEqual({ kind: "install", id: "claude-code" });
+  await online({ state: "missing", problem: "Version 2.0.0 is too old, 2.1.316 is needed", installed: true });
+  screen.getByText("Version 2.0.0 is too old, 2.1.316 is needed");
+  button("Update Claude Code");
+  await online({ state: "used", problem: "Not installed", installed: false, standing: { state: "down" } });
+  screen.getByText("Not installed");
+  button("Install Claude Code");
 
   await online({ state: "signing" });
   screen.getByText("Waiting for the sign-in in your browser");

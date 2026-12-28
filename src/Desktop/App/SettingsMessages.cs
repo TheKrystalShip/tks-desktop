@@ -46,7 +46,7 @@ public sealed record ModelsTold(
     bool First, CardTold? Card, string Folder, long? Free, long Needed, string Model, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
     IReadOnlyList<OnlineTold> Online, DownloadStanding Download)
 {
-    public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing";
+    public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing", Missing = "missing";
 
     /// <param name="chosen">What runs, or on the first start is to run.</param>
     /// <param name="next">What is being changed to; null while nothing is.</param>
@@ -56,9 +56,11 @@ public sealed record ModelsTold(
     /// <param name="outside">How the agent that answers stands.</param>
     /// <param name="kept">What is kept of an agent, by its id.</param>
     /// <param name="look">How an agent looks.</param>
+    /// <param name="installed">Where its maker's program was found.</param>
     public static ModelsTold Of(
         bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory,
-        (string Id, bool Waits)? entering = null, OutsideTold? outside = null, Func<string, AgentKept>? kept = null, Func<OnlineAgent, LookTold>? look = null)
+        (string Id, bool Waits)? entering = null, OutsideTold? outside = null, Func<string, AgentKept>? kept = null, Func<OnlineAgent, LookTold>? look = null,
+        Func<OnlineAgent, Installed>? installed = null)
     {
         ModelTold Told(string id, string name, long bytes, bool here, bool recommended, string mine, string? changing, string? problem)
         {
@@ -79,14 +81,16 @@ public sealed record ModelsTold(
         {
             var part = download.Parts.FirstOrDefault(p => p.Id == agent.Id && !p.Done);
             var loads = next?.Online == agent.Id;
+            var found = installed?.Invoke(agent) ?? Installed.Not;
             var state = loads ? Loading
                 : chosen.Online == agent.Id && next is null ? Used
                 : entering is { } at && at.Id == agent.Id ? at.Waits ? Signing : Loading
-                : part is not null ? Getting : chosen.Has(agent) ? Here : Absent;
+                : part is not null ? Getting : found.Problem(agent.Program) is not null ? Missing : chosen.Has(agent) ? Here : Absent;
             var answers = chosen.Online == agent.Id ? outside : null;
             return new(
-                agent.Id, agent.Name, agent.Goes, Part.Of(agent).Bytes, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, answers is null ? null : answers with { Options = null },
-                answers?.Options is { Count: > 0 } now ? now : kept?.Invoke(agent.Id).Chosen ?? [], chosen.Size(agent), look?.Invoke(agent) ?? new LookTold([agent.Colour.R, agent.Colour.G, agent.Colour.B]));
+                agent.Id, agent.Name, agent.Goes, Part.Of(agent)?.Bytes ?? 0, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, answers is null ? null : answers with { Options = null },
+                answers?.Options is { Count: > 0 } now ? now : kept?.Invoke(agent.Id).Chosen ?? [], chosen.Size(agent), look?.Invoke(agent) ?? new LookTold([agent.Colour.R, agent.Colour.G, agent.Colour.B]),
+                found.Problem(agent.Program), found.File is not null);
         }
 
         var recommended = Catalog.For(card);
@@ -128,9 +132,12 @@ public sealed record ModelTold(string Id, string Name, long Bytes, string State,
 /// <param name="Failed">Why it did not start when it was tried last.</param>
 /// <param name="Standing">How it stands while it answers; null until that is known.</param>
 /// <param name="Options">What it lets be set. While it does not answer, what it said when it did.</param>
-/// <param name="Disk">What it takes of the disk; 0 while it is not there.</param>
+/// <param name="Disk">What the app got for it takes of the disk; 0 while there is nothing.</param>
+/// <param name="Problem">Why its maker's program cannot be used: it is not installed, or too old.</param>
+/// <param name="Installed">Whether it is installed at all.</param>
 public sealed record OnlineTold(
-    string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing, IReadOnlyList<OutsideOptionTold> Options, long Disk, LookTold Look);
+    string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing, IReadOnlyList<OutsideOptionTold> Options, long Disk, LookTold Look,
+    string? Problem = null, bool Installed = true);
 
 /// <summary>The bubble while an agent answers, for the page to draw small.</summary>
 /// <param name="Rows">Who sits in it, at rest (<see cref="Bubble.Avatar"/>); null where nobody does.</param>

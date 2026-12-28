@@ -17,6 +17,7 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "stopGetting" | "delete", id }    a model, or an agent
 //                { kind: "local" }                         this computer answers
 //                { kind: "answers", id }                   another company's agent: got first, then signed in to in the browser, then it answers
+//                { kind: "install", id }                   the person's browser opens where its maker says how its program is installed
 //                { kind: "signIn", id }                    the person's browser opens at its maker's page, again when it did before
 //                { kind: "option", id, option, value }     something the agent `id` lets be set, by its own ids
 //                { kind: "folder" }                        the first start: the person picks where the models stand
@@ -59,12 +60,14 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {string} name
  * @property {string} goes whom the person's words and pictures go to
  * @property {number} bytes
- * @property {"used" | "here" | "absent" | "getting" | "loading" | "signing"} state
+ * @property {"used" | "here" | "absent" | "getting" | "loading" | "signing" | "missing"} state `absent` is what joins it to the app, `missing` its maker's program
  * @property {number} got
  * @property {string | null} failed
  * @property {Standing | null} standing
  * @property {Option[]} options what it lets be set
- * @property {number} disk what it takes of the disk
+ * @property {number} disk what the app got for it takes of the disk
+ * @property {string | null} problem why its maker's program cannot be used: not installed, or too old
+ * @property {boolean} installed whether that is installed at all
  * @property {{ colour: number[], ink?: number[] | null, rows?: string[] | null, width: number, height: number }} look the bubble while it answers, and who sits in it
  */
 /**

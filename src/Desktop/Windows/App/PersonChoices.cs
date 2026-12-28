@@ -9,6 +9,10 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal static unsafe class PersonChoices
 {
+    /// <summary>The search path as it is now, for this person and for everybody: this process has the one from its start.</summary>
+    public static string SearchPath =>
+        string.Join(';', Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.User), Environment.GetEnvironmentVariable("Path", EnvironmentVariableTarget.Machine));
+
     private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Entry = "TKS Assistant";
 
     private static string Command => $"\"{Environment.ProcessPath}\"";

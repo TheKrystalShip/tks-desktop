@@ -63,6 +63,65 @@ internal sealed partial class DesktopApp
         return new LookTold([r, g, b], [ink.R, ink.G, ink.B], avatar.At(AvatarPose.Rests, 0, still: true).Rows, avatar.Cell.Width, avatar.Cell.Height);
     }
 
+    // ---- its maker's program ----------------------------------------------------------------------
+
+    private readonly Lock _looking = new();
+    private readonly Dictionary<string, (string? File, DateTime Written, Installed Found)> _found = [];
+
+    // As it was found last, or looked for now when it never was.
+    private Installed FoundOf(OnlineAgent agent)
+    {
+        lock (_looking)
+            return _found.TryGetValue(agent.Id, out var known) ? known.Found : LookFor(agent);
+    }
+
+    // The person may install, update or remove one at any moment, so they are looked for as the settings open, as the person comes back to them and as a request fails.
+    // Not on the app's own thread: a program is started for its version, once for each file that stands there.
+    private Task LookForAllAsync() => Task.Run(() =>
+    {
+        lock (_looking)
+            foreach (var agent in Catalog.Online)
+                LookFor(agent);
+        _window.Do(() =>
+        {
+            // The one that is to answer was installed, or stands somewhere else since: the harness is told.
+            if (_up && _selection.Agent is { } answers && FoundOf(answers) is { File: { } file } found && file != _program && found.Problem(answers.Program) is null)
+                Change(_selection, answers.Id, anew: true);
+            TellSettings();
+        });
+    });
+
+    private Installed LookFor(OnlineAgent agent)
+    {
+        var file = Installed.Find(agent.Program, Environment.ExpandEnvironmentVariables, PersonChoices.SearchPath, File.Exists);
+        var written = file is null ? default : File.GetLastWriteTimeUtc(file);
+        if (_found.TryGetValue(agent.Id, out var known) && known.File == file && known.Written == written)
+            return known.Found;
+        var found = file is null ? Installed.Not : new Installed(file, VersionOf(file));
+        Log($"{agent.Name}: {(file is null ? "not installed" : $"{found.Version?.ToString() ?? "a version it does not say"} at {file}")}");
+        _found[agent.Id] = (file, written, found);
+        return found;
+    }
+
+    private static Version? VersionOf(string file)
+    {
+        try
+        {
+            using var asked = Process.Start(new ProcessStartInfo(file, "--version") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardInput = true })!;
+            asked.StandardInput.Close();
+            var said = asked.StandardOutput.ReadToEndAsync();
+            if (said.Wait(TimeSpan.FromSeconds(10)))
+                return Installed.VersionIn(said.Result);
+            asked.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
+        {
+            Log($"{file} does not say its version: {ex.Message}");
+        }
+
+        return null;
+    }
+
     // ---- how it stands --------------------------------------------------------------------------
 
     // Null when nothing says so: the language model answers, or the harness does not.
@@ -118,10 +177,12 @@ internal sealed partial class DesktopApp
     private async Task SayWhyAsync()
     {
         var told = _selection.Agent is null ? null : await StandsAsync().ConfigureAwait(false);
+        if (_selection.Agent is not null)
+            await LookForAllAsync().ConfigureAwait(false);
         _window.Do(() =>
         {
             Stands(told);
-            var why = Cannot.Of(_selection, told, DateTimeOffset.Now);
+            var why = _selection.Agent is { } agent ? Cannot.Of(_selection, FoundOf(agent), told, DateTimeOffset.Now) : null;
             if (why is not null)
                 Log("voice: " + why.Words);
             Say(ToPage.Cannot(why));
@@ -136,6 +197,9 @@ internal sealed partial class DesktopApp
         {
             case PageAct.SignIn when _selection.Agent is { } agent:
                 SignIn(agent);
+                break;
+            case PageAct.Install when _selection.Agent is { } agent:
+                Programs.Start(agent.Program.Page);
                 break;
             case PageAct.Local:
                 AnswerHere();
@@ -153,12 +217,12 @@ internal sealed partial class DesktopApp
     // One press gets it, signs the person in where nobody is, and has it answer.
     private void Enter(OnlineAgent agent)
     {
-        if (_first || _entering is not null || _next is not null || _selection.Agent == agent)
+        if (_first || _entering is not null || _next is not null || _selection.Agent == agent || FoundOf(agent).Problem(agent.Program) is not null)
             return;
         _failed = null;
-        if (!_selection.Has(agent))
+        if (!_selection.Has(agent) && Part.Of(agent) is { } adapter)
         {
-            Get(Part.Of(agent), () => Enter(agent));
+            Get(adapter, () => Enter(agent));
             return;
         }
 
@@ -257,7 +321,7 @@ internal sealed partial class DesktopApp
 
     private Process Start(OnlineAgent agent, string arguments)
     {
-        var start = new ProcessStartInfo(_selection.At(agent, agent.Runtime), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept };
+        var start = new ProcessStartInfo(FoundOf(agent).File ?? throw new Win32Exception($"{agent.Name} is not installed."), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept };
         // The harness starts it with the same folder, and finds the sign-in there.
         foreach (var variable in agent.HomeVariables)
             start.Environment[variable] = Directory.CreateDirectory(StackPlan.HomeOf(Kept, agent)).FullName;

@@ -413,7 +413,7 @@ internal sealed partial class DesktopApp : IDisposable
             return;
         }
 
-        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
+        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
     }
 
     private void CloseSettings()
@@ -436,6 +436,7 @@ internal sealed partial class DesktopApp : IDisposable
         switch (asked.Kind)
         {
             case "open":
+                _ = LookForAllAsync();
                 _ = ReadOutsideAsync();
                 break;
             case "dark":

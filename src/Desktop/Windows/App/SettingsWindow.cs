@@ -18,6 +18,7 @@ internal sealed unsafe class SettingsWindow : IDisposable
     private static SettingsWindow? s_one;
     private static bool s_registered;
 
+    private readonly Action _front;
     private readonly Action _closed;
     private readonly WebView _view;
     private nint _window;
@@ -25,12 +26,13 @@ internal sealed unsafe class SettingsWindow : IDisposable
     /// <param name="title">What its title bar says.</param>
     /// <param name="monitor">The one it opens on.</param>
     /// <param name="heard">Told each message of the page.</param>
+    /// <param name="front">Told when the person comes back to it.</param>
     /// <param name="closed">Told when the person has closed it; it is to be disposed of then.</param>
-    public SettingsWindow(string title, MonitorInfo monitor, string profile, Uri page, Action<string> heard, Action closed)
+    public SettingsWindow(string title, MonitorInfo monitor, string profile, Uri page, Action<string> heard, Action front, Action closed)
     {
         const uint overlapped = 0x00CF0000;
         const int show = 5;
-        _closed = closed;
+        (_front, _closed) = (front, closed);
         Register();
         s_one = this;
         var room = BubbleWindow.WorkAreaOf(monitor);
@@ -110,6 +112,7 @@ internal sealed unsafe class SettingsWindow : IDisposable
                         return 0;
                     case focused:
                         view.Focus();
+                        one._front();
                         return 0;
                     case scaled:
                         var to = *(Native.Rect*)l;

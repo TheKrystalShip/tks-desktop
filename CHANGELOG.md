@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+
+- **Claude Code, Codex and Antigravity are installed by the person, from their makers,** and keep themselves up to date. The app looks for them, and what is not there has *Install*, which opens its maker's page. Coming back to the settings looks again. A version older than the ones that were tried says so.
+- The app gets only what joins Claude Code (46 MB) and Codex (42 MB) to it. Antigravity needs nothing.
+- One that was taken off the computer while it was the one chosen says so, aloud and in the card.
+
 ## 0.27.0
 
 - **Codex and Antigravity can answer too,** each on the person's own account with OpenAI or Google. They are in the list of who answers, with the models and the effort they say they have, Codex with a speed and with how much of the account is used. Each has a colour of its own.

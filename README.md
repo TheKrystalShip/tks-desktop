@@ -55,13 +55,15 @@ It needs:
 **Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
 
-**Somebody else in place of the model:** one press gets their program, opens the person's browser to sign in to their own account, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble has a colour of theirs then.
+**Somebody else in place of the model** has to be installed first, from its maker: *Install* opens the page that says how. *Use* then gets what joins it to the app, opens the person's browser to sign in to their own account, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble has a colour of theirs then.
 
-| | Account | Download | Colour |
-|---|---|---|---|
-| Claude Code | Anthropic | 254 MB | orange |
-| Codex | OpenAI | 274 MB | violet |
-| Antigravity | Google | 333 MB | blue |
+| | Account | From version | What the app gets | Colour |
+|---|---|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic | 2.1.316 | 46 MB | orange |
+| [Codex](https://learn.chatgpt.com/docs/codex/cli) | OpenAI | 0.180.0 | 42 MB | violet |
+| [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), its command line program | Google | 1.6.2 | nothing | blue |
+
+They keep themselves up to date. A newer one is used as it is, though it has not been tried here.
 
 What is said and the pictures of the screen go to that company; the sound of the voice stays on the computer. They have this app's tools and none of their own. When one cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics
 card its memory back.

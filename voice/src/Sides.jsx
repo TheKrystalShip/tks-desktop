@@ -99,7 +99,7 @@ export function Sides({ exchange, app, muted, hidden = false }) {
           <div className="exchange__answer exchange__failed"><Icon name="circle-alert" size={14} />{cannot.words}</div>
           <footer className="exchange__foot exchange__acts">
             {cannot.acts.map((a, i) => (
-              <Button key={a.id} variant={i === 0 && cannot.acts.length > 1 ? "primary" : "secondary"} size="sm" icon={a.id === "signIn" ? "log-in" : undefined}
+              <Button key={a.id} variant={i === 0 && cannot.acts.length > 1 ? "primary" : "secondary"} size="sm" icon={{ signIn: "log-in", install: "external-link" }[a.id]}
                 onClick={() => app.tell({ kind: "act", text: a.id })}>{a.label}</Button>
             ))}
           </footer>

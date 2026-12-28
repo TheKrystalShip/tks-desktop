@@ -4,7 +4,14 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Folder">The folder of the shelf it stands in.</param>
 /// <param name="Name">Its name there.</param>
 /// <param name="Address">Where it is, at one fixed revision.</param>
-public sealed record RemoteFile(string Folder, string Name, string Address, long Bytes, string Sha256);
+public sealed record RemoteFile(string Folder, string Name, string Address, long Bytes, string Sha256)
+{
+    /// <summary>For an archive: what of it is taken, a file or a folder in it; null for all of it.</summary>
+    public string? Take { get; init; }
+
+    /// <summary>Where that stands in the folder the archive is unpacked to; null for the folder itself.</summary>
+    public string? To { get; init; }
+}
 
 /// <summary>A language model with the files that belong to it: the one that reads pictures and the one that drafts.</summary>
 /// <param name="Variant">The variant of Gemma 4 the harness knows it by.</param>
@@ -22,25 +29,38 @@ public sealed record ModelSet(
 /// <summary>A model of the speech daemon's.</summary>
 public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 
-/// <summary>Another company's agent that answers in place of the language model, on the person's own account with it.</summary>
+/// <summary>
+/// Another company's agent that answers in place of the language model, on the person's own account with it. Its program is installed by the person, from its maker, and keeps
+/// itself up to date. The app looks for it, and gets only what joins it to the harness.
+/// </summary>
 /// <param name="Id">What the harness knows it by.</param>
 /// <param name="Goes">Whom the person's words and pictures go to.</param>
-/// <param name="Release">The release of it the app is tried with.</param>
-/// <param name="Files">What it is made of. A <c>.zip</c> is unpacked into its folder, a <c>.tgz</c> into a folder of its own name there, and any other file stands there as it is.</param>
-/// <param name="Program">What speaks the Agent Client Protocol for it, within its folder.</param>
-/// <param name="Runtime">The vendor's own program, the same way.</param>
-/// <param name="SignIn">What <paramref name="Runtime"/> is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
+/// <param name="Program">The maker's program.</param>
+/// <param name="SignIn">What that is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
 /// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
 /// <param name="Colour">The bubble's while it answers.</param>
-public sealed record OnlineAgent(
-    string Id, string Name, string Goes, string Release, IReadOnlyList<RemoteFile> Files, string Program, string Runtime, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
+public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
 {
-    /// <summary>A script <see cref="Program"/> runs, within its folder; null for a program that needs none.</summary>
-    public string? Script { get; init; }
+    /// <summary>What speaks the Agent Client Protocol for a program that does not speak it; null for one that does.</summary>
+    public Adapter? Adapter { get; init; }
 
-    /// <summary>The variables by which its programs are told a folder of the app's for what they keep. None for one that is told what to leave alone in another way.</summary>
+    /// <summary>The variables by which its program is told a folder of the app's for what it keeps. None for one that is told what to leave alone in another way.</summary>
     public IReadOnlyList<string> HomeVariables { get; init; } = [];
 }
+
+/// <summary>A script and the Node that runs it, of the release that was tried.</summary>
+/// <param name="Script">Within the folder they are unpacked to, as <see cref="Node"/> is.</param>
+public sealed record Adapter(string Release, IReadOnlyList<RemoteFile> Files, string Script)
+{
+    public const string Node = "node.exe";
+}
+
+/// <summary>A program the person installs.</summary>
+/// <param name="Name">Its file, without the ending.</param>
+/// <param name="Page">Where its maker says how it is installed and updated.</param>
+/// <param name="Oldest">The oldest version that was tried. A newer one is taken as it is.</param>
+/// <param name="Places">Where its installers put it, with variables of the system in them. It is looked for there first, and then in the search path.</param>
+public sealed record MakersProgram(string Name, string Page, Version Oldest, IReadOnlyList<string> Places);
 
 /// <summary>Everything the app can get by itself. Each entry's place, size and digest are its publisher's.</summary>
 public static class Catalog
@@ -108,26 +128,41 @@ public static class Catalog
     /// <summary>The agents that may answer in place of the language model.</summary>
     public static IReadOnlyList<OnlineAgent> Online { get; } =
     [
-        new("claude-code", "Claude Code", "Anthropic", "0.120.1",
-            [Outside("claude-code.zip", "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.120.1/claude-agent-acp-windows-x64.zip",
-                253_990_082, "feb1396b8a1d9db2b535350752d8f5529fd6f2da94f3d5b719b9f4b9e2522f6f")],
-            "claude-agent-acp.exe", "claude.exe", SignIn: "auth login", SignedIn: "auth status", (0xD7, 0x77, 0x57)),
-        // Its adapter is a script, which comes with no program to run it.
-        new("codex", "Codex", "OpenAI", "2.18.0, 0.180.0",
+        new("claude-code", "Claude Code", "Anthropic",
+            new("claude", "https://code.claude.com/docs/en/setup", new(2, 1, 316),
             [
-                Outside("codex-acp.tgz", "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.18.0.tgz", 483_396, "f48fb195c509ddff3e9f881470bb96398f9decf449a87cb02f92567110aceb13"),
-                Outside("node.exe", "https://nodejs.org/dist/v26.15.1/win-x64/node.exe", 100_523_336, "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e"),
-                Outside("codex.tgz", "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-win32-x64.tgz", 173_135_347, "a268036769577a16341c3adfa83671ad659d18e955f8293ef803ef8ada7774ed"),
-            ],
-            "node.exe", "codex/package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", SignIn: "login", SignedIn: "login status", (0x7C, 0x6C, 0xF6))
+                @"%USERPROFILE%\.local\bin\claude.exe", @"%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe", @"%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe",
+            ]),
+            SignIn: "auth login", SignedIn: "auth status", (0xD7, 0x77, 0x57))
         {
-            Script = "codex-acp/package/dist/index.js",
+            Adapter = new("0.120.1 on Node 26.15.1",
+            [
+                Node,
+                Npm("@agentclientprotocol/claude-agent-acp", "0.120.1", 1_027_691, "5d583e2cb1828d1a3dc4d7790634fa5a32848d3935efb8fcd61c0624eda591fd"),
+                Npm("@anthropic-ai/claude-agent-sdk", "0.3.355", 1_716_941, "0419b3880b0f8d21e85c49b691326581dd4aa95a19034843dc7fb2cde44f9fdd"),
+                Npm("@agentclientprotocol/sdk", "2.16.0", 794_694, "650bbdc04ff4c335d41af64cd7110d41b975986ee171b0f2273634533ebef856"),
+                Npm("zod", "4.6.7", 1_141_941, "84efd155bed93270286e793fc951be270b536cbd5b0eeb111f0fa3967201d698"),
+                Npm("diff", "9.0.0", 152_500, "b898bf23c95594607576e25ddd4013f1d51ed0e862aaf0732815830c87b3b58f"),
+            ],
+            "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"),
+        },
+        new("codex", "Codex", "OpenAI",
+            new("codex", "https://learn.chatgpt.com/docs/codex/cli", new(0, 180, 0),
+            [
+                @"%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe",
+                @"%APPDATA%\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe",
+                @"%LOCALAPPDATA%\Microsoft\WinGet\Links\codex.exe",
+            ]),
+            SignIn: "login", SignedIn: "login status", (0x7C, 0x6C, 0xF6))
+        {
+            Adapter = new("2.18.0 on Node 26.15.1",
+                [Node, Npm("@agentclientprotocol/codex-acp", "2.18.0", 483_396, "f48fb195c509ddff3e9f881470bb96398f9decf449a87cb02f92567110aceb13")],
+                "node_modules/@agentclientprotocol/codex-acp/dist/index.js"),
             HomeVariables = ["CODEX_HOME"],
         },
-        new("antigravity", "Antigravity", "Google", "1.6.2",
-            [Outside("antigravity.exe", "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-x64/cli_windows_x64.exe",
-                332_987_400, "3f01a04dff7563f0d88090016de55a3efcbc30fce91b129b0e74565474eb1054")],
-            "antigravity.exe", "antigravity.exe", SignIn: "login", SignedIn: "login --status", (0x31, 0x86, 0xFF))
+        new("antigravity", "Antigravity", "Google",
+            new("agy", "https://antigravity.google/docs/getting-started/?tab=cli", new(1, 6, 2), [@"%LOCALAPPDATA%\agy\bin\agy.exe"]),
+            SignIn: "login", SignedIn: "login --status", (0x31, 0x86, 0xFF))
         {
             HomeVariables = ["HOME", "USERPROFILE"],
         },
@@ -136,7 +171,18 @@ public static class Catalog
     /// <summary>The model to recommend for a card; null when the card is none the app runs on, or holds none of them.</summary>
     public static ModelSet? For(GraphicsCard? card) => card is { Problem: null } ? Models.FirstOrDefault(m => m.Memory == 0 && card.Holds(m)) : null;
 
-    private static RemoteFile Outside(string name, string address, long bytes, string sha256) => new("outside", name, address, bytes, sha256);
+    // What runs the adapters: of its archive the program alone.
+    private static RemoteFile Node => new("outside", "node.zip", "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip", 41_382_715, "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e")
+    {
+        Take = "node-v26.15.1-win-x64/node.exe",
+        To = Adapter.Node,
+    };
+
+    private static RemoteFile Npm(string package, string version, long bytes, string sha256)
+    {
+        var file = package[(package.IndexOf('/') + 1)..];
+        return new("outside", $"{file}-{version}.tgz", $"https://registry.npmjs.org/{package}/-/{file}-{version}.tgz", bytes, sha256) { Take = "package", To = "node_modules/" + package };
+    }
 
     private static RemoteFile Google(string size, string revision, string there, string name, long bytes, string sha256) =>
         new("models", name, $"{Face}google/gemma-4-{size}-it-qat-q4_0-gguf/resolve/{revision}/{there}", bytes, sha256);

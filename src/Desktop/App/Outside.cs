@@ -26,19 +26,21 @@ public sealed record OutsideUseTold(string Window, double Percent, DateTimeOffse
 /// <summary>Something to press under why the assistant cannot answer.</summary>
 public sealed record PageAct(string Id, string Label)
 {
-    public const string SignIn = "signIn", Local = "local", Settings = "settings";
+    public const string SignIn = "signIn", Install = "install", Local = "local", Settings = "settings";
 }
 
 /// <summary>Why the agent does not answer, as the person is told it, and what they can do about it.</summary>
 public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
 {
     /// <summary>Null when it stands well, and the failure was the turn's own.</summary>
+    /// <param name="installed">Where its maker's program was found: without it there is nothing to say how it stands.</param>
     /// <param name="now">The time where the person is.</param>
-    public static Cannot? Of(Selection selection, OutsideTold? told, DateTimeOffset now)
+    public static Cannot? Of(Selection selection, Installed installed, OutsideTold? told, DateTimeOffset now)
     {
         if (selection.Agent is not { } agent)
             return null;
-        var why = told?.State switch
+        var missing = installed.Problem(agent.Program) is not null;
+        var why = missing ? installed.File is null ? "is not installed" : "is too old" : told?.State switch
         {
             OutsideTold.SignedOut => "is not signed in",
             OutsideTold.Spent => "has nothing left to use" + (told.Until is { } until ? " until " + When(until.ToOffset(now.Offset), now) : ""),
@@ -49,7 +51,8 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
         // The model it goes back to is one that is there: getting one is a matter of the settings.
         return why is null ? null : new Cannot($"{agent.Name} {why}",
         [
-            .. told!.State == OutsideTold.SignedOut ? [new PageAct(PageAct.SignIn, "Sign in")] : Array.Empty<PageAct>(),
+            .. missing ? [new PageAct(PageAct.Install, installed.File is null ? "Install" : "Update")]
+                : told!.State == OutsideTold.SignedOut ? [new PageAct(PageAct.SignIn, "Sign in")] : Array.Empty<PageAct>(),
             selection.HasModel ? new(PageAct.Local, "Use " + selection.ModelName) : new(PageAct.Settings, "Settings"),
         ]);
     }
