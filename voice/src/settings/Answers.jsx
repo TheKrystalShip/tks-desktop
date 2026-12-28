@@ -1,0 +1,228 @@
+import React from "react";
+import { Button, IconButton, Menu, MenuItem, Meter, Select, SettingsRow, SettingsSection, Toggle, useStore } from "@thekrystalship/krystal";
+import { choices, choose } from "../choices.js";
+import { Got, Loading, lower, size } from "./Models.jsx";
+
+/** @typedef {import("./Settings.jsx").Store} Store */
+/** @typedef {import("./appSettings.js").Models} Models */
+/** @typedef {import("./appSettings.js").OnlineAgent} OnlineAgent */
+/**
+ * @typedef {object} Provider whoever may answer, as one entry of the list: this computer, or another company's agent
+ * @property {string} id
+ * @property {string} name
+ * @property {React.ReactNode} mark
+ * @property {string} goes where the person's words go, in the line under the name
+ * @property {OnlineAgent["state"]} state
+ * @property {number} bytes what is to be got before it can answer
+ * @property {number} got
+ * @property {string | null} trouble why it did not start, or cannot answer
+ * @property {string} [model] the model it answers with, by its name
+ * @property {boolean} [signIn] nobody is signed in to it
+ * @property {React.ReactNode} rows what it reports, a row each; null while there is nothing
+ * @property {() => void} use
+ */
+
+const OWN_FILE = "own file";
+const ICONS = { model: "box", thought_level: "gauge", speed: "zap" };
+const USED = { PT5H: { icon: "timer", title: "Used in 5 hours" }, P7D: { icon: "calendar", title: "Used this week" } };
+
+const rgb = (/** @type {number[]} */ [r, g, b]) => `rgb(${r} ${g} ${b})`;
+
+/** The bubble while this one answers, as small as an icon: its colour, and who sits in it. @param {{ look?: OnlineAgent["look"] }} props */
+const Mark = ({ look }) => (
+  <svg className="answers__mark" viewBox="-36 -36 72 72" aria-hidden="true">
+    <circle r="36" fill={look ? rgb(look.colour) : "currentColor"} />
+    {look?.rows?.flatMap((row, y) => [...row.matchAll(/#+/g)].map((m) => (
+      <rect key={`${y} ${m.index}`} x={(m.index - row.length / 2) * look.width} y={(y - look.rows.length / 2) * look.height} width={m[0].length * look.width} height={look.height} fill={rgb(look.ink)} />
+    )))}
+  </svg>
+);
+
+/** The hour of today, or the day it is on. @param {string} at */
+const when = (at) => {
+  const then = new Date(at);
+  return then.toDateString() === new Date().toDateString() ? then.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : then.toLocaleDateString("en", { weekday: "long" });
+};
+
+/** Why it cannot answer; null when it can. @param {import("./appSettings.js").Standing | null} standing */
+const cannot = (standing) => {
+  switch (standing?.state) {
+    case "signed-out": return "Not signed in";
+    case "spent": return `Nothing left to use${standing.until ? ` until ${when(standing.until)}` : ""}`;
+    case "unreachable": return "Cannot be reached";
+    case "down": return "Its program does not start";
+    default: return null;
+  }
+};
+
+/** @param {{ app: Store, models: Models, provider: Provider, changing: boolean, open: boolean, onOpenChange: (open: boolean) => void }} props */
+function Entry({ app, models, provider, changing, open, onOpenChange }) {
+  const { id, name, mark, goes, state, bytes, got, trouble, model, signIn, rows, use } = provider;
+  const { running, problem } = models.download;
+  const stopped = state === "getting" && !running;
+  // What is got is unpacked beside itself first.
+  const full = state === "absent" && models.free !== null && models.free < 3 * bytes;
+  let sub = <>{state === "absent" && `${size(bytes)}. `}{full && `${size(models.free)} free. `}{goes}</>;
+  if (state === "getting") sub = <Got got={got} bytes={bytes} more={stopped && problem ? `, ${lower(problem)}` : ""} />;
+  else if (state === "signing") sub = <>Waiting for the sign-in in your browser</>;
+  else if (trouble) sub = <>{trouble}</>;
+  const ask = (/** @type {string} */ kind) => () => app.ask(kind, { id });
+  return (
+    <SettingsRow mark={mark} title={name} sub={sub} tone={trouble || (stopped && problem) ? "danger" : undefined} value={open ? undefined : model}
+      rows={rows} open={open} onOpenChange={onOpenChange}>
+      {state === "used" && !signIn && <span className="answers__used">In use</span>}
+      {state === "used" && signIn && <Button variant="secondary" size="sm" icon="log-in" onClick={ask("signIn")}>Sign in</Button>}
+      {(state === "here" || state === "absent") && <Button variant="secondary" size="sm" aria-label={`Use ${name}`} disabled={changing || full} onClick={use}>Use</Button>}
+      {state === "loading" && <Loading />}
+      {state === "signing" && <Button variant="secondary" size="sm" icon="external-link" onClick={ask("signIn")}>Open again</Button>}
+      {stopped && <Button variant="secondary" size="sm" icon="rotate-cw" onClick={() => app.ask("resume")}>Try again</Button>}
+      {(state === "getting" || state === "signing") && <IconButton icon="x" size="sm" label={state === "getting" ? `Stop downloading ${name}` : "Stop signing in"} onClick={ask("stopGetting")} />}
+    </SettingsRow>
+  );
+}
+
+// ---- this computer ---------------------------------------------------------------------------------
+
+/** The model of this computer: those that are there, and those that can be got. @param {{ app: Store, models: Models, changing: boolean }} props */
+function LocalModel({ app, models, changing }) {
+  const { list, free, download } = models;
+  const coming = list.find((m) => m.state === "getting");
+  if (coming) {
+    const stopped = !download.running;
+    return (
+      <SettingsRow icon="box" title="Model" tone={stopped && download.problem ? "danger" : undefined}
+        sub={<Got got={coming.got} bytes={coming.bytes} more={`, ${coming.name}${stopped && download.problem ? `, ${lower(download.problem)}` : ""}`} />}>
+        {stopped && <Button variant="secondary" size="sm" icon="rotate-cw" onClick={() => app.ask("resume")}>Try again</Button>}
+        <IconButton icon="x" size="sm" label={`Stop downloading ${coming.name}`} onClick={() => app.ask("stopGetting", { id: coming.id })} />
+      </SettingsRow>
+    );
+  }
+  const option = (/** @type {import("./appSettings.js").Model} */ m) => {
+    const full = m.state === "absent" && free !== null && free < m.bytes;
+    const why = m.unfit ? lower(m.unfit) : full && `${size(free)} free`;
+    return <option key={m.id} value={m.id} disabled={!!why && m.id !== models.model}>{[m.name, m.state === "absent" && size(m.bytes), why].filter(Boolean).join(", ")}</option>;
+  };
+  const absent = list.filter((m) => m.state === "absent");
+  return (
+    <SettingsRow icon="box" title="Model">
+      <Select className="answers__model" variant="inline" size="sm" aria-label="Model of this computer" value={models.model} disabled={changing}
+        onChange={(e) => (e.target.value === OWN_FILE ? app.ask("ownModel") : app.ask("model", { id: e.target.value }))}>
+        <optgroup label="On the disk">{list.filter((m) => m.state !== "absent").map(option)}</optgroup>
+        {absent.length > 0 && <optgroup label="To download">{absent.map(option)}</optgroup>}
+        <option value={OWN_FILE}>Use a file</option>
+      </Select>
+    </SettingsRow>
+  );
+}
+
+/** What the app got of the models, and the way to be rid of one. @param {{ app: Store, models: Models, answers: boolean, changing: boolean }} props */
+function LocalDisk({ app, models, answers, changing }) {
+  const here = models.list.filter((m) => !m.own && (m.state === "used" || m.state === "here" || m.state === "loading"));
+  if (here.length === 0) return null;
+  const inUse = (/** @type {{ id: string }} */ m) => answers && m.id === models.model;
+  return (
+    <SettingsRow icon="hard-drive" title="On the disk" sub={here.map((m) => m.name).join(", ")} value={size(here.reduce((all, m) => all + m.bytes, 0))}>
+      {here.some((m) => !inUse(m)) && (
+        <Menu label="Delete a model" placement="bottom-end" trigger={<Button variant="secondary" size="sm" disabled={changing}>Delete</Button>}>
+          {here.map((m) => <MenuItem key={m.id} disabled={inUse(m)} sub={inUse(m) ? "In use" : size(m.bytes)} onSelect={() => app.ask("delete", { id: m.id })}>{m.name}</MenuItem>)}
+        </Menu>
+      )}
+    </SettingsRow>
+  );
+}
+
+/** @returns {Provider} */
+const thisComputer = (/** @type {Store} */ app, /** @type {Models} */ models, /** @type {boolean} */ think, /** @type {boolean} */ changing) => {
+  const { list, online } = models;
+  const chosen = list.find((m) => m.id === models.model);
+  const failed = list.find((m) => m.failed);
+  const loads = list.some((m) => m.state === "loading");
+  const answers = online.every((a) => a.state !== "used");
+  // Another of its models that comes is told in its own row: this one answers meanwhile.
+  const state = loads ? "loading" : list.some((m) => m.state === "used") ? "used" : !chosen || chosen.state === "absent" ? "absent" : chosen.state === "getting" ? "getting" : "here";
+  return {
+    id: chosen?.id ?? "", name: "This computer", mark: <Mark />, goes: "Your words and screenshots stay here", state, bytes: chosen?.bytes ?? 0, got: chosen?.got ?? 0, model: chosen?.name,
+    trouble: failed ? (failed === chosen ? failed.failed : `${failed.name}: ${lower(failed.failed)}`) : null,
+    use: () => app.ask("local"),
+    rows: (
+      <>
+        {state !== "getting" && <LocalModel app={app} models={models} changing={changing} />}
+        <SettingsRow icon="lightbulb" title="Think before answering">
+          <Toggle on={think} label="Think before answering" onChange={(on) => choose({ think: on })} />
+        </SettingsRow>
+        <LocalDisk app={app} models={models} answers={answers} changing={changing} />
+      </>
+    ),
+  };
+};
+
+// ---- another company's agent -----------------------------------------------------------------------
+
+/** What an agent lets be set, drawn by what it is: a choice as a list, a switch as one. */
+function Option({ app, agent, option, changing }) {
+  const { id, name, category, value, choices: offered } = option;
+  const set = (/** @type {string} */ to) => app.ask("option", { id: agent.id, option: id, value: to });
+  const label = `${name} of ${agent.name}`;
+  return (
+    <SettingsRow icon={ICONS[category] || "sliders-horizontal"} title={name}>
+      {offered?.length ? (
+        <Select variant="inline" size="sm" aria-label={label} value={value} disabled={changing} onChange={(e) => set(e.target.value)} options={offered.map((c) => ({ value: c.id, label: c.name }))} />
+      ) : <Toggle on={value === "true"} label={label} disabled={changing} onChange={(on) => set(String(on))} />}
+    </SettingsRow>
+  );
+}
+
+/** @returns {Provider} */
+const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing) => {
+  const { id, name, goes, bytes, state, got, failed, standing, options, disk, look } = agent;
+  const model = options.find((o) => o.category === "model");
+  const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
+  const ready = state === "used" || state === "here" || state === "loading";
+  return {
+    id, name, mark: <Mark look={look} />, goes: `Your words and screenshots go to ${goes}`, state, bytes, got,
+    trouble: failed || (state === "used" ? cannot(standing) : null), signIn: standing?.state === "signed-out",
+    model: model?.choices?.find((c) => c.id === model.value)?.name,
+    use: () => app.ask("answers", { id }),
+    rows: ready ? (
+      <>
+        {options.map((o) => <Option key={o.id} app={app} agent={agent} option={o} changing={changing} />)}
+        {(standing?.used || []).filter((u) => USED[u.window]).map((u) => (
+          <SettingsRow key={u.window} icon={USED[u.window].icon} title={USED[u.window].title}>
+            <span className="answers__part">
+              <Meter value={u.percent} max={100} label={USED[u.window].title} />
+              <span className="settings__quiet">{Math.round(u.percent)}%{u.until && `, until ${when(u.until)}`}</span>
+            </span>
+          </SettingsRow>
+        ))}
+        {account && <SettingsRow icon="user" title="Account" value={account} />}
+        <SettingsRow icon="hard-drive" title="On the disk" value={size(disk)}>
+          {state === "here" && <Button variant="secondary" size="sm" aria-label={`Delete ${name}`} disabled={changing} onClick={() => app.ask("delete", { id })}>Delete</Button>}
+        </SettingsRow>
+      </>
+    ) : null,
+  };
+};
+
+/**
+ * Who answers: this computer and every agent that may take its place, each an entry of the same kind with what it reports under it.
+ * The one in use, or on its way to be, stands open until the person opens another.
+ * @param {{ app: Store, models: Models }} props
+ */
+export function Answers({ app, models }) {
+  const think = useStore(choices, (s) => s.think);
+  const changing = [...models.list, ...models.online].some((m) => m.state === "loading");
+  const providers = [thisComputer(app, models, think, changing), ...models.online.map((a) => agentOf(app, a, changing))];
+  const inUse = (providers.find((p) => p.state === "loading") || providers.find((p) => p.state === "used"))?.name;
+  const [opened, setOpened] = React.useState(/** @type {string | null | undefined} */ (undefined));
+  React.useEffect(() => { if (inUse) setOpened(undefined); }, [inUse]);
+  const open = opened === undefined ? inUse : opened;
+  return (
+    <div className="settings__column">
+      <SettingsSection icon="message-circle" title="Who answers">
+        {providers.map((p) => (
+          <Entry key={p.name} app={app} models={models} provider={p} changing={changing} open={open === p.name} onOpenChange={(on) => setOpened(on ? p.name : null)} />
+        ))}
+      </SettingsSection>
+    </div>
+  );
+}

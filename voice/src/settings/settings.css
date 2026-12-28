@@ -70,6 +70,22 @@ body { margin: 0; }
   border-top: 1px solid var(--border-subtle);
 }
 
+/* The bubble of who answers, as small as an icon: this computer's in the palette's accent, as the bubble is. */
+.answers__mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  color: var(--krystal-teal);
+}
+
+.answers__used {
+  color: var(--krystal-teal);
+  font-weight: 600;
+}
+
+/* As wide as what is chosen, and not as the longest of what there is. */
+.answers__model > select { field-sizing: content; }
+
 /* How much of an account's allowance is used, and until when. */
-.online__used { display: inline-flex; align-items: center; gap: var(--s-3); }
-.online__used > :first-child { width: 160px; }
+.answers__part { display: inline-flex; align-items: center; gap: var(--s-3); }
+.answers__part > :first-child { width: 160px; }

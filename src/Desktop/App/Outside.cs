@@ -3,16 +3,22 @@ namespace TheKrystalShip.Desktop.App;
 /// <summary>What the front answers of the agent that answers in place of the language model (<c>GET /outside</c>).</summary>
 /// <param name="State">One of the constants here.</param>
 /// <param name="Until">When there is something to use again.</param>
+/// <param name="Options">What it lets be set, as it says itself.</param>
 /// <param name="Used">How much of the account's allowance is used, a window of time each.</param>
 public sealed record OutsideTold(
-    string State, DateTimeOffset? Until = null, string? Account = null, string? Email = null, string? Model = null,
-    IReadOnlyList<OutsideModelTold>? Models = null, IReadOnlyList<OutsideUseTold>? Used = null)
+    string State, DateTimeOffset? Until = null, string? Account = null, string? Email = null,
+    IReadOnlyList<OutsideOptionTold>? Options = null, IReadOnlyList<OutsideUseTold>? Used = null)
 {
     public const string Ready = "ready", SignedOut = "signed-out", Spent = "spent", Unreachable = "unreachable", Down = "down";
 }
 
-/// <summary>A model the account may use.</summary>
-public sealed record OutsideModelTold(string Id, string Name);
+/// <summary>One thing an agent lets be set: which of its models answers, or something of that one.</summary>
+/// <param name="Category">The kind of thing, by the Agent Client Protocol: <c>model</c>, <c>thought_level</c>.</param>
+/// <param name="Value">The id of the choice that holds, or <c>true</c> or <c>false</c> for a switch.</param>
+/// <param name="Choices">Empty for a switch.</param>
+public sealed record OutsideOptionTold(string Id, string Name, string Value, string? Category = null, IReadOnlyList<OutsideChoiceTold>? Choices = null);
+
+public sealed record OutsideChoiceTold(string Id, string Name);
 
 /// <param name="Window">A duration as ISO 8601 writes one: <c>PT5H</c>.</param>
 public sealed record OutsideUseTold(string Window, double Percent, DateTimeOffset? Until = null);

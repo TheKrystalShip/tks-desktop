@@ -12,11 +12,14 @@ vi.mock("@thekrystalship/krystal-chat", async (original) => ({
 
 const model = (id, name, state, more = {}) => ({ id, name, bytes: 6.2e9, state, got: 0, recommended: false, unfit: null, failed: null, ...more });
 const MODELS = {
-  first: false, card: { name: "RTX 3060", gigabytes: 12, problem: null }, folder: "D:\\models", free: 9e10, needed: 0,
+  first: false, model: "a", card: { name: "RTX 3060", gigabytes: 12, problem: null }, folder: "D:\\models", free: 9e10, needed: 0,
   list: [model("a", "Alpha", "used", { recommended: true }), model("b", "Beta", "here"), model("c", "Gamma", "absent"), model("d", "Delta", "absent", { unfit: "Needs 24 GB of graphics memory" })],
   hearing: [model("small", "Whisper small", "used", { bytes: 4.88e8, recommended: true }), model("base", "Whisper base", "absent", { bytes: 1.48e8 })],
   turn: [model("smart", "Smart Turn", "used", { bytes: 3.2e7, recommended: true }), model("none", "None, the pause alone", "here", { bytes: 0 })],
-  online: [{ id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null }],
+  online: [{
+    id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null, options: [], disk: 0,
+    look: { colour: [215, 119, 87], ink: [255, 244, 236], rows: ["##.#", "####"], width: 2, height: 3 },
+  }],
   download: { parts: [], running: false, problem: null },
 };
 const TOLD = {
@@ -127,38 +130,55 @@ it("follows what the other page of the app has chosen", async () => {
 const button = (name) => screen.getByRole("button", { name });
 const withModels = (more) => ({ ...TOLD, models: { ...MODELS, ...more } });
 
-it("gets, uses and deletes a model, and offers none that cannot run here", async () => {
+it("changes the model of this computer by one choice, and gets one that is not there", async () => {
   await shown();
   tab("Model");
-  expect(screen.getAllByRole("button", { name: "Download" }).map((b) => b.disabled)).toEqual([false, true]);
-  screen.getByText("6.2 GB, needs 24 GB of graphics memory");
-  fireEvent.click(screen.getAllByRole("button", { name: "Download" })[0]);
-  fireEvent.click(button("Use"));
-  fireEvent.click(button("Delete Beta"));
-  fireEvent.click(button("Use a file"));
-  expect(asked.slice(-4)).toEqual([{ kind: "getModel", id: "c" }, { kind: "model", id: "b" }, { kind: "deleteModel", id: "b" }, { kind: "ownModel" }]);
+  const model = () => screen.getByRole("combobox", { name: "Model of this computer" });
+  expect([...model().options].map((o) => [o.textContent, o.disabled])).toEqual([
+    ["Alpha", false], ["Beta", false], ["Gamma, 6.2 GB", false], ["Delta, 6.2 GB, needs 24 GB of graphics memory", true], ["Use a file", false]]);
+  fireEvent.change(model(), { target: { value: "b" } });
+  fireEvent.change(model(), { target: { value: "c" } });
+  fireEvent.change(model(), { target: { value: "own file" } });
+  expect(asked.slice(-3)).toEqual([{ kind: "model", id: "b" }, { kind: "model", id: "c" }, { kind: "ownModel" }]);
 
   const list = [MODELS.list[0], { ...MODELS.list[1], failed: "Did not start: not enough graphics memory" }, { ...MODELS.list[2], state: "getting", got: 2.4e9 }];
   await tell(withModels({ list, download: { parts: [], running: false, problem: "No connection" } }));
-  screen.getByText("Did not start: not enough graphics memory");
-  screen.getByText(/2\.4 of 6\.2 GB, no connection/);
+  screen.getByText("Beta: did not start: not enough graphics memory");
+  screen.getByText(/2\.4 of 6\.2 GB, Gamma, no connection/);
   fireEvent.click(button("Try again"));
   fireEvent.click(button("Stop downloading Gamma"));
   expect(asked.slice(-2)).toEqual([{ kind: "resume" }, { kind: "stopGetting", id: "c" }]);
 
   await tell(withModels({ list: [{ ...MODELS.list[0], state: "here" }, { ...MODELS.list[1], state: "loading" }] }));
-  expect(button("Use").disabled).toBe(true);
-  expect(button("Loading")).toBeTruthy();
-
-  await tell(withModels({ list: [MODELS.list[0], { ...MODELS.list[1], own: true }] }));
-  expect(screen.queryByRole("button", { name: "Delete Beta" })).toBeNull();
+  expect(model().disabled).toBe(true);
+  expect(button("Use Claude Code").disabled).toBe(true);
+  button("Loading");
 });
 
-it("has another company's agent answer with one press, on the account the person signs in to", async () => {
+it("deletes a model that is not in use, and never a file of the person's own", async () => {
+  await shown(withModels({ list: [MODELS.list[0], MODELS.list[1], model("d:/mine.gguf", "Mine", "here", { own: true })] }));
+  tab("Model");
+  screen.getByText("Alpha, Beta");
+  screen.getByText("12.4 GB");
+  fireEvent.click(button("Delete"));
+  expect((await screen.findByRole("menuitem", { name: /Alpha/ })).getAttribute("aria-disabled") ?? String(screen.getByRole("menuitem", { name: /Alpha/ }).disabled)).toBe("true");
+  expect(screen.queryByRole("menuitem", { name: /Mine/ })).toBeNull();
+  fireEvent.click(screen.getByRole("menuitem", { name: /Beta/ }));
+  expect(asked.at(-1)).toEqual({ kind: "delete", id: "b" });
+});
+
+const OPTIONS = [
+  { id: "model", name: "Model", category: "model", value: "sonnet", choices: [{ id: "sonnet", name: "Sonnet 5.6" }, { id: "opus", name: "Opus 5.6" }] },
+  { id: "effort", name: "Effort", category: "thought_level", value: "medium", choices: [{ id: "medium", name: "Medium" }, { id: "high", name: "High" }] },
+  { id: "quick", name: "Quick", category: null, value: "false", choices: [] },
+];
+
+it("has another company's agent answer with one press, and shows what that one reports", async () => {
   await shown();
   tab("Model");
   const online = (more) => tell(withModels({ list: [{ ...MODELS.list[0], state: more.state === "used" ? "here" : "used" }], online: [{ ...MODELS.online[0], ...more }] }));
   screen.getByText("254 MB. Your words and screenshots go to Anthropic");
+  expect(screen.queryByRole("button", { name: "Claude Code" }), "there is nothing to open yet").toBeNull();
   fireEvent.click(button("Use Claude Code"));
   expect(asked.at(-1)).toEqual({ kind: "answers", id: "claude-code" });
 
@@ -168,24 +188,33 @@ it("has another company's agent answer with one press, on the account the person
   fireEvent.click(button("Stop signing in"));
   expect(asked.slice(-2)).toEqual([{ kind: "signIn", id: "claude-code" }, { kind: "stopGetting", id: "claude-code" }]);
 
-  const standing = {
-    state: "ready", account: "Claude Max", email: "marta@example.com", model: "sonnet", models: [{ id: "sonnet", name: "Sonnet 5.6" }, { id: "opus", name: "Opus 5.6" }],
-    used: [{ window: "PT5H", percent: 11.5, until: "2030-01-01T10:00:00Z" }, { window: "P30D", percent: 1, until: null }],
-  };
-  await online({ state: "used", standing });
+  const standing = { state: "ready", account: "Claude Max", email: "marta@example.com", used: [{ window: "PT5H", percent: 11.5, until: "2030-01-01T10:00:00Z" }, { window: "P30D", percent: 1, until: null }] };
+  await online({ state: "used", standing, options: OPTIONS, disk: 4.95e8 });
   screen.getByText("Claude Max, marta@example.com");
   screen.getByText("12%, until Tuesday");
-  expect(screen.queryByRole("switch", { name: "Think before answering" })).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "Model of Claude Code" }), { target: { value: "opus" } });
-  expect(asked.at(-1)).toEqual({ kind: "onlineModel", id: "opus" });
+  screen.getByText("495 MB");
+  expect(screen.queryByRole("button", { name: "Delete Claude Code" }), "it is in use").toBeNull();
+  expect(screen.queryByRole("switch", { name: "Think before answering" }), "this computer is folded").toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Effort of Claude Code" }), { target: { value: "high" } });
+  fireEvent.click(screen.getByRole("switch", { name: "Quick of Claude Code" }));
+  expect(asked.slice(-2)).toEqual([{ kind: "option", id: "claude-code", option: "effort", value: "high" }, { kind: "option", id: "claude-code", option: "quick", value: "true" }]);
+
+  fireEvent.click(button("This computer"));
+  screen.getByText("Sonnet 5.6", { selector: "span" });
+  expect(screen.queryByRole("combobox", { name: "Effort of Claude Code" }), "one is open at a time").toBeNull();
+  fireEvent.click(button("Use This computer"));
+  expect(asked.at(-1)).toEqual({ kind: "local" });
 
   await online({ state: "used", standing: { state: "signed-out" } });
   screen.getByText("Not signed in");
   fireEvent.click(button("Sign in"));
   expect(asked.at(-1)).toEqual({ kind: "signIn", id: "claude-code" });
 
-  await online({ state: "here", failed: "Did not start: its program does not start" });
+  await online({ state: "here", options: OPTIONS, disk: 4.95e8, failed: "Did not start: its program does not start" });
   screen.getByText("Did not start: its program does not start");
+  fireEvent.click(button("Claude Code"));
+  fireEvent.click(button("Delete Claude Code"));
+  expect(asked.at(-1)).toEqual({ kind: "delete", id: "claude-code" });
 });
 
 it("keeps whether it thinks first, which the voice page reads", async () => {

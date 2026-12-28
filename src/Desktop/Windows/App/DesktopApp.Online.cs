@@ -32,6 +32,15 @@ internal sealed partial class DesktopApp
             return;
         }
 
+        _bubble.Look(agent.Colour, AvatarOf(agent));
+    }
+
+    private readonly Dictionary<string, Avatar?> _avatars = [];
+
+    private Avatar? AvatarOf(OnlineAgent agent)
+    {
+        if (_avatars.TryGetValue(agent.Id, out var known))
+            return known;
         Avatar? avatar = null;
         try
         {
@@ -42,7 +51,16 @@ internal sealed partial class DesktopApp
             Log($"The avatar of {agent.Name} is not shown: {ex.Message}");
         }
 
-        _bubble.Look(agent.Colour, avatar);
+        return _avatars[agent.Id] = avatar;
+    }
+
+    private LookTold LookOf(OnlineAgent agent)
+    {
+        var (r, g, b) = agent.Colour;
+        if (AvatarOf(agent) is not { } avatar)
+            return new LookTold([r, g, b]);
+        var ink = avatar.Ink;
+        return new LookTold([r, g, b], [ink.R, ink.G, ink.B], avatar.At(AvatarPose.Rests, 0, still: true).Rows, avatar.Cell.Width, avatar.Cell.Height);
     }
 
     // ---- how it stands --------------------------------------------------------------------------
@@ -62,6 +80,26 @@ internal sealed partial class DesktopApp
         }
     }
 
+    // What it lets be set is kept, to be chosen from while it does not answer.
+    private void Stands(OutsideTold? told)
+    {
+        _outside = told ?? _outside;
+        if (_selection.Agent is { } agent && told?.Options is { Count: > 0 } options)
+            Remember(_remembered.With(agent.Id, _remembered.Agent(agent.Id) with { Options = options }));
+    }
+
+    // It starts anew with it when it answers, and else begins with it.
+    private void SetOption(OnlineAgent agent, string option, string value)
+    {
+        if (_next is not null)
+            return;
+        var kept = _remembered.Agent(agent.Id);
+        var set = new Dictionary<string, string>(kept.Set ?? new Dictionary<string, string>()) { [option] = value };
+        Remember(_remembered.With(agent.Id, kept with { Set = set }));
+        if (_selection.Agent == agent)
+            Change(_selection with { Set = set }, agent.Id);
+    }
+
     private async Task ReadOutsideAsync()
     {
         if (_selection.Agent is not { } agent || !_up)
@@ -71,7 +109,7 @@ internal sealed partial class DesktopApp
         {
             if (_selection.Agent != agent)
                 return;
-            _outside = told ?? _outside;
+            Stands(told);
             TellSettings();
         });
     }
@@ -82,7 +120,7 @@ internal sealed partial class DesktopApp
         var told = _selection.Agent is null ? null : await StandsAsync().ConfigureAwait(false);
         _window.Do(() =>
         {
-            _outside = told ?? _outside;
+            Stands(told);
             var why = Cannot.Of(_selection, told, DateTimeOffset.Now);
             if (why is not null)
                 Log("voice: " + why.Words);
@@ -100,7 +138,7 @@ internal sealed partial class DesktopApp
                 SignIn(agent);
                 break;
             case PageAct.Local:
-                Change(_selection with { Online = null }, _selection.Model);
+                AnswerHere();
                 break;
             case PageAct.Settings:
                 OpenSettings();
@@ -196,7 +234,7 @@ internal sealed partial class DesktopApp
     private void SignedIn(OnlineAgent agent)
     {
         _entering = null;
-        Change(_selection with { Online = agent.Id }, agent.Id, anew: true);
+        Change(_selection with { Online = agent.Id, Set = _remembered.Agent(agent.Id).Set }, agent.Id, anew: true);
     }
 
     private void StopSigningIn()

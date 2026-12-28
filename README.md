@@ -50,12 +50,13 @@ It needs:
 | Gemma 4 E2B | 4.4 GB | 6 GB | |
 | Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
 
-**Another model** is picked in the settings. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
+**Who answers** is picked in the settings, under *Model*: this computer, or Claude Code. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+
+**Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
 
-**Claude Code in place of the model** is picked in the same place, under *Online*. One press gets it (254 MB), opens the person's browser to sign in to their own account with Anthropic, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble is
-orange then, the settings show how much of the account is used, and one of its models can be picked. What is said and the pictures of the screen go to Anthropic; the sound of the voice stays on the computer. When it cannot answer it says why, and a card under the bubble has what can be
-done about it. The model of the computer is ended meanwhile and gives the graphics card its memory back. *Use* beside it brings it back.
+**Claude Code in place of the model:** one press gets it (254 MB), opens the person's browser to sign in to their own account with Anthropic, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble is orange then, and the settings show its models, its effort and how much of the
+account is used. What is said and the pictures of the screen go to Anthropic; the sound of the voice stays on the computer. When it cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics card its memory back.
 
 ### Where things are
 

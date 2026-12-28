@@ -11,13 +11,14 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "speechMemory", on } | { kind: "speechThreads" | "speechRate", number }   the speech daemon starts again with it
 //                { kind: "addProgram", program? }          one that is open, by its file's name; without it the person picks a file
 //                { kind: "removeProgram", program }
-//                { kind: "model", id }                     another language model: on the first start the one to get, later the one to run
+//                { kind: "model", id }                     another language model of this computer: got first where it is not there, and loaded once this computer answers
 //                { kind: "hearing" | "turn", id }          another speech model, got first where it is not there; "none" of `turn` is the pause alone
 //                { kind: "ownModel" | "ownHearing" | "ownTurn" }   the person picks a file of their own
-//                { kind: "getModel" | "stopGetting" | "deleteModel", id }
+//                { kind: "stopGetting" | "delete", id }    a model, or an agent
+//                { kind: "local" }                         this computer answers
 //                { kind: "answers", id }                   another company's agent: got first, then signed in to in the browser, then it answers
 //                { kind: "signIn", id }                    the person's browser opens at its maker's page, again when it did before
-//                { kind: "onlineModel", id }               another of its models
+//                { kind: "option", id, option, value }     something the agent `id` lets be set, by its own ids
 //                { kind: "folder" }                        the first start: the person picks where the models stand
 //                { kind: "download" }                      the first start: gets what is missing
 //                { kind: "pause" | "resume" }              the downloads
@@ -42,9 +43,15 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {string | null} until when there is something to use again
  * @property {string | null} account
  * @property {string | null} email
- * @property {string | null} model
- * @property {{ id: string, name: string }[] | null} models
  * @property {{ window: string, percent: number, until: string | null }[] | null} used
+ */
+/**
+ * @typedef {object} Option one thing an agent lets be set, in its own words
+ * @property {string} id
+ * @property {string} name
+ * @property {string | null} category `model`, `thought_level` or another word
+ * @property {string} value the id of the choice that holds, or "true" or "false" for a switch
+ * @property {{ id: string, name: string }[] | null} choices none for a switch
  */
 /**
  * @typedef {object} OnlineAgent another company's agent, which may answer in place of the language model
@@ -56,6 +63,9 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {number} got
  * @property {string | null} failed
  * @property {Standing | null} standing
+ * @property {Option[]} options what it lets be set
+ * @property {number} disk what it takes of the disk
+ * @property {{ colour: number[], ink?: number[] | null, rows?: string[] | null, width: number, height: number }} look the bubble while it answers, and who sits in it
  */
 /**
  * @typedef {object} Models
@@ -64,6 +74,7 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {string} folder
  * @property {number | null} free the bytes free on that disk
  * @property {number} needed the bytes still to be got for what is chosen
+ * @property {string} model the language model of this computer that answers, or is to when it is gone back to
  * @property {Model[]} list
  * @property {Model[]} hearing
  * @property {Model[]} turn

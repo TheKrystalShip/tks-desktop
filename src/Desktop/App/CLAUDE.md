@@ -23,7 +23,8 @@ These are the app's parts that can be tested on any system. What runs them is in
 - **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
 - **`Release` is the one that was tried,** and its archive is unpacked like llama.cpp's: another release is got by every installation that uses it on its next start, before anything else starts. A new release is tried first for what `../tks-assistant/src/Harness.Outside/CLAUDE.md` lists.
 - **`Selection.Model` stays what it was while `Online` is set:** it is what is gone back to. Ask `Selection.Agent` first whether it is the one that answers.
-- **How the agent stands is the harness's to say** (`OutsideTold`, `GET /outside`), and its words for the person are written twice: `Cannot.Of` for the card and the voice, `trouble` in `voice/src/settings/Models.jsx` for the settings.
+- **What an agent lets be set is what it says itself** (`OutsideOptionTold`), and no option is named here. It says so only while it answers, so the last of it is kept (`AgentKept`), with what the person chose. The harness passes over a choice the agent has not.
+- **How the agent stands is the harness's to say** (`OutsideTold`, `GET /outside`), and its words for the person are written twice: `Cannot.Of` for the card and the voice, `cannot` in `voice/src/settings/Answers.jsx` for the settings.
 
 ## The programs it starts
 

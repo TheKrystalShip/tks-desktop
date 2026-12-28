@@ -297,7 +297,7 @@ public sealed class ModelsTests : IDisposable
     public async Task Another_company_s_agent_answers_with_its_programs_and_no_language_model_is_needed()
     {
         var claude = Catalog.Online[0];
-        var here = Here with { Online = claude.Id, OnlineModel = "opus" };
+        var here = Here with { Online = claude.Id, Set = new Dictionary<string, string> { ["model"] = "opus", ["effort"] = "high" } };
         here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine", "claude-code");
 
         var watched = new Watched(_remote);
@@ -305,16 +305,20 @@ public sealed class ModelsTests : IDisposable
         await watched.Until(s => s is { Running: false, Parts.Count: 1 });
         watched.Downloads.Standing.Problem.Should().BeNull();
         here.Has(claude).Should().BeTrue();
+        here.Size(claude).Should().BeGreaterThan(0);
         File.WriteAllText(Path.Combine(_folder, "outside", claude.Id, "tks-release.txt"), "0.1");
         here.Has(claude).Should().BeFalse("an earlier release is got anew");
 
         var plan = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "");
         plan.Programs.Select(p => p.Name).Should().Equal("harness", "front", "voice");
-        (plan.Environment["Harness__Outside__Vendor"], plan.Environment["Harness__Outside__Model"]).Should().Be(("claude-code", "opus"));
+        (plan.Environment["Harness__Outside__Vendor"], plan.Environment["Harness__Outside__Options__model"], plan.Environment["Harness__Outside__Options__effort"]).Should().Be(("claude-code", "opus", "high"));
         plan.Environment["Harness__Outside__Program"].Should().Be(Path.Combine(_folder, "outside", claude.Id, claude.Program));
         StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here, "key", "").Environment.Keys.Should().NotContain(k => k.StartsWith("Harness__Outside"));
 
-        Selection.Of(here.In(new Remembered()), Card, "elsewhere").Should().Be(here);
+        var file = Path.Combine(_folder, "app.json");
+        here.In(new Remembered()).With(claude.Id, new AgentKept(here.Set)).Write(file);
+        Selection.Of(Remembered.Read(file), Card, "elsewhere").Should().BeEquivalentTo(here);
+        File.Delete(file);
         File.WriteAllText(Path.Combine(_folder, "mine.txt"), "x");
         Selection.DeleteAll(_folder);
         Directory.Exists(Path.Combine(_folder, "outside")).Should().BeFalse();
@@ -333,8 +337,24 @@ public sealed class ModelsTests : IDisposable
         (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
         var answers = Told(with, outside: new OutsideTold("ready", Account: "Claude Max"));
         (answers.List[0].State, answers.Online[0].State, answers.Online[0].Standing!.Account).Should().Be(("absent", "used", "Claude Max"));
+        answers.Model.Should().Be("gemma-4-12b", "it is what is gone back to");
         var back = Told(with, Here);
         (back.List[0].State, back.Online[0].State).Should().Be(("loading", "absent"));
+    }
+
+    [Fact]
+    public void What_an_agent_lets_be_set_is_shown_as_it_says_and_as_it_was_kept_while_it_does_not_answer()
+    {
+        OutsideOptionTold Model(string value) => new("model", "Model", value, "model", [new("a", "A"), new("b", "B")]);
+        var kept = new AgentKept(new Dictionary<string, string> { ["model"] = "b", ["gone"] = "x" }, [Model("a"), new("quick", "Quick", "false")]);
+        OnlineTold Told(Selection chosen, OutsideTold? outside = null) =>
+            ModelsTold.Of(false, Card, chosen, null, null, DownloadStanding.None, 5, 0, outside: outside, kept: _ => kept).Online.Single();
+
+        Told(Here).Options.Select(o => o.Id + "=" + o.Value).Should().Equal("model=b", "quick=false");
+        var answers = Told(Here with { Online = "claude-code" }, new OutsideTold("ready", Options: [Model("a")]));
+        answers.Options.Select(o => o.Id + "=" + o.Value).Should().Equal("model=a");
+        answers.Standing!.Options.Should().BeNull("they are told once");
+        answers.Look.Colour.Should().Equal(0xD7, 0x77, 0x57);
     }
 
     [Fact]

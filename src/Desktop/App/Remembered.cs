@@ -15,11 +15,16 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Hearing">The same.</param>
 /// <param name="Turn">The same.</param>
 /// <param name="Online">The same.</param>
-/// <param name="OnlineModel">The same.</param>
+/// <param name="Agents">What is kept of each agent that answered, by its id.</param>
 public sealed record Remembered(
     IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null,
-    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null, string? Online = null, string? OnlineModel = null)
+    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null, string? Online = null, IReadOnlyDictionary<string, AgentKept>? Agents = null)
 {
+    /// <summary>What is kept of an agent, which is nothing before it answered.</summary>
+    public AgentKept Agent(string id) => Agents?.GetValueOrDefault(id) ?? new AgentKept();
+
+    public Remembered With(string id, AgentKept agent) => this with { Agents = new Dictionary<string, AgentKept>(Agents ?? new Dictionary<string, AgentKept>()) { [id] = agent } };
+
     /// <summary>What was kept, or nothing when there is no file or it does not read.</summary>
     public static Remembered Read(string file)
     {
@@ -44,4 +49,13 @@ public sealed record Remembered(
 
     /// <summary>A colour as the bubble takes it; null for what is none.</summary>
     public static (byte R, byte G, byte B)? Colour(IReadOnlyList<byte>? accent) => accent is [var r, var g, var b] ? (r, g, b) : null;
+}
+
+/// <summary>What is kept of another company's agent.</summary>
+/// <param name="Set">What the person chose of what it lets be set, by its own ids.</param>
+/// <param name="Options">What it let be set when it answered last: it is asked while it runs alone, and can be chosen from while it does not.</param>
+public sealed record AgentKept(IReadOnlyDictionary<string, string>? Set = null, IReadOnlyList<OutsideOptionTold>? Options = null)
+{
+    /// <summary>The options, with what was chosen since in them.</summary>
+    public IReadOnlyList<OutsideOptionTold> Chosen => [.. (Options ?? []).Select(o => Set?.GetValueOrDefault(o.Id) is { } value ? o with { Value = value } : o)];
 }

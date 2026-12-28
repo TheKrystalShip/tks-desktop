@@ -6,7 +6,8 @@ using TheKrystalShip.Desktop.Tools;
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>What the settings page asks of the app (<c>voice/src/settings/appSettings.js</c>); the kind says which of the rest is there.</summary>
-public sealed record FromSettings(string Kind, int Number = 0, bool On = false, string? Program = null, string? Id = null);
+public sealed record FromSettings(string Kind, int Number = 0, bool On = false, string? Program = null, string? Id = null,
+    string? Option = null, string? Value = null);
 
 /// <summary>A monitor as the person picks one.</summary>
 public sealed record MonitorChoice(int Number, int Width, int Height);
@@ -35,13 +36,14 @@ public sealed record ToSettings(
 /// <param name="Folder">Where they stand.</param>
 /// <param name="Free">The bytes free on that disk; null when it does not say.</param>
 /// <param name="Needed">The bytes still to be got for what is chosen.</param>
+/// <param name="Model">The language model of this computer that answers, or is to when it is gone back to.</param>
 /// <param name="List">The language models.</param>
 /// <param name="Hearing">What hears.</param>
 /// <param name="Turn">What tells that the person has finished.</param>
 /// <param name="Online">Who may answer in place of the language model.</param>
 /// <param name="Download">How the downloads stand.</param>
 public sealed record ModelsTold(
-    bool First, CardTold? Card, string Folder, long? Free, long Needed, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
+    bool First, CardTold? Card, string Folder, long? Free, long Needed, string Model, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
     IReadOnlyList<OnlineTold> Online, DownloadStanding Download)
 {
     public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing";
@@ -52,9 +54,11 @@ public sealed record ModelsTold(
     /// <param name="memory">The bytes of the computer's memory that are free.</param>
     /// <param name="entering">The agent that is to answer and is asked whether somebody is signed in to it, or waited for until somebody is.</param>
     /// <param name="outside">How the agent that answers stands.</param>
+    /// <param name="kept">What is kept of an agent, by its id.</param>
+    /// <param name="look">How an agent looks.</param>
     public static ModelsTold Of(
         bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory,
-        (string Id, bool Waits)? entering = null, OutsideTold? outside = null)
+        (string Id, bool Waits)? entering = null, OutsideTold? outside = null, Func<string, AgentKept>? kept = null, Func<OnlineAgent, LookTold>? look = null)
     {
         ModelTold Told(string id, string name, long bytes, bool here, bool recommended, string mine, string? changing, string? problem)
         {
@@ -79,12 +83,15 @@ public sealed record ModelsTold(
                 : chosen.Online == agent.Id && next is null ? Used
                 : entering is { } at && at.Id == agent.Id ? at.Waits ? Signing : Loading
                 : part is not null ? Getting : chosen.Has(agent) ? Here : Absent;
-            return new(agent.Id, agent.Name, agent.Goes, Part.Of(agent).Bytes, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, chosen.Online == agent.Id ? outside : null);
+            var answers = chosen.Online == agent.Id ? outside : null;
+            return new(
+                agent.Id, agent.Name, agent.Goes, Part.Of(agent).Bytes, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, answers is null ? null : answers with { Options = null },
+                answers?.Options is { Count: > 0 } now ? now : kept?.Invoke(agent.Id).Chosen ?? [], chosen.Size(agent), look?.Invoke(agent) ?? new LookTold([agent.Colour.R, agent.Colour.G, agent.Colour.B]));
         }
 
         var recommended = Catalog.For(card);
         return new(
-            first, card is null ? null : new CardTold(card.Name, card.Gigabytes, card.Problem), chosen.Folder, free, chosen.Missing().Sum(p => p.Bytes),
+            first, card is null ? null : new CardTold(card.Name, card.Gigabytes, card.Problem), chosen.Folder, free, chosen.Missing().Sum(p => p.Bytes), chosen.Model,
             With(Catalog.Models.Select(m => Told(m.Id, m.Name, m.Bytes, chosen.Has(m), m == recommended, Answers(chosen), Other(Answers), Unfit(m, card, memory))), Answers(chosen), Other(Answers), chosen.Model),
             With(Catalog.Hearing.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
             [.. With(Catalog.Turn.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Turn, Other(s => s.Turn), null)), chosen.Turn, Other(s => s.Turn)),
@@ -120,7 +127,16 @@ public sealed record ModelTold(string Id, string Name, long Bytes, string State,
 /// <param name="State">One of <see cref="ModelsTold"/>'s.</param>
 /// <param name="Failed">Why it did not start when it was tried last.</param>
 /// <param name="Standing">How it stands while it answers; null until that is known.</param>
-public sealed record OnlineTold(string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing);
+/// <param name="Options">What it lets be set. While it does not answer, what it said when it did.</param>
+/// <param name="Disk">What it takes of the disk; 0 while it is not there.</param>
+public sealed record OnlineTold(
+    string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing, IReadOnlyList<OutsideOptionTold> Options, long Disk, LookTold Look);
+
+/// <summary>The bubble while an agent answers, for the page to draw small.</summary>
+/// <param name="Rows">Who sits in it, at rest (<see cref="Bubble.Avatar"/>); null where nobody does.</param>
+/// <param name="Width">One square of the rows, in the box of the bubble.</param>
+/// <param name="Height">The same.</param>
+public sealed record LookTold(IReadOnlyList<byte> Colour, IReadOnlyList<byte>? Ink = null, IReadOnlyList<string>? Rows = null, double Width = 0, double Height = 0);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(FromSettings))]

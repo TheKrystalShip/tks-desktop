@@ -6,8 +6,8 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Hearing">The same of <see cref="Catalog.Hearing"/>.</param>
 /// <param name="Turn">The same of <see cref="Catalog.Turn"/>, or <see cref="None"/>.</param>
 /// <param name="Online">Who answers in place of <paramref name="Model"/>, one of <see cref="Catalog.Online"/> by its id; null while the model does.</param>
-/// <param name="OnlineModel">Which of its models, by its own name for it; null for the one the harness takes.</param>
-public sealed record Selection(string Folder, string Model, string Hearing, string Turn, string? Online = null, string? OnlineModel = null)
+/// <param name="Set">What was chosen of what that one lets be set, by its own ids; null for what it takes by itself.</param>
+public sealed record Selection(string Folder, string Model, string Hearing, string Turn, string? Online = null, IReadOnlyDictionary<string, string>? Set = null)
 {
     /// <summary>No model tells that the person has finished: their pause alone does.</summary>
     public const string None = "none";
@@ -21,9 +21,9 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>What was chosen, and what is recommended where nothing was.</summary>
     public static Selection Of(Remembered chosen, GraphicsCard? card, string folder) => new(
         chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.Hearing[0].Id, chosen.Turn ?? Catalog.Turn[0].Id,
-        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.OnlineModel);
+        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.Online is { } online ? chosen.Agent(online).Set : null);
 
-    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online, OnlineModel = OnlineModel };
+    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online };
 
     public string At(RemoteFile file) => Path.Combine(Folder, file.Folder, file.Name);
 
@@ -46,6 +46,18 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         return !File.Exists(release) || File.ReadAllText(release).Trim() == unpacked.Release;
     }
 
+    /// <summary>What an agent takes of the disk; 0 while it is not there.</summary>
+    public long Size(OnlineAgent agent) =>
+        new DirectoryInfo(Path.Combine(Folder, Part.Of(agent).Into!.Folder)) is { Exists: true } at ? at.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
+
+    /// <summary>Deletes an agent's programs, where the app put them.</summary>
+    public void Delete(OnlineAgent agent)
+    {
+        var at = Path.Combine(Folder, Part.Of(agent).Into!.Folder);
+        if (Directory.Exists(at) && Made(at))
+            Directory.Delete(at, recursive: true);
+    }
+
     /// <summary>A program of an agent's.</summary>
     public string At(OnlineAgent agent, string program) => Path.Combine(Folder, Part.Of(agent).Into!.Folder, program);
 
@@ -59,7 +71,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public IReadOnlyList<Part> Missing()
     {
         var parts = new List<Part>();
-        foreach (var speech in new[] { Catalog.Voice, Known(Catalog.Turn, Turn), Known(Catalog.Hearing, Hearing) })
+        foreach (var speech in new[] { Catalog.Voice, Find(Catalog.Turn, Turn), Find(Catalog.Hearing, Hearing) })
             if (speech is not null && !Has(speech.File))
                 parts.Add(Part.Of(speech));
         if (!HasEngine)
@@ -69,7 +81,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             if (!Has(agent))
                 parts.Add(Part.Of(agent));
         }
-        else if (Set is { } set && !Has(set))
+        else if (Known is { } set && !Has(set))
         {
             parts.Add(Part.Of(set));
         }
@@ -81,24 +93,24 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public OnlineAgent? Agent => Catalog.Online.FirstOrDefault(a => a.Id == Online);
 
     /// <summary>Whether the language model is there to be gone back to.</summary>
-    public bool HasModel => Set is { } set ? Has(set) : File.Exists(Model);
+    public bool HasModel => Known is { } set ? Has(set) : File.Exists(Model);
 
     /// <summary>What people call the language model.</summary>
-    public string ModelName => Set?.Name ?? Path.GetFileNameWithoutExtension(Model);
+    public string ModelName => Known?.Name ?? Path.GetFileNameWithoutExtension(Model);
 
     /// <summary>The language model as the app knows it; null for a file of the person's own.</summary>
-    public ModelSet? Set => Catalog.Models.FirstOrDefault(m => m.Id == Model);
+    public ModelSet? Known => Catalog.Models.FirstOrDefault(m => m.Id == Model);
 
     /// <summary>A model of a list, by its id; null for a file of the person's own and for none.</summary>
-    public static SpeechModel? Known(IReadOnlyList<SpeechModel> list, string id) => list.FirstOrDefault(m => m.Id == id);
+    public static SpeechModel? Find(IReadOnlyList<SpeechModel> list, string id) => list.FirstOrDefault(m => m.Id == id);
 
     /// <summary>The settings with these models in them.</summary>
     public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings)
     {
         var with = new Dictionary<string, string>(settings, StringComparer.Ordinal)
         {
-            ["Speech__ModelPath"] = Known(Catalog.Hearing, Hearing) is { } hearing ? At(hearing.File) : Hearing,
-            ["Speech__TurnModelPath"] = Turn == None ? "" : Known(Catalog.Turn, Turn) is { } turn ? At(turn.File) : Turn,
+            ["Speech__ModelPath"] = Find(Catalog.Hearing, Hearing) is { } hearing ? At(hearing.File) : Hearing,
+            ["Speech__TurnModelPath"] = Turn == None ? "" : Find(Catalog.Turn, Turn) is { } turn ? At(turn.File) : Turn,
             ["Speech__SpeechModelPath"] = At(Catalog.Voice.File),
         };
         if (Agent is { } agent)
@@ -106,10 +118,11 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             with["Harness__Outside__Vendor"] = agent.Id;
             with["Harness__Outside__Program"] = At(agent, agent.Program);
             with["Harness__Outside__Runtime"] = At(agent, agent.Runtime);
-            with["Harness__Outside__Model"] = OnlineModel ?? "";
+            foreach (var (id, value) in Set ?? new Dictionary<string, string>())
+                with["Harness__Outside__Options__" + id] = value;
         }
 
-        if (Set is { } set)
+        if (Known is { } set)
         {
             with["LLAMA_ARG_MODEL"] = At(set.Model);
             with["LLAMA_ARG_MMPROJ"] = At(set.Pictures);

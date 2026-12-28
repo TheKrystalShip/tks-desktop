@@ -5,7 +5,8 @@ import {
 import { AssistantMemory, chatAudio } from "@thekrystalship/krystal-chat";
 import { choices, choose } from "../choices.js";
 import { First } from "./First.jsx";
-import { ModelTab, SpeechModels } from "./Models.jsx";
+import { Answers } from "./Answers.jsx";
+import { SpeechModels } from "./Models.jsx";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
 import "./settings.css";
 
@@ -177,7 +178,7 @@ export function Settings({ app, client }) {
         <Tab value="about" icon="info">About</Tab>
       </TabList>
       <TabPanel value="general"><General app={app} told={told} /></TabPanel>
-      <TabPanel value="model"><ModelTab app={app} models={told.models} /></TabPanel>
+      <TabPanel value="model"><Answers app={app} models={told.models} /></TabPanel>
       <TabPanel value="speech"><Speech app={app} told={told} client={client} /></TabPanel>
       <TabPanel value="theme"><ThemePicker /></TabPanel>
       <TabPanel value="programs"><Programs app={app} told={told} /></TabPanel>

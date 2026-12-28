@@ -131,8 +131,11 @@ internal sealed partial class DesktopApp
             case "signIn" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
                 SignIn(agent);
                 return true;
-            case "onlineModel" when _selection.Agent is not null:
-                Change(_selection with { OnlineModel = id }, _selection.Agent.Id);
+            case "option" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && asked is { Option: { } option, Value: { } value }:
+                SetOption(agent, option, value);
+                return true;
+            case "local":
+                AnswerHere();
                 return true;
             case "stopGetting" when _entering?.Id == id:
                 StopSigningIn();
@@ -141,18 +144,20 @@ internal sealed partial class DesktopApp
                 _selection = _selection with { Model = id };
                 return true;
             case "model":
-                if (Catalog.Models.All(m => m.Id != id) || _selection.Has(Catalog.Models.First(m => m.Id == id)))
-                    Change(_selection with { Model = id, Online = null }, id);
-                return true;
-            case "getModel" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model:
-                Get(Part.Of(model));
+                ChooseModel(id);
                 return true;
             case "stopGetting":
                 GiveUp(id);
                 return true;
-            case "deleteModel" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && (id != _selection.Model || _selection.Agent is not null) && id != _next?.Model:
-                foreach (var file in model.Files)
-                    File.Delete(_selection.At(file));
+            case "delete" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && _selection.Agent != agent && _next?.Agent != agent && _entering is null:
+                Try(() => _selection.Delete(agent));
+                return true;
+            case "delete" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && (id != _selection.Model || _selection.Agent is not null) && id != _next?.Model:
+                Try(() =>
+                {
+                    foreach (var file in model.Files)
+                        File.Delete(_selection.At(file));
+                });
                 return true;
             case "ownModel":
                 if (PersonChoices.Pick(window, "Use a model of your own", "Models", "*.gguf") is { } own)
@@ -160,7 +165,7 @@ internal sealed partial class DesktopApp
                     if (Selection.Refused(own) is { } refused)
                         Tell(refused + ".");
                     else
-                        Change(_selection with { Model = own, Online = null }, own);
+                        ChooseModel(own);
                 }
 
                 return true;
@@ -196,11 +201,54 @@ internal sealed partial class DesktopApp
         }
     }
 
+    // A file that is held open by something else stays, and the page shows that it does.
+    private static void Try(Action delete)
+    {
+        try
+        {
+            delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log("Not deleted: " + ex.Message);
+        }
+    }
+
+    // The model of this computer: got where it is not there. While another company's agent answers it is only noted, and loaded once it is gone back to.
+    private void ChooseModel(string id)
+    {
+        if (_next is not null)
+            return;
+        if (Catalog.Models.FirstOrDefault(m => m.Id == id) is { } known && !_selection.Has(known))
+        {
+            Get(Part.Of(known), () => ChooseModel(id));
+            return;
+        }
+
+        if (_selection.Agent is null)
+        {
+            Change(_selection with { Model = id }, id);
+            return;
+        }
+
+        _selection = _selection with { Model = id };
+        Remember(_selection.In(_remembered));
+    }
+
+    // This computer answers again, with the model that was chosen for it.
+    private void AnswerHere()
+    {
+        if (_selection.Known is { } known && !_selection.Has(known))
+            Get(Part.Of(known), AnswerHere);
+        else
+            Change(_selection with { Online = null, Set = null }, _selection.Model);
+    }
+
     private void ChooseSpeech(IReadOnlyList<SpeechModel> list, string id, Func<string, Selection> chosen)
     {
         if (_first)
             _selection = chosen(id);
-        else if (Selection.Known(list, id) is { } known && !_selection.Has(known.File))
+        else if (Selection.Find(list, id) is { } known && !_selection.Has(known.File))
             Get(Part.Of(known), () => Change(chosen(id), id));
         else
             Change(chosen(id), id);
@@ -215,7 +263,7 @@ internal sealed partial class DesktopApp
         Log($"The models change: {next.Online ?? next.Model}, {next.Hearing}, {next.Turn}");
         (_next, _failed) = (next, null);
         var before = _selection;
-        var language = anew || (next.Online, next.OnlineModel) != (before.Online, before.OnlineModel) || (next.Agent is null && next.Model != before.Model);
+        var language = anew || next.Online != before.Online || next.Set != before.Set || (next.Agent is null && next.Model != before.Model);
         string[] programs = !language ? [StackPlan.VoiceName]
             : before.Agent is null && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : [StackPlan.HarnessName];
         string[] watched = language && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : programs;
@@ -267,7 +315,7 @@ internal sealed partial class DesktopApp
                 if (why is null)
                 {
                     _selection = next;
-                    _outside = outside;
+                    Stands(outside);
                     Remember(next.In(_remembered));
                     Log("The models changed");
                     if (language)
@@ -314,5 +362,5 @@ internal sealed partial class DesktopApp
     }
 
     private ModelsTold Models() => ModelsTold.Of(
-        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside);
+        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf);
 }

@@ -17,6 +17,8 @@ public sealed class AvatarFrame(Avatar of, IReadOnlyList<string> rows, double se
 {
     private const int Samples = 4;
 
+    public IReadOnlyList<string> Rows => rows;
+
     public double Seconds => seconds;
 
     public (byte R, byte G, byte B) Ink => of.Ink;
