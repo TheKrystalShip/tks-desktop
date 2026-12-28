@@ -59,6 +59,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 10.0.x }
+      # The machine has newer ones as well, and without this the newest builds.
+      - name: Build with .NET 10
+        run: |
+          echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' >global.json
+          dotnet --version | tee /dev/stderr | grep -q '^10\.'
       - uses: actions/setup-node@v7
         with: { node-version: 24, registry-url: 'https://npm.pkg.github.com', scope: '@thekrystalship' }
 
@@ -156,18 +161,17 @@ jobs:
         if: env.SIGNED == 'true'
         with: { name: setup, path: setup-signed, compression-level: 0, retention-days: 7 }
 
-      # Installed, looked at and removed on the machine that built it: a setup program that does not install goes nowhere.
+      # Installed, run and removed on the machine that built it: a setup program that does not work goes nowhere.
       - name: Try it
         shell: pwsh
         run: |
           $setup = (Get-ChildItem ($env:SIGNED -eq 'true' ? 'setup-signed' : 'setup') -Filter *.exe).FullName
           if ($env:SIGNED -eq 'true' -and $env:GITHUB_REF -like 'refs/tags/*' -and (Get-AuthenticodeSignature $setup).Status -ne 'Valid') { throw 'The setup program is not signed as it should be' }
           $done = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER'
-          $at = "$env:LOCALAPPDATA\Programs\TKS Assistant"
           if ($done.ExitCode) { throw "The setup ended with $($done.ExitCode)" }
-          $version = (Get-Item "$at\tks-desktop.exe").VersionInfo.ProductVersion
-          if ($version -ne '${{ steps.version.outputs.version }}') { throw "It installed $version" }
-          foreach ($file in 'harness\tks-assistant.exe', 'front\tks-assistant-front.exe', 'voice\tks-voice.exe', 'voice-page\settings.html', 'LICENSE', 'NOTICES.txt') { if (-not (Test-Path "$at\$file")) { throw "$file is missing" } }
+          $at = "$env:LOCALAPPDATA\Programs\TKS Assistant"
+          powershell -NoProfile -ExecutionPolicy Bypass -File tks-desktop\scripts\try-installed.ps1 '${{ steps.version.outputs.version }}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$at\unins000.exe" -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
           foreach ($i in 1..30) { if (Test-Path "$at\tks-desktop.exe") { Start-Sleep 1 } }
           if (Test-Path "$at\tks-desktop.exe") { throw 'The uninstaller left the program' }

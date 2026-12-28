@@ -39,7 +39,7 @@ A setup program without GitHub is `scripts/installer.sh <folder>` after `bundle.
 4. Approve the two signing requests in [SignPath](https://app.signpath.io) as they come: the programs first, then the setup program that holds them. The build waits for each for two and a half hours. While SignPath is not set up there is nothing to approve, and the release
    says that it is not signed.
 
-`.github/workflows/release.yml` does the rest: it runs the tests, builds the programs (`scripts/publish.sh`) and puts them together (`scripts/bundle.sh`), makes the setup program, installs and removes it once, and publishes it with its digest on the
+`.github/workflows/release.yml` does the rest: it runs the tests, builds the programs (`scripts/publish.sh`) and puts them together (`scripts/bundle.sh`), makes the setup program, installs it, has the installed app load its speech models and say that it hears and speaks (`scripts/try-installed.ps1`), removes it, and publishes it with its digest on the
 [releases page](https://github.com/TheKrystalShip/tks-desktop/releases).
 
 **To try the build without a release,** start it by hand: `gh workflow run release -R TheKrystalShip/tks-desktop`. The setup program is then an artifact of the run, `setup`. It uses the commits that stand in `parts.env`.
@@ -49,6 +49,7 @@ A setup program without GitHub is `scripts/installer.sh <folder>` after `bundle.
 ## What the build stands on
 
 - **The organization's packages** (NuGet and npm) are read with the run's own token. A new one has to let this repository read it, on the package's page under *Manage Actions access*, when the build is told `403`.
+- **.NET 10 builds it,** as here. GitHub's machine has newer ones, which leave libraries out of `tks-voice` with a warning alone, so the workflow names the version and a warning ends the build.
 - **Inno Setup** is the version in `deploy/windows/tools.env`, held against its digest there and here.
 - **`NOTICES.txt`** is written by `scripts/notices.py` out of the packages themselves. A new package that names no licence stops the build: read its licence, and put what it says into the script.
 - **Signing** is switched on by the variable `SIGNPATH_ORGANIZATION_ID` of this repository. Without it the build is the same and nothing is signed.
