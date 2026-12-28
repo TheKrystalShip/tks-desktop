@@ -59,7 +59,7 @@ for whisper.cpp, or a Smart Turn model with the input of version 3. When one doe
 
 | | Account | From version | What the app gets | Colour |
 |---|---|---|---|---|
-| [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic | 2.1.316 | 46 MB | orange |
+| [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic | 2.1.327 | 46 MB | orange |
 | [Codex](https://learn.chatgpt.com/docs/codex/cli) | OpenAI | 0.180.0 | 42 MB | violet |
 | [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), its command line program | Google | 1.6.2 | nothing | blue |
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1
+
+- **Claude Code has to be 2.1.327 or newer,** which is what joins it to the app asks for. An older one was taken, signed in to and shown as in use, with no models to pick and no answer to anything.
+- When something is to be had again is told by the hour for the next day, and not as "until Tuesday" shortly before midnight.
+- One that starts and opens no conversation is not taken: the one before answers on, and the settings say so. It takes a harness from 25.2.0.
+
 ## 0.28.0
 
 - **Claude Code, Codex and Antigravity are installed by the person, from their makers,** and keep themselves up to date. The app looks for them, and what is not there has *Install*, which opens its maker's page. Coming back to the settings looks again. A version older than the ones that were tried says so.

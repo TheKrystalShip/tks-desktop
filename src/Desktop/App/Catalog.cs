@@ -58,7 +58,7 @@ public sealed record Adapter(string Release, IReadOnlyList<RemoteFile> Files, st
 /// <summary>A program the person installs.</summary>
 /// <param name="Name">Its file, without the ending.</param>
 /// <param name="Page">Where its maker says how it is installed and updated.</param>
-/// <param name="Oldest">The oldest version that was tried. A newer one is taken as it is.</param>
+/// <param name="Oldest">The oldest version that was tried, and none before the one its adapter asks for (<c>minimumClaudeCodeVersion</c>, <c>minimumCodexVersion</c> in the package.json). A newer one is taken as it is.</param>
 /// <param name="Places">Where its installers put it, with variables of the system in them. It is looked for there first, and then in the search path.</param>
 public sealed record MakersProgram(string Name, string Page, Version Oldest, IReadOnlyList<string> Places);
 
@@ -129,7 +129,7 @@ public static class Catalog
     public static IReadOnlyList<OnlineAgent> Online { get; } =
     [
         new("claude-code", "Claude Code", "Anthropic",
-            new("claude", "https://code.claude.com/docs/en/setup", new(2, 1, 316),
+            new("claude", "https://code.claude.com/docs/en/setup", new(2, 1, 327),
             [
                 @"%USERPROFILE%\.local\bin\claude.exe", @"%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe", @"%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe",
             ]),

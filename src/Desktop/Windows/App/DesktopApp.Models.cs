@@ -317,6 +317,8 @@ internal sealed partial class DesktopApp
             var outside = why is null && next.Agent is not null ? await StandsAsync().ConfigureAwait(false) : null;
             if (why is null && next.Agent is not null && outside is null or { State: OutsideTold.Down })
                 why = "its program does not start";
+            if (why is null && outside is { State: OutsideTold.Refused })
+                why = "the logs say more";
             stack.Ended -= Note;
             _window.Do(() =>
             {

@@ -433,6 +433,7 @@ public sealed class ModelsTests : IDisposable
         Cannot.Of(with, there, new OutsideTold("spent", now.AddHours(3).ToUniversalTime()), now)!.Words.Should().Be("Claude Code has nothing left to use until 21:00");
         Cannot.Of(with, there, new OutsideTold("spent", now.AddDays(3)), now)!.Words.Should().Be("Claude Code has nothing left to use until Thursday 18:00");
 
+        Cannot.Of(with, there, new OutsideTold("refused"), now)!.Words.Should().Be("Claude Code does not work, the logs say more");
         var gone = Cannot.Of(with, Installed.Not, new OutsideTold("down"), now)!;
         (gone.Words, gone.Acts[0]).Should().Be(("Claude Code is not installed", new PageAct("install", "Install")));
 

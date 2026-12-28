@@ -210,6 +210,11 @@ it("has another company's agent answer with one press, and shows what that one r
   fireEvent.click(screen.getByRole("switch", { name: "Quick of Claude Code" }));
   expect(asked.slice(-2)).toEqual([{ kind: "option", id: "claude-code", option: "effort", value: "high" }, { kind: "option", id: "claude-code", option: "quick", value: "true" }]);
 
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1, 22, 30) });
+  await online({ state: "used", standing: { ...standing, used: [{ window: "PT5H", percent: 2, until: new Date(2030, 0, 2, 3, 10).toISOString() }] }, options: OPTIONS });
+  screen.getByText("2%, until 03:10");
+  vi.useRealTimers();
+
   fireEvent.click(button("This computer"));
   screen.getByText("Sonnet 5.6", { selector: "span" });
   expect(screen.queryByRole("combobox", { name: "Effort of Claude Code" }), "one is open at a time").toBeNull();

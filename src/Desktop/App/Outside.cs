@@ -9,7 +9,7 @@ public sealed record OutsideTold(
     string State, DateTimeOffset? Until = null, string? Account = null, string? Email = null,
     IReadOnlyList<OutsideOptionTold>? Options = null, IReadOnlyList<OutsideUseTold>? Used = null)
 {
-    public const string Ready = "ready", SignedOut = "signed-out", Spent = "spent", Unreachable = "unreachable", Down = "down";
+    public const string Ready = "ready", SignedOut = "signed-out", Spent = "spent", Unreachable = "unreachable", Down = "down", Refused = "refused";
 }
 
 /// <summary>One thing an agent lets be set: which of its models answers, or something of that one.</summary>
@@ -46,6 +46,7 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
             OutsideTold.Spent => "has nothing left to use" + (told.Until is { } until ? " until " + When(until.ToOffset(now.Offset), now) : ""),
             OutsideTold.Unreachable => "cannot be reached",
             OutsideTold.Down => "does not start",
+            OutsideTold.Refused => "does not work, the logs say more",
             _ => null,
         };
         // The model it goes back to is one that is there: getting one is a matter of the settings.

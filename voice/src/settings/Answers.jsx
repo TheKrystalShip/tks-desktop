@@ -39,10 +39,10 @@ const Mark = ({ look }) => (
   </svg>
 );
 
-/** The hour of today, or the day it is on. @param {string} at */
+/** The hour, or the day for what is not within the next one. @param {string} at */
 const when = (at) => {
   const then = new Date(at);
-  return then.toDateString() === new Date().toDateString() ? then.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : then.toLocaleDateString("en", { weekday: "long" });
+  return then.getTime() - Date.now() < 24 * 60 * 60 * 1000 ? then.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : then.toLocaleDateString("en", { weekday: "long" });
 };
 
 /** Why it cannot answer; null when it can. @param {import("./appSettings.js").Standing | null} standing */
@@ -52,6 +52,7 @@ const cannot = (standing) => {
     case "spent": return `Nothing left to use${standing.until ? ` until ${when(standing.until)}` : ""}`;
     case "unreachable": return "Cannot be reached";
     case "down": return "Its program does not start";
+    case "refused": return "Does not work, the logs say more";
     default: return null;
   }
 };
