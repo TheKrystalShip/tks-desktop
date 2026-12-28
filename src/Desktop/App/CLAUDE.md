@@ -4,13 +4,19 @@ These are the app's parts that can be tested on any system. What runs them is in
 
 ## Settings
 
-- **A setting that is a path within the app's folder is named in `SettingsFile.Paths`.** One that is not is handed on as it is
-  written, and each program then looks for it from its own folder, where `Stack` starts it.
-- **What `StackPlan.For` sets wins over `settings.env`,** without a word. It is for what joins the programs together. What a
-  person may choose belongs in `deploy/windows/settings.env.example`, and what they may tune while the app runs in `SpeechTuning`: their choice
-  in the settings window wins over `settings.env`.
+- **Four things decide a variable, each over the one before:** `SettingsFile.Defaults`, the person's `settings.env`, their models (`Selection`) and tuning (`SpeechTuning`), and what `StackPlan.For` sets to join the programs together. None of it says
+  that it won.
+- **A path in `settings.env` is whole.** Each program is started in its own folder and looks for any other from there.
 - **The model server's port is given once, as `LLAMA_ARG_PORT`.** `StackPlan` makes the harness's `Llm__Endpoint` and the app's own
   question from it, and passes over an `Llm__Endpoint` in `settings.env`. The front's port is no setting: `StackPlan.Front`.
+
+## The models
+
+- **A file in `Catalog` is one that was tried:** its address names a revision or a release, and its size and digest are held against what comes. An address without a revision breaks every new installation on the day its publisher changes the file.
+- **`EngineRelease` is the llama.cpp the app is tried with.** A new one is a new release, two digests and maybe `EngineDriver`, and every installation gets it on its next start. Try it on Windows with a card first. A folder of llama.cpp without
+  `tks-release.txt` is the person's own and is never replaced.
+- **`ModelSet.Card` is measured:** the model server's peak with this app's settings and two pictures, with the recogniser (0.84 GB) and Windows beside it. The 12B takes 8.8 GB, the E4B 5.4, the E2B 3.6. A larger context or step moves all of them.
+- **What is missing decides whether it is the first start** (`Selection.Missing`). A new kind of file belongs there, or the app starts without it and waits for four minutes.
 
 ## The programs it starts
 

@@ -8,7 +8,7 @@ using TheKrystalShip.Desktop.App;
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
-/// The programs the app runs, for exactly as long as it does. Each is started again when it ends, its output goes to
+/// The programs the app runs, from <see cref="Start"/> on and for exactly as long as it does. Each is started again when it ends, its output goes to
 /// <c>logs\&lt;name&gt;.log</c> (the run before is kept as <c>.log.1</c>), and Windows ends every one of them with this process, however it ends.
 /// </summary>
 /// <remarks>
@@ -18,29 +18,45 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal sealed class Stack : IDisposable
 {
-    private readonly StackPlan _plan;
     private readonly string _logs;
     private readonly nint _job;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Process> _running = [];
     private readonly HashSet<string> _asked = [];
-    private volatile IReadOnlyDictionary<string, string> _environment;
+    private readonly HashSet<string> _kept = [];
+    private volatile IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
     private readonly CancellationTokenSource _ending = new();
 
-    /// <exception cref="FileNotFoundException">A program is not there.</exception>
-    public Stack(StackPlan plan, string logs)
-    {
-        (_plan, _logs, _environment) = (plan, logs, plan.Environment);
-        if (plan.Programs.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
-            throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
+    /// <summary>Told when a program ended that nobody asked to, from any thread.</summary>
+    public event Action<string>? Ended;
 
+    public Stack(string logs)
+    {
+        _logs = logs;
         const uint killOnClose = 0x2000, silentBreakaway = 0x1000;
         const int extendedLimits = 9;
         _job = AppNative.CreateJobObjectW(0, 0);
         var limits = new AppNative.JobLimits { Flags = killOnClose | silentBreakaway };
         if (_job == 0 || AppNative.SetInformationJobObject(_job, extendedLimits, limits, (uint)Marshal.SizeOf<AppNative.JobLimits>()) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
-        foreach (var program in plan.Programs)
+    }
+
+    /// <summary>Starts the programs that do not run yet, or those of them that are named.</summary>
+    /// <param name="plan">What they are, which from now on is what runs.</param>
+    /// <exception cref="FileNotFoundException">A program is not there.</exception>
+    public void Start(StackPlan plan, params string[] names)
+    {
+        StackProgram[] wanted;
+        lock (_gate)
+        {
+            _environment = plan.Environment;
+            wanted = [.. plan.Programs.Where(p => (names.Length == 0 || names.Contains(p.Name)) && !_kept.Contains(p.Name))];
+            if (wanted.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
+                throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
+            _kept.UnionWith(wanted.Select(p => p.Name));
+        }
+
+        foreach (var program in wanted)
             _ = Task.Run(() => KeepAsync(program));
     }
 
@@ -69,6 +85,7 @@ internal sealed class Stack : IDisposable
                     continue;
             }
 
+            Ended?.Invoke(program.Name);
             var wait = retry.After(clock.Elapsed);
             Say($"{program.Name} is started again in {wait.TotalSeconds:0} s");
             await Task.Delay(wait, _ending.Token).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
@@ -123,17 +140,20 @@ internal sealed class Stack : IDisposable
         return process.ExitCode;
     }
 
-    /// <summary>Starts one program again at once, with another environment.</summary>
-    public void Restart(string name, IReadOnlyDictionary<string, string> environment)
+    /// <summary>Starts programs again at once, with another environment.</summary>
+    public void Restart(IReadOnlyDictionary<string, string> environment, params string[] names)
     {
         lock (_gate)
         {
             _environment = environment;
-            // One that is between two starts takes the new environment with the next.
-            if (!_running.TryGetValue(name, out var process))
-                return;
-            _asked.Add(name);
-            End(process);
+            foreach (var name in names)
+            {
+                // One that is between two starts takes the new environment with the next.
+                if (!_running.TryGetValue(name, out var process))
+                    continue;
+                _asked.Add(name);
+                End(process);
+            }
         }
     }
 

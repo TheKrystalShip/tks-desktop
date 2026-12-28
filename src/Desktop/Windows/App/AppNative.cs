@@ -79,6 +79,7 @@ internal static unsafe partial class AppNative
     [LibraryImport("kernel32")] public static partial int TerminateJobObject(nint job, uint code);
 
     [LibraryImport("ole32")] public static partial int CoInitializeEx(nint reserved, uint kind);
+    [LibraryImport("ole32")] public static partial int CoCreateInstance(in Guid type, nint outer, uint where, in Guid asked, out nint made);
 
     [LibraryImport("WebView2Loader", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int CreateCoreWebView2EnvironmentWithOptions(string? browser, string userData, nint options, nint created);

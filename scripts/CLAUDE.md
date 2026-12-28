@@ -12,4 +12,4 @@
   version restored here once.
 - **`previous` on the computer holds one version.** Each deploy deletes the one before, so after two in a row the version that
   worked is gone.
-- **`deploy.sh` never changes `settings.env` on the computer:** `deploy/windows/CLAUDE.md`.
+- **`installer.sh` packs `<folder>/app` as it finds it.** Build all parts anew before it, or the setup program holds an older one.

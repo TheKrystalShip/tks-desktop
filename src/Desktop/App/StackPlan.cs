@@ -3,11 +3,14 @@ namespace TheKrystalShip.Desktop.App;
 /// <summary>A program the app runs: its file, what it is started with, and the name its log goes by.</summary>
 public sealed record StackProgram(string Name, string File, string Arguments = "");
 
-/// <summary>Everything the app starts, and the environment they share. All of it stands in the app's own folder.</summary>
+/// <summary>Everything the app starts, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
 public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDictionary<string, string> Environment)
 {
     /// <summary>Where the front answers, which is the voice page's own address.</summary>
     public const string Front = "http://127.0.0.1:8083";
+
+    /// <summary>The programs' names.</summary>
+    public const string ModelServerName = "model-server", HarnessName = "harness", FrontName = "front", VoiceName = "voice";
 
     private const string PortVariable = "LLAMA_ARG_PORT";
 
@@ -17,25 +20,35 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <summary>The argument that makes this program the agent the harness starts, and not the app.</summary>
     public const string AgentRole = "agent";
 
+    /// <summary>The argument with which the app deletes what it got into the folder of the models, and ends: its uninstaller's, when the person wants them gone.</summary>
+    public const string RemoveRole = "remove-models";
+
+    /// <summary>Where the model server's key is kept.</summary>
+    public static string KeyFile(string kept) => Path.Combine(kept, "model-server.key");
+
     // The model server's flags that are no setting: those of tks-assistant's deploy/model-server/tks-model-server.service.
     private const string ModelFlags =
         "--jinja -r \"</s>\" -ngl 999 --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 2048 -ub 1280 "
         + "--spec-draft-n-ubatch 512 --cache-ram 0 --ctx-checkpoints 0 --context-shift --keep 4 --no-ui";
 
     /// <param name="folder">The app's folder.</param>
+    /// <param name="kept">The folder of what the app writes.</param>
     /// <param name="self">The app's own file, which is the agent's too.</param>
     /// <param name="settings">What <see cref="SettingsFile"/> read.</param>
-    /// <param name="keyFile">The file of the model server's key, and the key: any page open in a browser on this computer could use a server without one.</param>
+    /// <param name="models">The models, which win over the settings.</param>
+    /// <param name="key">The model server's key, which <see cref="KeyFile"/> holds: any page open in a browser on this computer could use a server without one.</param>
     /// <param name="path">The search path this process has.</param>
-    public static StackPlan For(string folder, string self, IReadOnlyDictionary<string, string> settings, (string File, string Key) keyFile, string path)
+    public static StackPlan For(string folder, string kept, string self, IReadOnlyDictionary<string, string> settings, Selection models, string key, string path)
     {
         string At(params string[] parts) => Path.Combine([folder, .. parts]);
-        var environment = new Dictionary<string, string>(settings, StringComparer.Ordinal)
+        var engine = Path.Combine(models.Folder, Selection.EngineFolder);
+        var environment = new Dictionary<string, string>(models.In(settings), StringComparer.Ordinal)
         {
             // Whisper's CUDA build loads the libraries that stand beside llama.cpp's server.
-            ["PATH"] = At("llama.cpp") + Path.PathSeparator + path,
-            ["LLAMA_ARG_API_KEY_FILE"] = keyFile.File,
-            ["Llm__LlamaCpp__ApiKey"] = keyFile.Key,
+            ["PATH"] = engine + Path.PathSeparator + path,
+            ["LLAMA_ARG_API_KEY_FILE"] = KeyFile(kept),
+            ["Llm__LlamaCpp__ApiKey"] = key,
+            ["Speech__SocketPath"] = Path.Combine(kept, "run", "voice.sock"),
             ["Assistant__Agents__desktop__Name"] = "This computer",
             ["Assistant__Agents__desktop__Command"] = self,
             ["Assistant__Agents__desktop__Arguments__0"] = AgentRole,
@@ -47,14 +60,13 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Front__Agents__desktop__Origin"] = Front,
         };
         // One setting says where the model server is, to it and to the harness.
-        environment.TryAdd(PortVariable, "8081");
         environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
         return new StackPlan(
             [
-                new("model-server", At("llama.cpp", "llama-server.exe"), ModelFlags),
-                new("harness", At("harness", "tks-assistant.exe")),
-                new("front", At("front", "tks-assistant-front.exe")),
-                new("voice", At("voice", "tks-voice.exe")),
+                new(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags),
+                new(HarnessName, At("harness", "tks-assistant.exe")),
+                new(FrontName, At("front", "tks-assistant-front.exe")),
+                new(VoiceName, At("voice", "tks-voice.exe")),
             ],
             environment);
     }

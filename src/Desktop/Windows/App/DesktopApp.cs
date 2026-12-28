@@ -19,12 +19,13 @@ namespace TheKrystalShip.Desktop.Windows.App;
 /// Closing it ends everything it started.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed class DesktopApp : IDisposable
+internal sealed partial class DesktopApp : IDisposable
 {
     private const string Title = "TKS Assistant";
 
     private static readonly string Kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant");
     private static readonly string RememberedFile = Path.Combine(Kept, "app.json");
+    private static readonly string Logs = Path.Combine(Kept, "logs");
 
     private static readonly Lock LogGate = new();
     private static StreamWriter? s_log;
@@ -42,7 +43,7 @@ internal sealed class DesktopApp : IDisposable
     private Stack? _stack;
     private WebView? _voice;
     private SettingsWindow? _settings;
-    private string _model = "", _modelServer = "";
+    private string _modelServer = "";
     private IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
     private bool _up;
     private bool _restarting;
@@ -67,12 +68,12 @@ internal sealed class DesktopApp : IDisposable
             AppNative.CoInitializeEx(0, singleThreaded);
             try
             {
-                var logs = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "logs")).FullName;
-                s_log = new StreamWriter(new FileStream(Path.Combine(logs, "app.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+                Directory.CreateDirectory(Logs);
+                s_log = new StreamWriter(new FileStream(Path.Combine(Logs, "app.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
                 // What the app shares with the agent reports there, and nobody sees a console here.
                 Console.SetError(new ErrorLog());
                 using var app = new DesktopApp();
-                app.Start(logs);
+                app.Start();
                 AppWindow.Run();
             }
             catch (Exception ex)
@@ -86,6 +87,14 @@ internal sealed class DesktopApp : IDisposable
         thread.Start();
         thread.Join();
         return code;
+    }
+
+    /// <summary>Deletes the models the app got, for the uninstaller.</summary>
+    public static int RemoveModels()
+    {
+        if (Remembered.Read(RememberedFile).Folder is { } folder)
+            Selection.DeleteAll(folder);
+        return 0;
     }
 
     public static void Log(string line)
@@ -115,29 +124,46 @@ internal sealed class DesktopApp : IDisposable
             over => _window.Do(() => Say(ToPage.Point(over))),
             (on, right, x, y) => _window.Do(() => Pressed(on, right, x, y)));
         _window.Menu = Menu;
+        _downloads = new Downloads(new Fetch(Remote), DownloadsChanged);
+        _remembered = Standing(_remembered);
+        _selection = Selection.Of(_remembered, _card, Hardware.ModelsFolder());
         // The agent hears the stop by itself and cuts what it does. Here the voice falls silent, and the bubble leaves for a moment: it was heard.
         _stop = new EmergencyStop(TimeProvider.System, () => { });
         _stop.Pulled += () => _window.Do(Hush);
         _keyboard = new KeyboardWatch(_stop);
     }
 
-    private void Start(string logs)
+    private void Start()
     {
+        var settingsFile = Path.Combine(Kept, SettingsFile.FileName);
+        if (File.Exists(settingsFile))
+            _settingsRead = SettingsFile.Read(File.ReadLines(settingsFile));
+        if (IsUpAsync(StackPlan.Front + "/health").GetAwaiter().GetResult())
+            throw new InvalidOperationException("An assistant is already running on this computer, started some other way. Stop it first.");
+        Directory.CreateDirectory(Path.Combine(Kept, "run"));
+        _key = Key();
+        _stack = new Stack(Logs);
+        _first = _selection.Missing().Count > 0;
         Pose();
         _ = StandAsync(_ending.Token);
+        if (_first)
+        {
+            _stack.Start(Plan(_selection), StackPlan.FrontName);
+            _ = OpenFirstAsync(_ending.Token);
+        }
+        else
+        {
+            Begin();
+        }
+    }
 
-        var settingsFile = Path.Combine(_folder, SettingsFile.FileName);
-        if (!File.Exists(settingsFile))
-            throw new FileNotFoundException($"{SettingsFile.FileName} is missing beside the app: copy {SettingsFile.FileName}.example.");
-        if (IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, _ => true).GetAwaiter().GetResult())
-            throw new InvalidOperationException("An assistant is already running on this computer, started some other way. Stop it first.");
-        Directory.CreateDirectory(Path.Combine(_folder, "run"));
-        var plan = StackPlan.For(
-            _folder, Environment.ProcessPath!, SettingsFile.Read(File.ReadLines(settingsFile), _folder), Key(), Environment.GetEnvironmentVariable("PATH") ?? "");
-        _model = Path.GetFileNameWithoutExtension(plan.Environment.GetValueOrDefault("LLAMA_ARG_MODEL", "").Replace('\\', '/'));
+    // Everything is there: the assistant's programs start.
+    private void Begin()
+    {
+        var plan = Plan(_selection);
         _environment = plan.Environment;
-        _stack = new Stack(plan with { Environment = Speech.In(_environment) }, logs);
         _modelServer = plan.ModelServer;
+        _stack!.Start(plan with { Environment = Speech.In(_environment) });
         _ = OpenWhenReadyAsync(_ending.Token);
     }
 
@@ -148,7 +174,7 @@ internal sealed class DesktopApp : IDisposable
         {
             try
             {
-                if (!_away)
+                if (!_away && !_first)
                 {
                     var on = _remembered.On(_desktop.Monitors());
                     _bubble.Show(on);
@@ -188,12 +214,12 @@ internal sealed class DesktopApp : IDisposable
 
     private volatile bool _away;
 
-    private (string File, string Key) Key()
+    private static string Key()
     {
-        var file = Path.Combine(_folder, "model-server.key");
+        var file = StackPlan.KeyFile(Kept);
         if (!File.Exists(file))
             File.WriteAllText(file, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)));
-        return (file, File.ReadAllText(file).Trim());
+        return File.ReadAllText(file).Trim();
     }
 
     // The page opens once the model has loaded, the harness holds the agent and the speech daemon hears.
@@ -222,7 +248,7 @@ internal sealed class DesktopApp : IDisposable
             {
                 _window.Do(() =>
                 {
-                    Tell($"The assistant has not come up in four minutes. What happened is in {Path.Combine(_folder, "logs")}.");
+                    Tell($"The assistant has not come up in four minutes. What happened is in {Logs}.");
                     AppWindow.Quit();
                 });
                 return;
@@ -349,7 +375,7 @@ internal sealed class DesktopApp : IDisposable
     private void Menu()
     {
         // The settings are a page of the front's, which is there once everything is up.
-        switch (_window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up), ("", true), ("Close " + Title, true)))
+        switch (_window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up || _first), ("", true), ("Close " + Title, true)))
         {
             case 0:
                 Mute(!_muted);
@@ -375,7 +401,7 @@ internal sealed class DesktopApp : IDisposable
             return;
         }
 
-        _settings = new SettingsWindow(_remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _window.Do(CloseSettings));
+        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
     }
 
     private void CloseSettings()
@@ -389,6 +415,12 @@ internal sealed class DesktopApp : IDisposable
     {
         if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
             return;
+        if (AskedOfModels(asked, window.Handle))
+        {
+            TellSettings();
+            return;
+        }
+
         switch (asked.Kind)
         {
             case "open":
@@ -422,7 +454,7 @@ internal sealed class DesktopApp : IDisposable
                 Choices().Without(asked.Program ?? "").Write(ChoicesFile);
                 break;
             case "openLogs":
-                Programs.Start(Path.Combine(_folder, "logs"));
+                Programs.Start(Logs);
                 return;
             case "openMicrophone":
                 Programs.Start("ms-settings:privacy-microphone");
@@ -465,14 +497,16 @@ internal sealed class DesktopApp : IDisposable
 
     private void TellSettings()
     {
+        if (_settings is not { } window)
+            return;
         var chosen = Choices();
         var monitors = _desktop.Monitors();
         var told = new ToSettings(
-            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _model,
+            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Set?.Name ?? Path.GetFileNameWithoutExtension(_selection.Model),
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
-            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting);
-        _settings?.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models());
+        window.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
 
     private bool HasTerminals()
@@ -504,28 +538,30 @@ internal sealed class DesktopApp : IDisposable
         if (Speech == before || _stack is not { } stack)
             return;
         Log($"The speech daemon starts again: {Speech}");
-        stack.Restart("voice", Speech.In(_environment));
-        _ = LoadAsync(Speech);
+        stack.Restart(Speech.In(_environment), StackPlan.VoiceName);
+        _ = LoadedAsync();
+    }
 
-        async Task LoadAsync(SpeechTuning tuned)
+    // The daemon loads its models before the person needs them. It is asked until it has, unless something was changed again meanwhile.
+    private async Task LoadedAsync()
+    {
+        var (tuned, patience) = (Speech, DateTime.UtcNow.AddMinutes(1));
+        while (tuned == Speech && DateTime.UtcNow < patience && !await IsLoadedAsync().ConfigureAwait(false))
+            await Task.Delay(500, _ending.Token).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsLoadedAsync()
+    {
+        try
         {
-            // Asked until it is there, unless something was changed again meanwhile. What the daemon has not heard is asked again.
-            for (var tries = 0; tries < 20 && tuned == Speech; tries++)
-            {
-                await Task.Delay(500, _ending.Token).ConfigureAwait(false);
-                try
-                {
-                    using var asked = await _http.PostAsync(StackPlan.Front + "/speech/wake", null, _ending.Token).ConfigureAwait(false);
-                }
-                catch (HttpRequestException)
-                {
-                    // The front is not there either, and whoever listens next wakes the daemon.
-                }
-
-                if (await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Loaded == true).ConfigureAwait(false))
-                    return;
-            }
+            using var asked = await _http.PostAsync(StackPlan.Front + "/speech/wake", null, _ending.Token).ConfigureAwait(false);
         }
+        catch (HttpRequestException)
+        {
+            // The front is not there either, and whoever listens next wakes the daemon.
+        }
+
+        return await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s is { Loaded: true, Hear: true }).ConfigureAwait(false);
     }
 
     // The page stays and finds the assistant again by itself, as after any end of the harness.
@@ -556,6 +592,7 @@ internal sealed class DesktopApp : IDisposable
     {
         Log("Closing");
         _ending.Cancel();
+        _downloads.Pause();
         _away = true;
         _bubble.Hide();
         _mouse.Dispose();

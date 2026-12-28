@@ -10,9 +10,17 @@ vi.mock("@thekrystalship/krystal-chat", async (original) => ({
   openMicrophone: (_pcm, meter) => { if (refused) return Promise.reject(refused); meter(() => 0.5); return Promise.resolve(() => {}); },
 }));
 
+const model = (id, name, state, more = {}) => ({ id, name, bytes: 6.2e9, state, got: 0, recommended: false, unfit: null, failed: null, ...more });
+const MODELS = {
+  first: false, card: { name: "RTX 3060", gigabytes: 12, problem: null }, folder: "D:\\models", free: 9e10, needed: 0,
+  list: [model("a", "Alpha", "used", { recommended: true }), model("b", "Beta", "here"), model("c", "Gamma", "absent"), model("d", "Delta", "absent", { unfit: "Needs 24 GB of graphics memory" })],
+  hearing: [model("small", "Whisper small", "used", { bytes: 4.88e8, recommended: true }), model("base", "Whisper base", "absent", { bytes: 1.48e8 })],
+  turn: [model("smart", "Smart Turn", "used", { bytes: 3.2e7, recommended: true }), model("none", "None, the pause alone", "here", { bytes: 0 })],
+  download: { parts: [], running: false, problem: null },
+};
 const TOLD = {
   kind: "settings", version: "1.2.3", model: "gemma", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1,
-  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false,
+  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS,
 };
 let asked;
 let tell;
@@ -37,7 +45,7 @@ beforeEach(() => {
       { kind: "audiooutput", deviceId: "h", label: "Headphones" }],
   } }));
 });
-afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000 }); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000, think: false }); vi.unstubAllGlobals(); });
 
 it("offers each microphone once, with the one of Windows first, and keeps what is chosen", async () => {
   await shown();
@@ -110,7 +118,83 @@ it("follows what the other page of the app has chosen", async () => {
   followChoices();
   window.localStorage.setItem("tks-desktop:choices", JSON.stringify({ words: false }));
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "tks-desktop:choices" })); });
-  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000 });
+  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000, think: false });
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "krystal:theme", newValue: "nord" })); });
   expect(document.documentElement.dataset.theme).toBe("nord");
+});
+
+const button = (name) => screen.getByRole("button", { name });
+const withModels = (more) => ({ ...TOLD, models: { ...MODELS, ...more } });
+
+it("gets, uses and deletes a model, and offers none that cannot run here", async () => {
+  await shown();
+  tab("Model");
+  expect(screen.getAllByRole("button", { name: "Download" }).map((b) => b.disabled)).toEqual([false, true]);
+  screen.getByText("6.2 GB, needs 24 GB of graphics memory");
+  fireEvent.click(screen.getAllByRole("button", { name: "Download" })[0]);
+  fireEvent.click(button("Use"));
+  fireEvent.click(button("Delete Beta"));
+  fireEvent.click(button("Use a file"));
+  expect(asked.slice(-4)).toEqual([{ kind: "getModel", id: "c" }, { kind: "model", id: "b" }, { kind: "deleteModel", id: "b" }, { kind: "ownModel" }]);
+
+  const list = [MODELS.list[0], { ...MODELS.list[1], failed: "Did not start: not enough graphics memory" }, { ...MODELS.list[2], state: "getting", got: 2.4e9 }];
+  await tell(withModels({ list, download: { parts: [], running: false, problem: "No connection" } }));
+  screen.getByText("Did not start: not enough graphics memory");
+  screen.getByText(/2\.4 of 6\.2 GB, no connection/);
+  fireEvent.click(button("Try again"));
+  fireEvent.click(button("Stop downloading Gamma"));
+  expect(asked.slice(-2)).toEqual([{ kind: "resume" }, { kind: "stopGetting", id: "c" }]);
+
+  await tell(withModels({ list: [{ ...MODELS.list[0], state: "here" }, { ...MODELS.list[1], state: "loading" }] }));
+  expect(button("Use").disabled).toBe(true);
+  expect(button("Loading")).toBeTruthy();
+});
+
+it("keeps whether it thinks first, which the voice page reads", async () => {
+  await shown();
+  tab("Model");
+  fireEvent.click(screen.getByRole("switch", { name: "Think before answering" }));
+  expect(choices.getState().think).toBe(true);
+});
+
+it("gives a speech job to another model, or to none", async () => {
+  await shown();
+  tab("Speech");
+  screen.getByText("Whisper small, recommended");
+  fireEvent.click(button("Change: Understands what I say"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Whisper base, 148 MB" }));
+  expect(asked).toContainEqual({ kind: "hearing", id: "base" });
+  fireEvent.click(button("Change: Hears that I have finished"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "None, the pause alone" }));
+  expect(asked).toContainEqual({ kind: "turn", id: "none" });
+});
+
+it("asks on the first start for one choice, and then shows the wait", async () => {
+  const first = { first: true, needed: 8.8e9 };
+  await shown(withModels(first));
+  expect(screen.queryByRole("tab")).toBeNull();
+  screen.getByText("8.8 GB in all");
+  fireEvent.click(screen.getByRole("radio", { name: /Gamma/ }));
+  fireEvent.click(button("Download"));
+  expect(asked.slice(-2)).toEqual([{ kind: "model", id: "c" }, { kind: "download" }]);
+
+  await tell(withModels({ ...first, free: 6e9 }));
+  screen.getByText("6.0 GB free, 8.8 GB needed");
+  expect(button("Download").disabled).toBe(true);
+
+  const parts = [{ id: "engine", name: "NVIDIA support", bytes: 6e8, got: 6e8, done: true }, { id: "a", name: "Alpha", bytes: 7.6e9, got: 3.1e9, done: false }];
+  await tell(withModels({ ...first, download: { parts, running: true, problem: null } }));
+  screen.getByText(/3\.1 of 7\.6 GB/);
+  fireEvent.click(button("Pause"));
+  await tell(withModels({ ...first, download: { parts, running: false, problem: null } }));
+  fireEvent.click(button("Resume"));
+  await tell(withModels({ ...first, download: { parts, running: false, problem: "No connection" } }));
+  fireEvent.click(button("Try again"));
+  expect(asked.slice(-3)).toEqual([{ kind: "pause" }, { kind: "resume" }, { kind: "resume" }]);
+});
+
+it("says on the first start why this computer will not do", async () => {
+  await shown(withModels({ first: true, needed: 8.8e9, card: { name: "Radeon", gigabytes: 16, problem: "An NVIDIA card is needed" } }));
+  screen.getByText("An NVIDIA card is needed");
+  expect(button("Download").disabled).toBe(true);
 });

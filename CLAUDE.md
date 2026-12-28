@@ -16,7 +16,7 @@ scripts/presence-golden.sh                    # the bubble's expected states, fr
 ```
 
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
-it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/deploy.sh` install the app (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
+it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/installer.sh` make the setup program of it (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model and judges what is left on the machine; `--prove` in place of the folder holds its checks against machines where the tasks
 are and are not done, with no model (`tools/trial/README.md`). **What came of every run is in `tools/trial/RESULTS.md`: a "before" that stands there is not run again.**
 
@@ -37,9 +37,9 @@ Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout
 
-- `src/Desktop/App`: the app's parts that no system owns: its settings file, what it starts and with what, the messages of its two pages.
+- `src/Desktop/App`: the app's parts that no system owns: its settings, what it starts and with what, the models it can get (`Catalog`) and how (`Downloads`), the messages of its two pages.
 - `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
-- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page is in `voice/src/settings`, and its design is row 17. A change to how a session behaves is
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is rows 17 and 18. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.

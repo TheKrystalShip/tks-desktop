@@ -11,49 +11,43 @@ public class AppTests
 {
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "app");
 
-    [Fact]
-    public void Settings_are_the_lines_that_set_something_and_a_model_of_the_app_s_folder_is_made_whole()
-    {
-        var read = SettingsFile.Read(["# the model", "", "LLAMA_ARG_MODEL=models/gemma.gguf", " LLAMA_ARG_PORT = 8081 ", "Speech__GpuSocketPath=", "Llm__Endpoint=http://127.0.0.1:8081/?a=b"], Folder);
+    private static readonly Selection Models = new(Path.Combine(Folder, "files"), "gemma-4-12b", "whisper-small", "smart-turn");
 
-        read.Should().Equal(new Dictionary<string, string>
+    [Fact]
+    public void Settings_are_the_app_s_own_and_over_them_the_lines_that_set_something()
+    {
+        var read = SettingsFile.Read(["# the window", "", "LLAMA_ARG_CTX_SIZE=65536", " LLAMA_ARG_PORT = 9000 ", "Speech__UseGpu=", "Search__Address=http://127.0.0.1:8081/?a=b"]);
+
+        read.Should().Equal(new Dictionary<string, string>(SettingsFile.Defaults)
         {
-            ["LLAMA_ARG_MODEL"] = Path.Combine(Folder, "models/gemma.gguf"),
-            ["LLAMA_ARG_PORT"] = "8081",
-            ["Speech__GpuSocketPath"] = "",
-            ["Llm__Endpoint"] = "http://127.0.0.1:8081/?a=b",
+            ["LLAMA_ARG_CTX_SIZE"] = "65536", ["LLAMA_ARG_PORT"] = "9000", ["Speech__UseGpu"] = "", ["Search__Address"] = "http://127.0.0.1:8081/?a=b",
         });
     }
 
     [Fact]
     public void A_line_that_sets_nothing_is_named() =>
-        FluentActions.Invoking(() => SettingsFile.Read(["A=1", "speech on"], Folder)).Should().Throw<FormatException>().WithMessage("Line 2*speech on*");
+        FluentActions.Invoking(() => SettingsFile.Read(["A=1", "speech on"])).Should().Throw<FormatException>().WithMessage("Line 2*speech on*");
 
     [Fact]
     public void The_harness_starts_this_same_program_as_an_agent_that_draws_no_bubble()
     {
-        var plan = StackPlan.For(Folder, "app.exe", new Dictionary<string, string> { ["LLAMA_ARG_PORT"] = "8081", ["Assistant__Agents__desktop__Command"] = "other.exe" }, ("key.file", "secret"), "elsewhere");
+        var plan = StackPlan.For(Folder, "kept", "app.exe", SettingsFile.Read(["Assistant__Agents__desktop__Command=other.exe"]), Models, "secret", "elsewhere");
 
         plan.Programs.Select(p => p.Name).Should().Equal("model-server", "harness", "front", "voice");
-        plan.Environment["LLAMA_ARG_PORT"].Should().Be("8081");
+        plan.Programs[0].File.Should().Be(Path.Combine(Models.Folder, "llama.cpp", "llama-server.exe"));
         plan.Environment["Assistant__Agents__desktop__Command"].Should().Be("app.exe");
         plan.Environment["Assistant__Agents__desktop__Arguments__0"].Should().Be("agent");
         plan.Environment["Assistant__Agents__desktop__Environment__TKS_DESKTOP_BUBBLE"].Should().Be("off");
         plan.Environment["Llm__LlamaCpp__ApiKey"].Should().Be("secret");
-        plan.Environment["PATH"].Should().StartWith(Path.Combine(Folder, "llama.cpp")).And.EndWith("elsewhere");
+        plan.Environment["PATH"].Should().StartWith(Path.Combine(Models.Folder, "llama.cpp")).And.EndWith("elsewhere");
     }
 
-    [Theory]
-    [InlineData("9000", "http://127.0.0.1:9000")]
-    [InlineData(null, "http://127.0.0.1:8081")]
-    public void The_model_server_is_looked_for_where_the_settings_put_it_by_the_app_and_the_harness(string? port, string address)
+    [Fact]
+    public void The_model_server_is_looked_for_where_the_settings_put_it_by_the_app_and_the_harness()
     {
-        var settings = new Dictionary<string, string> { ["Llm__Endpoint"] = "http://127.0.0.1:1" };
-        if (port is not null) settings["LLAMA_ARG_PORT"] = port;
+        var plan = StackPlan.For(Folder, "kept", "app.exe", SettingsFile.Read(["Llm__Endpoint=http://127.0.0.1:1", "LLAMA_ARG_PORT=9000"]), Models, "secret", "elsewhere");
 
-        var plan = StackPlan.For(Folder, "app.exe", settings, ("key.file", "secret"), "elsewhere");
-
-        (plan.ModelServer, plan.Environment["Llm__Endpoint"], plan.Environment["LLAMA_ARG_PORT"]).Should().Be((address, address, address[^4..]));
+        (plan.ModelServer, plan.Environment["Llm__Endpoint"], plan.Environment["LLAMA_ARG_PORT"]).Should().Be(("http://127.0.0.1:9000", "http://127.0.0.1:9000", "9000"));
     }
 
     [Fact]
@@ -112,9 +106,10 @@ public class AppTests
     [Fact]
     public void The_settings_page_reads_what_the_app_holds()
     {
-        var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], new SpeechTuning(false, 2, 100), false);
+        var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], new SpeechTuning(false, 2, 100), false,
+            new ModelsTold(false, new("RTX 3060", 12, null), "D:", 5, 0, [new("a", "A", 7, "used", 0, true, null, null)], [], [], DownloadStanding.None));
         JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings).Should().Be(
-            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"speech":{"keepMemory":false,"threads":2,"rate":100},"restarting":false}""");
+            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"speech":{"keepMemory":false,"threads":2,"rate":100},"restarting":false,"models":{"first":false,"card":{"name":"RTX 3060","gigabytes":12,"problem":null},"folder":"D:","free":5,"needed":0,"list":[{"id":"a","name":"A","bytes":7,"state":"used","got":0,"recommended":true,"unfit":null,"failed":null}],"hearing":[],"turn":[],"download":{"parts":[],"running":false,"problem":null}}}""");
         JsonSerializer.Deserialize("""{"kind":"terminals","on":true}""", SettingsJson.Default.FromSettings).Should().Be(new FromSettings("terminals", On: true));
     }
 

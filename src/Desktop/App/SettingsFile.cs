@@ -1,23 +1,34 @@
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>
-/// The app's <c>settings.env</c>: <c>KEY=VALUE</c> lines given to every program it starts, as a systemd unit's EnvironmentFile
-/// is. A path of the app's own folder is written from it, and is made whole here.
+/// The variables every program the app starts is given: the app's own, and over them the <c>KEY=VALUE</c> lines of a <c>settings.env</c> in its folder of
+/// settings, where a person put one. A systemd unit's EnvironmentFile is written the same way.
 /// </summary>
 public static class SettingsFile
 {
     public const string FileName = "settings.env";
 
-    private static readonly HashSet<string> Paths = new(StringComparer.Ordinal)
+    /// <summary>What the programs run with where nobody says otherwise, but for the models (<see cref="Selection"/>).</summary>
+    public static IReadOnlyDictionary<string, string> Defaults { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        "LLAMA_ARG_MODEL", "LLAMA_ARG_MMPROJ", "LLAMA_ARG_SPEC_DRAFT_MODEL",
-        "Speech__SocketPath", "Speech__ModelPath", "Speech__TurnModelPath", "Speech__SpeechModelPath",
+        ["LLAMA_ARG_IMAGE_MAX_TOKENS"] = "1120",
+        ["LLAMA_ARG_HOST"] = "127.0.0.1",
+        ["LLAMA_ARG_PORT"] = "8081",
+        // One person, one conversation at a time: one slot.
+        ["LLAMA_ARG_N_PARALLEL"] = "1",
+        ["LLAMA_ARG_CTX_SIZE"] = "34816",
+        // Whisper hears on the card, beside the model's one slot; mesm-tts speaks on one thread of the processor.
+        ["Speech__UseGpu"] = "true",
+        // No broker divides the card here, and the models stay loaded for as long as the app runs.
+        ["Speech__GpuSocketPath"] = "",
+        ["Speech__IdleMinutes"] = "0",
     };
 
+    /// <summary>The app's own settings with those of the lines over them.</summary>
     /// <exception cref="FormatException">A line is neither empty, a comment nor <c>KEY=VALUE</c>.</exception>
-    public static Dictionary<string, string> Read(IEnumerable<string> lines, string folder)
+    public static Dictionary<string, string> Read(IEnumerable<string> lines)
     {
-        var settings = new Dictionary<string, string>(StringComparer.Ordinal);
+        var settings = new Dictionary<string, string>(Defaults, StringComparer.Ordinal);
         var number = 0;
         foreach (var line in lines)
         {
@@ -28,8 +39,7 @@ public static class SettingsFile
             var at = text.IndexOf('=');
             if (at <= 0)
                 throw new FormatException($"Line {number} of {FileName} is not KEY=VALUE: {text}");
-            var (key, value) = (text[..at].Trim(), text[(at + 1)..].Trim());
-            settings[key] = Paths.Contains(key) && value.Length > 0 && !Path.IsPathRooted(value) ? Path.Combine(folder, value) : value;
+            settings[text[..at].Trim()] = text[(at + 1)..].Trim();
         }
 
         return settings;

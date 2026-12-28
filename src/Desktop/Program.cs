@@ -12,6 +12,9 @@ using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
 using TheKrystalShip.Desktop.Windows.App;
 
+if (args is [StackPlan.RemoveRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+    return DesktopApp.RemoveModels();
+
 // The harness starts this program as the agent. Started by a person on Windows it is the app, which runs everything.
 if (args is not [StackPlan.AgentRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
     return DesktopApp.Run();

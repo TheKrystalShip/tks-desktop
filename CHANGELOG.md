@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.24.0
+
+- **The app has a setup program.** `scripts/installer.sh` makes it: the Windows wizard, for one person, with no administrator. A newer one installs over an older one and closes the app first. Removing it asks whether the models, the settings and
+  the memory go too.
+- **The app gets what it needs on its first start:** a model that suits the graphics card, Whisper, Smart Turn, the voice, and llama.cpp. Each file is held against its digest, and a download that was stopped goes on from where it was. It says so
+  when the card or the disk will not do.
+- **The settings have a tab for the model.** Four sizes of Gemma 4 to get, use and delete, or a file of the person's own. When a model does not start, the one before comes back and the page says why. The assistant can be told to think before it
+  answers.
+- **What hears and what tells that a sentence is over** can be changed for another model in the settings' *Speech*, and the second one switched off.
+- **What the app writes stands in `%LOCALAPPDATA%\tks-assistant`** and no longer beside the program: the logs, the model server's key, and a `settings.env`, which is needed only to change something. **An app that was copied to a computer before** asks on its next start where
+  the models are: the folder that holds `llama.cpp`, `models` and `voice-models`.
+
 ## 0.23.0
 
 - **The settings have a tab for speech:** how long a pause may be before a sentence is taken as said, the processor threads that work out whether the person has finished, whether the recogniser keeps its memory on the graphics card ready, and how

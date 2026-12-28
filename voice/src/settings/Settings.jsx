@@ -4,6 +4,8 @@ import {
 } from "@thekrystalship/krystal";
 import { AssistantMemory, chatAudio } from "@thekrystalship/krystal-chat";
 import { choices, choose } from "../choices.js";
+import { First } from "./First.jsx";
+import { ModelTab, SpeechModels } from "./Models.jsx";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
 import "./settings.css";
 
@@ -106,6 +108,7 @@ function Speech({ app, told, client }) {
           <Sample client={client} />
         </SettingsRow>
       </SettingsSection>
+      <SpeechModels app={app} models={told.models} />
     </div>
   );
 }
@@ -151,7 +154,7 @@ function About({ app, told }) {
 }
 
 /**
- * The settings of the desktop app, in a window of its own. What is changed holds at once.
+ * The settings of the desktop app, in a window of its own. What is changed holds at once. Until the app has all it needs, the window is its first start.
  * @param {{ app: Store, client: import("@thekrystalship/krystal-chat").AssistantClient }} props
  */
 export function Settings({ app, client }) {
@@ -161,10 +164,12 @@ export function Settings({ app, client }) {
   React.useEffect(() => { app.ask("open"); }, [app]);
   React.useEffect(() => { app.ask("dark", { on: THEME_OPTS.find((o) => o.id === theme)?.mode !== "light" }); }, [app, theme]);
   if (!told) return null;
+  if (told.models.first) return <First app={app} models={told.models} />;
   return (
     <Tabs defaultValue="general" className="settings">
       <TabList label="Settings">
         <Tab value="general" icon="sliders-horizontal">General</Tab>
+        <Tab value="model" icon="cpu">Model</Tab>
         <Tab value="speech" icon="audio-lines">Speech</Tab>
         <Tab value="theme" icon="palette">Theme</Tab>
         <Tab value="programs" icon="app-window">Programs</Tab>
@@ -172,6 +177,7 @@ export function Settings({ app, client }) {
         <Tab value="about" icon="info">About</Tab>
       </TabList>
       <TabPanel value="general"><General app={app} told={told} /></TabPanel>
+      <TabPanel value="model"><ModelTab app={app} models={told.models} /></TabPanel>
       <TabPanel value="speech"><Speech app={app} told={told} client={client} /></TabPanel>
       <TabPanel value="theme"><ThemePicker /></TabPanel>
       <TabPanel value="programs"><Programs app={app} told={told} /></TabPanel>

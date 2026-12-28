@@ -32,18 +32,55 @@ internal static unsafe class PersonChoices
     }
 
     /// <summary>Has the person pick a program's file; null when they leave it.</summary>
-    public static string? PickProgram(nint owner)
+    public static string? PickProgram(nint owner) => Pick(owner, "Add a program", "Programs", "*.exe", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+
+    /// <summary>Has the person pick a file of a kind; null when they leave it.</summary>
+    public static string? Pick(nint owner, string title, string kind, string pattern, string? folder = null)
     {
+        // Without a folder Windows opens the one the app was started in, which may be its own System32.
+        folder ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
         const int longest = 1024;
         const uint mustExist = 0x1000, keepFolder = 0x8, noReadOnly = 0x4;
         var chosen = new char[longest];
-        fixed (char* file = chosen, kinds = "Programs\0*.exe\0", title = "Add a program", folder = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
+        fixed (char* file = chosen, kinds = $"{kind}\0{pattern}\0", named = title, from = folder)
         {
             var ask = new AppNative.OpenFile
             {
-                Bytes = (uint)sizeof(AppNative.OpenFile), Owner = owner, Filter = kinds, File = file, MostFile = longest, Folder = folder, Title = title, Flags = mustExist | keepFolder | noReadOnly,
+                Bytes = (uint)sizeof(AppNative.OpenFile), Owner = owner, Filter = kinds, File = file, MostFile = longest, Folder = from, Title = named, Flags = mustExist | keepFolder | noReadOnly,
             };
             return AppNative.GetOpenFileNameW(ref ask) != 0 ? new string(file) : null;
         }
     }
+
+    /// <summary>Has the person pick a folder; null when they leave it.</summary>
+    public static string? PickFolder(nint owner, string title)
+    {
+        const uint inProcess = 1, folders = 0x20, onDisk = 0x40, path = 0x80058000;
+        if (AppNative.CoCreateInstance(new("dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7"), 0, inProcess, new("d57c7288-d4ad-4768-be02-9d969532d960"), out var dialog) < 0)
+            return null;
+        nint picked = 0;
+        try
+        {
+            ((delegate* unmanaged<nint, uint, int>)Slot(dialog, 9))(dialog, folders | onDisk);
+            fixed (char* named = title)
+                ((delegate* unmanaged<nint, char*, int>)Slot(dialog, 17))(dialog, named);
+            if (((delegate* unmanaged<nint, nint, int>)Slot(dialog, 3))(dialog, owner) < 0 || ((delegate* unmanaged<nint, nint*, int>)Slot(dialog, 20))(dialog, &picked) < 0)
+                return null;
+            char* at;
+            if (((delegate* unmanaged<nint, uint, char**, int>)Slot(picked, 5))(picked, path, &at) < 0)
+                return null;
+            var folder = new string(at);
+            Marshal.FreeCoTaskMem((nint)at);
+            return folder;
+        }
+        finally
+        {
+            if (picked != 0)
+                Marshal.Release(picked);
+            Marshal.Release(dialog);
+        }
+    }
+
+    // The dialog's functions are called by their place in the table, which Windows fixes for good (shobjidl_core.h).
+    private static void* Slot(nint made, int place) => (*(void***)made)[place];
 }

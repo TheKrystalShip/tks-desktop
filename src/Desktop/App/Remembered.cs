@@ -10,8 +10,13 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="SpeechMemory">What of <see cref="SpeechTuning"/> the person chose; null where they did not.</param>
 /// <param name="SpeechThreads">The same.</param>
 /// <param name="SpeechRate">The same.</param>
+/// <param name="Folder">What of <see cref="Selection"/> the person chose, or the first start did; null where nobody has.</param>
+/// <param name="Model">The same.</param>
+/// <param name="Hearing">The same.</param>
+/// <param name="Turn">The same.</param>
 public sealed record Remembered(
-    IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null)
+    IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null,
+    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null)
 {
     /// <summary>What was kept, or nothing when there is no file or it does not read.</summary>
     public static Remembered Read(string file)

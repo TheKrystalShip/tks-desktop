@@ -5,6 +5,8 @@ A change here is tried by starting the app on Windows.
 
 - **It runs only as the native publish** (`scripts/publish-in-vm.sh`). The loader of the web view is linked in there, and no
   other build has it: the web view then fails to open.
+- **The app writes nothing into its own folder,** which every update replaces. What it keeps is in `Kept`.
+- **Until everything is there only the front runs** (`_first`): the settings window is then the first start, and closing it closes the app.
 - **Everything the app starts ends with it.** A program it runs is in `Stack`'s job; nothing is left to a scheduled task or a
   service.
 - **The taskbar button is what makes Task Manager show one app.** Without it, or with it taken away by `ITaskbarList`, every program stands alone
@@ -24,7 +26,7 @@ A change here is tried by starting the app on Windows.
   Closing the settings is posted too.
 - **Both web views share one profile folder,** and so the storage by which the two pages tell each other their choices
   (`voice/src/choices.js`).
-- **The settings are a page of the front's,** so the menu offers them only once everything is up.
+- **The settings are a page of the front's,** so the menu offers them only once everything is up, or on the first start.
 - **`WebView` calls WebView2 by a method's place in its table, and names each handler by its GUID,** both from `WebView2.h`. A
   wrong place calls another method. A handler goes through `Called.By`, as nothing thrown may pass into WebView2.
 - **`Mute` can come from both sides.** The page mutes itself when the person says so, and it is the one that knows. Only for the

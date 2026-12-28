@@ -24,32 +24,50 @@ person's own signed-in session. What it is for and what the owner decided: `../k
   leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
   icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*.
 - **Settings** is a window of its own, offered once the models are loaded, and what is changed there holds at once: the microphone, the speaker, the
-  monitor of the bubble, the words beside it, starting with Windows, how it listens and speaks, the palette, the programs the assistant never uses, what it remembers, and a
-  restart. The model is no choice there: `settings.env` names it.
+  monitor of the bubble, the words beside it, starting with Windows, the language model and whether it thinks before it answers, how it listens and speaks and with which models, the palette, the programs the assistant never uses,
+  what it remembers, and a restart.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
 - **Task Manager** shows it as one app, *TKS Assistant*, with everything it runs within.
 - **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the
   agent opened for the person stays open.
-- A conversation lasts as long as the app is open. The harness keeps its state in `%LOCALAPPDATA%\tks-assistant`, and the app its own `app.json` and the pages' profile, which has the palette, the
-  microphone, the speaker and whether the words show.
+- A conversation lasts as long as the app is open.
 
-Its folder holds everything, and nothing else is installed:
+### Installing it
 
-| Path | What | From |
-|---|---|---|
-| `tks-desktop.exe`, `off-limits.json` | the app and the agent | `scripts/publish-in-vm.sh` |
-| `harness\`, `front\` | tks-assistant's two programs | `scripts/publish-in-vm.sh` |
-| `voice\`, `voice-page\` | tks-voice's daemon, and the voice page (`voice/`) | `scripts/bundle.sh` |
-| `llama.cpp\` | llama.cpp's Windows CUDA release, with its CUDA runtime | downloaded |
-| `models\`, `voice-models\` | the files `settings.env` names | downloaded |
-| `settings.env` | the settings of every program, from `settings.env.example`; read as the app starts | |
-| `logs\` | `app.log` and each program's output, the run before as `.log.1` | |
+`TKS-Assistant-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. Windows warns of a program it does not know: *More info*, then *Run anyway*.
+On its first start the app gets the rest itself, about 9 GB with the model for a card of 12 GB, into a folder the person picks. A download that is stopped goes on from where it was, also after the app was closed.
 
-To install or update: `scripts/publish-in-vm.sh <folder>/build app harness front`, `scripts/bundle.sh <folder>`, and
-`scripts/deploy.sh <host> <folder there> <folder>`, which also puts the shortcut on the desktop.
+It needs:
 
-It needs Windows 10 from version 2004, the Edge WebView2 runtime Windows keeps current, and leave for desktop apps to use the microphone.
+- Windows 10 from version 2004, and leave for desktop apps to use the microphone. The setup program installs Microsoft's WebView2 where it is missing.
+- An NVIDIA card with 6 GB or more, and a driver from version 580.
+
+| Model | Download | Graphics card | |
+|---|---|---|---|
+| Gemma 4 12B | 7.6 GB | 12 GB | the one the assistant is tried with |
+| Gemma 4 E4B | 6.2 GB | 8 GB | |
+| Gemma 4 E2B | 4.4 GB | 6 GB | |
+| Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
+
+**Another model** is picked in the settings. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
+for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
+
+### Where things are
+
+| Folder | What |
+|---|---|
+| `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
+| the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`. One that has them already is used as it is |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+
+A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
+are the settings window's to choose.
+
+### Building it
+
+`scripts/publish-in-vm.sh <folder>/build app harness front`, `scripts/bundle.sh <folder>` and `scripts/installer.sh <folder>`, which leaves the setup program in `<folder>`. `scripts/deploy.sh <host> <folder there> <folder>` copies
+the app to a computer over ssh instead.
 
 ## What the agent does
 

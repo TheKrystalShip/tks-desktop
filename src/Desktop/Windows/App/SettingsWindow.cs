@@ -7,7 +7,7 @@ using TheKrystalShip.Desktop.Tools;
 
 namespace TheKrystalShip.Desktop.Windows.App;
 
-/// <summary>The app's one ordinary window: its settings, a page of the front's in a web view. It is made when it is asked for and gone when it is closed.</summary>
+/// <summary>The app's one ordinary window: its settings, and on the first start what it has to get, a page of the front's in a web view. It is made when it is asked for and gone when it is closed.</summary>
 [SupportedOSPlatform("windows10.0.19041")]
 internal sealed unsafe class SettingsWindow : IDisposable
 {
@@ -22,10 +22,11 @@ internal sealed unsafe class SettingsWindow : IDisposable
     private readonly WebView _view;
     private nint _window;
 
+    /// <param name="title">What its title bar says.</param>
     /// <param name="monitor">The one it opens on.</param>
     /// <param name="heard">Told each message of the page.</param>
     /// <param name="closed">Told when the person has closed it; it is to be disposed of then.</param>
-    public SettingsWindow(MonitorInfo monitor, string profile, Uri page, Action<string> heard, Action closed)
+    public SettingsWindow(string title, MonitorInfo monitor, string profile, Uri page, Action<string> heard, Action closed)
     {
         const uint overlapped = 0x00CF0000;
         const int show = 5;
@@ -35,7 +36,7 @@ internal sealed unsafe class SettingsWindow : IDisposable
         var room = BubbleWindow.WorkAreaOf(monitor);
         var (width, height) = (Math.Min(room.Width, (int)(Width * monitor.Scale)), Math.Min(room.Height, (int)(Height * monitor.Scale)));
         _window = Native.CreateWindowExW(
-            0, OffLimits.SettingsWindow, "TKS Assistant settings", overlapped, room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height, 0, 0, AppNative.GetModuleHandleW(0), 0);
+            0, OffLimits.SettingsWindow, title, overlapped, room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height, 0, 0, AppNative.GetModuleHandleW(0), 0);
         if (_window == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         Dark(true);

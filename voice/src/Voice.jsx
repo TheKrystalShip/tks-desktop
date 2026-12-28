@@ -43,7 +43,7 @@ const windowOf = (message) => {
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
   const [exchange] = React.useState(createExchange);
-  const { microphone, speaker, words, pause } = useStore(choices, (s) => s);
+  const { microphone, speaker, words, pause, think } = useStore(choices, (s) => s);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -181,6 +181,13 @@ export function Voice({ client, app }) {
     return () => { gone = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
   }, [offered, mine, closed, retry]);
+
+  // Whether it thinks first belongs to the conversation, which begins without. One the assistant does not know yet is told as well.
+  const thinks = React.useRef(false);
+  React.useEffect(() => {
+    if (!mine || thinks.current === think) return;
+    client.setSetting(conversationId, "think", think).then(() => { thinks.current = think; }, (e) => app.tell({ kind: "log", text: "Thinking could not be set: " + e.message }));
+  }, [app, client, conversationId, mine, think]);
 
   const { mic } = voice;
   const session = React.useMemo(() => withPause(mic, pause), [mic, pause]);

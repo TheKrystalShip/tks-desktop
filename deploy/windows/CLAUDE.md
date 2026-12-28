@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-- **`settings.env.example` does not reach an app that is installed.** `deploy.sh` copies the example beside the person's
-  `settings.env` and leaves theirs as it is. A setting that is added or changed here has to be set there by hand. Say so in
-  `CHANGELOG.md` and to the owner, or give it a default in the code.
-- **Before you add a setting,** read `src/Desktop/App/CLAUDE.md`: a path has to be named in the code, and some values are not
-  settings.
+- **`setup.iss` is tried by running it** in the Windows test machine: a first installation, a second one over it while the app is open, and the removal with and without the models.
+- **`Id` never changes.** It is how a newer setup program finds the installation, and with another one the computer has the app twice.
+- **The app's folder is replaced.** Nothing the app or a person writes may stand in it: `src/Desktop/Windows/App/CLAUDE.md`.
+- **A folder that is new in the bundle** goes into `[InstallDelete]` as well, or files of an older version stay among its own.
+- **The names it shares with the code:** the mutex and the entry of `Run` (`TKS Assistant`), the window's class (`AppWindow.Kind`), the argument `remove-models` (`StackPlan.RemoveRole`), and the folders in `%LOCALAPPDATA%` and `%APPDATA%`. When one
+  is changed on one side alone, the setup no longer closes the app, or leaves something behind, and says nothing.

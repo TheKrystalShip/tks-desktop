@@ -32,3 +32,40 @@ body { margin: 0; }
   width: 160px;
   padding-top: 6px;
 }
+
+/* How far a download has come, under the name of what is got. */
+.settings__got {
+  display: block;
+  width: 260px;
+  padding-top: 6px;
+}
+
+.settings__quiet { color: var(--fg-3); }
+
+/* The first start: what there is to choose, and under it, always in sight, the one thing to press. */
+.first {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.first__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 0;
+  padding: var(--s-4);
+  overflow-y: auto;
+}
+
+/* Each part is as tall as what it holds, and the body scrolls. */
+.first__body > * { flex-shrink: 0; }
+
+.first__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3) var(--s-4);
+  border-top: 1px solid var(--border-subtle);
+}

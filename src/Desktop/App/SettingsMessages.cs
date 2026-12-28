@@ -6,27 +6,91 @@ using TheKrystalShip.Desktop.Tools;
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>What the settings page asks of the app (<c>voice/src/settings/appSettings.js</c>); the kind says which of the rest is there.</summary>
-public sealed record FromSettings(string Kind, int Number = 0, bool On = false, string? Program = null);
+public sealed record FromSettings(string Kind, int Number = 0, bool On = false, string? Program = null, string? Id = null);
 
 /// <summary>A monitor as the person picks one.</summary>
 public sealed record MonitorChoice(int Number, int Width, int Height);
 
 /// <summary>What the app holds of its settings, told whole when the page opens and after each change: the page shows what is and not what was asked for.</summary>
 /// <param name="Version">The app's.</param>
-/// <param name="Model">The file of the model, without its ending.</param>
+/// <param name="Model">The model's name.</param>
 /// <param name="Monitor">The one the bubble stands on.</param>
 /// <param name="Terminals">Whether terminals are off limits; null when the person's own list has no such group.</param>
 /// <param name="Programs">The programs the person keeps the assistant out of.</param>
 /// <param name="Open">The programs that are open and not among them.</param>
 /// <param name="Speech">What the speech daemon runs with.</param>
 /// <param name="Restarting">The assistant's programs are starting again.</param>
+/// <param name="Models">The models, and what can be got of them.</param>
 public sealed record ToSettings(
     string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, bool StartsWithWindows, bool? Terminals,
-    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting)
+    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models)
 {
     [JsonPropertyOrder(-1)]
     public string Kind => "settings";
 }
+
+/// <summary>The models as the page shows them.</summary>
+/// <param name="First">The app has not all it needs yet: the page is the first start, and nothing else of the assistant runs.</param>
+/// <param name="Card">The graphics card; null when none is found.</param>
+/// <param name="Folder">Where they stand.</param>
+/// <param name="Free">The bytes free on that disk; null when it does not say.</param>
+/// <param name="Needed">The bytes still to be got for what is chosen.</param>
+/// <param name="List">The language models.</param>
+/// <param name="Hearing">What hears.</param>
+/// <param name="Turn">What tells that the person has finished.</param>
+/// <param name="Download">How the downloads stand.</param>
+public sealed record ModelsTold(
+    bool First, CardTold? Card, string Folder, long? Free, long Needed, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn, DownloadStanding Download)
+{
+    public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading";
+
+    /// <param name="chosen">What runs, or on the first start is to run.</param>
+    /// <param name="next">What is being changed to; null while nothing is.</param>
+    /// <param name="failed">The model that was tried last and did not start, and why.</param>
+    /// <param name="memory">The bytes of the computer's memory that are free.</param>
+    public static ModelsTold Of(
+        bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory)
+    {
+        ModelTold Told(string id, string name, long bytes, bool here, bool recommended, string mine, string? changing, string? problem)
+        {
+            var part = download.Parts.FirstOrDefault(p => p.Id == id && !p.Done);
+            var state = id == changing ? Loading : id == mine && changing is null ? Used : part is not null ? Getting : here ? Here : Absent;
+            return new(id, name, bytes, state, part?.Got ?? 0, recommended, problem, failed is { } last && last.Id == id ? last.Why : null);
+        }
+
+        IReadOnlyList<ModelTold> With(IEnumerable<ModelTold> known, string mine, string? changing) =>
+            [.. known, .. new[] { mine, changing }.OfType<string>().Distinct().Where(Path.IsPathRooted).Select(own => Told(own, Path.GetFileNameWithoutExtension(own), Size(own), here: true, recommended: false, mine, changing, null))];
+
+        string? Other(Func<Selection, string> of) => next is not null && of(next) != of(chosen) ? of(next) : null;
+
+        var recommended = Catalog.For(card);
+        return new(
+            first, card is null ? null : new CardTold(card.Name, card.Gigabytes, card.Problem), chosen.Folder, free, chosen.Missing().Sum(p => p.Bytes),
+            With(Catalog.Models.Select(m => Told(m.Id, m.Name, m.Bytes, chosen.Has(m), m == recommended, chosen.Model, Other(s => s.Model), Unfit(m, card, memory))), chosen.Model, Other(s => s.Model)),
+            With(Catalog.Hearing.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
+            [.. With(Catalog.Turn.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Turn, Other(s => s.Turn), null)), chosen.Turn, Other(s => s.Turn)),
+                Told(Selection.None, "None, the pause alone", 0, here: true, recommended: false, chosen.Turn, Other(s => s.Turn), null)],
+            download);
+    }
+
+    private static string? Unfit(ModelSet model, GraphicsCard? card, long memory) =>
+        card is null || !card.Holds(model) ? $"Needs {model.Card} GB of graphics memory"
+        : memory < model.Memory * 1_000_000_000L ? $"Needs {model.Memory} GB of free memory"
+        : null;
+
+    private static long Size(string file) => new FileInfo(file) is { Exists: true } there ? there.Length : 0;
+}
+
+/// <param name="Problem">Why the app cannot run on it; null when it can.</param>
+public sealed record CardTold(string Name, int Gigabytes, string? Problem);
+
+/// <summary>A model as the person picks one.</summary>
+/// <param name="Id">The catalogue's, or the path of a file of the person's own.</param>
+/// <param name="State">One of <see cref="ModelsTold"/>'s: in use, there, not there, being got, being changed to.</param>
+/// <param name="Got">The bytes there are of it while it is being got.</param>
+/// <param name="Unfit">Why it cannot run on this computer; null when it can.</param>
+/// <param name="Failed">Why it did not start when it was tried last.</param>
+public sealed record ModelTold(string Id, string Name, long Bytes, string State, long Got, bool Recommended, string? Unfit, string? Failed);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(FromSettings))]
