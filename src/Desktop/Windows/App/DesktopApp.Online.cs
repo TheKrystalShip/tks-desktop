@@ -255,7 +255,12 @@ internal sealed partial class DesktopApp
         asked.Dispose();
     }
 
-    private Process Start(OnlineAgent agent, string arguments) =>
-        Process.Start(new ProcessStartInfo(_selection.At(agent, agent.Runtime), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept })
-        ?? throw new Win32Exception("It did not start.");
+    private Process Start(OnlineAgent agent, string arguments)
+    {
+        var start = new ProcessStartInfo(_selection.At(agent, agent.Runtime), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept };
+        // The harness starts it with the same folder, and finds the sign-in there.
+        foreach (var variable in agent.HomeVariables)
+            start.Environment[variable] = Directory.CreateDirectory(StackPlan.HomeOf(Kept, agent)).FullName;
+        return Process.Start(start) ?? throw new Win32Exception("It did not start.");
+    }
 }

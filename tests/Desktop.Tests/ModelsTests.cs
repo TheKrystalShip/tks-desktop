@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
@@ -325,14 +326,42 @@ public sealed class ModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_agent_of_several_files_is_put_together_and_its_programs_are_told_a_folder_of_the_app_s()
+    {
+        var codex = Catalog.Online.Single(a => a.Id == "codex");
+        var here = Here with { Online = codex.Id };
+        var watched = new Watched(_remote);
+        watched.Downloads.Get([Part.Of(codex) with { Files = [Offer("codex-acp.tgz", Tgz("package/dist/index.js")), Offer("node.exe", "node"u8.ToArray()), Offer("codex.tgz", Tgz("package/vendor/x86_64-pc-windows-msvc/bin/codex.exe"))] }], here);
+        await watched.Until(s => s is { Running: false, Parts.Count: 1 });
+
+        watched.Downloads.Standing.Problem.Should().BeNull();
+        here.Has(codex).Should().BeTrue();
+        var environment = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "").Environment;
+        foreach (var file in new[] { "Harness__Outside__Program", "Harness__Outside__Runtime", "Harness__Outside__Arguments__0" })
+            File.Exists(environment[file]).Should().BeTrue(environment[file]);
+        environment["Harness__Outside__Home"].Should().Be(Path.Combine("kept", "homes", "codex"));
+        Directory.GetFiles(Path.Combine(_folder, "outside")).Should().BeEmpty("what it was put together from is deleted");
+        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here with { Online = "claude-code" }, "key", "").Environment.Should().NotContainKeys("Harness__Outside__Home", "Harness__Outside__Arguments__0");
+    }
+
+    private static byte[] Tgz(string name)
+    {
+        var bytes = new MemoryStream();
+        using (var packed = new GZipStream(bytes, CompressionLevel.Fastest, leaveOpen: true))
+        using (var tar = new TarWriter(packed))
+            tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream("x"u8.ToArray()) });
+        return bytes.ToArray();
+    }
+
+    [Fact]
     public void The_page_is_told_who_answers_and_where_the_way_to_them_stands()
     {
         var with = Here with { Online = "claude-code" };
         ModelsTold Told(Selection chosen, Selection? next = null, (string, bool)? entering = null, OutsideTold? outside = null) =>
             ModelsTold.Of(false, Card, chosen, next, null, DownloadStanding.None, 5, 0, entering, outside);
 
-        Told(Here).Online.Single().State.Should().Be("absent");
-        Told(Here, entering: ("claude-code", true)).Online.Single().State.Should().Be("signing");
+        Told(Here).Online[0].State.Should().Be("absent");
+        Told(Here, entering: ("claude-code", true)).Online[0].State.Should().Be("signing");
         var going = Told(Here, with);
         (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
         var answers = Told(with, outside: new OutsideTold("ready", Account: "Claude Max"));
@@ -348,7 +377,7 @@ public sealed class ModelsTests : IDisposable
         OutsideOptionTold Model(string value) => new("model", "Model", value, "model", [new("a", "A"), new("b", "B")]);
         var kept = new AgentKept(new Dictionary<string, string> { ["model"] = "b", ["gone"] = "x" }, [Model("a"), new("quick", "Quick", "false")]);
         OnlineTold Told(Selection chosen, OutsideTold? outside = null) =>
-            ModelsTold.Of(false, Card, chosen, null, null, DownloadStanding.None, 5, 0, outside: outside, kept: _ => kept).Online.Single();
+            ModelsTold.Of(false, Card, chosen, null, null, DownloadStanding.None, 5, 0, outside: outside, kept: _ => kept).Online[0];
 
         Told(Here).Options.Select(o => o.Id + "=" + o.Value).Should().Equal("model=b", "quick=false");
         var answers = Told(Here with { Online = "claude-code" }, new OutsideTold("ready", Options: [Model("a")]));

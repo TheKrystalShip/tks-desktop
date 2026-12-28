@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0
+
+- **Codex and Antigravity can answer too,** each on the person's own account with OpenAI or Google. They are in the list of who answers, with the models and the effort they say they have, Codex with a speed and with how much of the account is used. Each has a colour of its own.
+- What they keep, the sign-in too, stands in a folder of the app's (`homes`), apart from what the person has of the same program elsewhere.
+- It takes a harness from 25.1.0.
+
 ## 0.26.0
 
 - **Claude Code can answer in place of the model on the computer.** One press in the settings gets it, signs the person in to their own account in their browser and has it answer. It works the desktop with the same tools, and nothing of its own: double Escape and what is off limits hold for it.

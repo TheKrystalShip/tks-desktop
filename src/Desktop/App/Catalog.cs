@@ -26,13 +26,21 @@ public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 /// <param name="Id">What the harness knows it by.</param>
 /// <param name="Goes">Whom the person's words and pictures go to.</param>
 /// <param name="Release">The release of it the app is tried with.</param>
-/// <param name="Program">What speaks the Agent Client Protocol for it, a program of the archive.</param>
-/// <param name="Runtime">The vendor's own program, of the same archive.</param>
+/// <param name="Files">What it is made of. A <c>.zip</c> is unpacked into its folder, a <c>.tgz</c> into a folder of its own name there, and any other file stands there as it is.</param>
+/// <param name="Program">What speaks the Agent Client Protocol for it, within its folder.</param>
+/// <param name="Runtime">The vendor's own program, the same way.</param>
 /// <param name="SignIn">What <paramref name="Runtime"/> is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
 /// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
 /// <param name="Colour">The bubble's while it answers.</param>
 public sealed record OnlineAgent(
-    string Id, string Name, string Goes, string Release, RemoteFile Archive, string Program, string Runtime, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour);
+    string Id, string Name, string Goes, string Release, IReadOnlyList<RemoteFile> Files, string Program, string Runtime, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
+{
+    /// <summary>A script <see cref="Program"/> runs, within its folder; null for a program that needs none.</summary>
+    public string? Script { get; init; }
+
+    /// <summary>The variables by which its programs are told a folder of the app's for what they keep. None for one that is told what to leave alone in another way.</summary>
+    public IReadOnlyList<string> HomeVariables { get; init; } = [];
+}
 
 /// <summary>Everything the app can get by itself. Each entry's place, size and digest are its publisher's.</summary>
 public static class Catalog
@@ -101,13 +109,34 @@ public static class Catalog
     public static IReadOnlyList<OnlineAgent> Online { get; } =
     [
         new("claude-code", "Claude Code", "Anthropic", "0.120.1",
-            new("outside", "claude-code.zip", "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.120.1/claude-agent-acp-windows-x64.zip",
-                253_990_082, "feb1396b8a1d9db2b535350752d8f5529fd6f2da94f3d5b719b9f4b9e2522f6f"),
+            [Outside("claude-code.zip", "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.120.1/claude-agent-acp-windows-x64.zip",
+                253_990_082, "feb1396b8a1d9db2b535350752d8f5529fd6f2da94f3d5b719b9f4b9e2522f6f")],
             "claude-agent-acp.exe", "claude.exe", SignIn: "auth login", SignedIn: "auth status", (0xD7, 0x77, 0x57)),
+        // Its adapter is a script, which comes with no program to run it.
+        new("codex", "Codex", "OpenAI", "2.18.0, 0.180.0",
+            [
+                Outside("codex-acp.tgz", "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.18.0.tgz", 483_396, "f48fb195c509ddff3e9f881470bb96398f9decf449a87cb02f92567110aceb13"),
+                Outside("node.exe", "https://nodejs.org/dist/v26.15.1/win-x64/node.exe", 100_523_336, "b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e"),
+                Outside("codex.tgz", "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-win32-x64.tgz", 173_135_347, "a268036769577a16341c3adfa83671ad659d18e955f8293ef803ef8ada7774ed"),
+            ],
+            "node.exe", "codex/package/vendor/x86_64-pc-windows-msvc/bin/codex.exe", SignIn: "login", SignedIn: "login status", (0x7C, 0x6C, 0xF6))
+        {
+            Script = "codex-acp/package/dist/index.js",
+            HomeVariables = ["CODEX_HOME"],
+        },
+        new("antigravity", "Antigravity", "Google", "1.6.2",
+            [Outside("antigravity.exe", "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-x64/cli_windows_x64.exe",
+                332_987_400, "3f01a04dff7563f0d88090016de55a3efcbc30fce91b129b0e74565474eb1054")],
+            "antigravity.exe", "antigravity.exe", SignIn: "login", SignedIn: "login --status", (0x31, 0x86, 0xFF))
+        {
+            HomeVariables = ["HOME", "USERPROFILE"],
+        },
     ];
 
     /// <summary>The model to recommend for a card; null when the card is none the app runs on, or holds none of them.</summary>
     public static ModelSet? For(GraphicsCard? card) => card is { Problem: null } ? Models.FirstOrDefault(m => m.Memory == 0 && card.Holds(m)) : null;
+
+    private static RemoteFile Outside(string name, string address, long bytes, string sha256) => new("outside", name, address, bytes, sha256);
 
     private static RemoteFile Google(string size, string revision, string there, string name, long bytes, string sha256) =>
         new("models", name, $"{Face}google/gemma-4-{size}-it-qat-q4_0-gguf/resolve/{revision}/{there}", bytes, sha256);

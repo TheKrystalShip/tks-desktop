@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 
 namespace TheKrystalShip.Desktop.App;
@@ -201,8 +202,26 @@ public sealed class Downloads(Fetch fetch, Action changed)
         var half = whole + Fetch.Unfinished;
         if (Directory.Exists(half))
             Directory.Delete(half, recursive: true);
+        Directory.CreateDirectory(half);
         foreach (var file in part.Files)
-            ZipFile.ExtractToDirectory(into.At(file), half);
+        {
+            var from = into.At(file);
+            switch (Path.GetExtension(file.Name))
+            {
+                case ".zip":
+                    ZipFile.ExtractToDirectory(from, half);
+                    break;
+                case ".tgz":
+                    var folder = Directory.CreateDirectory(Path.Combine(half, Path.GetFileNameWithoutExtension(file.Name))).FullName;
+                    using (var packed = new GZipStream(File.OpenRead(from), CompressionMode.Decompress))
+                        TarFile.ExtractToDirectory(packed, folder, overwriteFiles: false);
+                    break;
+                default:
+                    File.Copy(from, Path.Combine(half, file.Name));
+                    break;
+            }
+        }
+
         Selection.Name(half, unpacked.Release);
         if (Directory.Exists(whole))
             Directory.Delete(whole, recursive: true);

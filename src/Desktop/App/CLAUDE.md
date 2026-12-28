@@ -21,6 +21,7 @@ These are the app's parts that can be tested on any system. What runs them is in
 ## Who answers online
 
 - **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
+- **`HomeVariables` keep an agent's sign-in and settings in a folder of the app's.** The sign-in and the harness have to be told the same one, or the person signs in and nobody is.
 - **`Release` is the one that was tried,** and its archive is unpacked like llama.cpp's: another release is got by every installation that uses it on its next start, before anything else starts. A new release is tried first for what `../tks-assistant/src/Harness.Outside/CLAUDE.md` lists.
 - **`Selection.Model` stays what it was while `Online` is set:** it is what is gone back to. Ask `Selection.Agent` first whether it is the one that answers.
 - **What an agent lets be set is what it says itself** (`OutsideOptionTold`), and no option is named here. It says so only while it answers, so the last of it is kept (`AgentKept`), with what the person chose. The harness passes over a choice the agent has not.

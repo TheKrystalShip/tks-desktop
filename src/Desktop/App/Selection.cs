@@ -59,7 +59,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     }
 
     /// <summary>A program of an agent's.</summary>
-    public string At(OnlineAgent agent, string program) => Path.Combine(Folder, Part.Of(agent).Into!.Folder, program);
+    public string At(OnlineAgent agent, string program) => Path.Combine([Folder, Part.Of(agent).Into!.Folder, .. program.Split('/')]);
 
     /// <summary>Says of a folder which release the app put in it.</summary>
     public static void Name(string folder, string release) => File.WriteAllText(Path.Combine(folder, ReleaseFile), release);
@@ -118,6 +118,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             with["Harness__Outside__Vendor"] = agent.Id;
             with["Harness__Outside__Program"] = At(agent, agent.Program);
             with["Harness__Outside__Runtime"] = At(agent, agent.Runtime);
+            if (agent.Script is { } script)
+                with["Harness__Outside__Arguments__0"] = At(agent, script);
             foreach (var (id, value) in Set ?? new Dictionary<string, string>())
                 with["Harness__Outside__Options__" + id] = value;
         }
@@ -173,7 +175,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         RemoteFile[] files =
         [
             .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Engine,
-            .. Catalog.Online.Select(a => a.Archive),
+            .. Catalog.Online.SelectMany(a => a.Files),
         ];
         foreach (var file in files)
             Fetch.Delete(here.At(file));
@@ -192,7 +194,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 public sealed record Unpacked(string Folder, string Release);
 
 /// <summary>One thing to get, as the person sees it: a model with all its files, llama.cpp, or another company's agent.</summary>
-/// <param name="Into">Set when its files are archives.</param>
+/// <param name="Into">Set when its files are put together in a folder once they are there.</param>
 public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> Files, Unpacked? Into = null)
 {
     public const string EngineId = "engine";
@@ -203,7 +205,7 @@ public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> File
 
     public static Part Of(SpeechModel model) => new(model.Id, model.Name, [model.File]);
 
-    public static Part Of(OnlineAgent agent) => new(agent.Id, agent.Name, [agent.Archive], new(Path.Combine(agent.Archive.Folder, agent.Id), agent.Release));
+    public static Part Of(OnlineAgent agent) => new(agent.Id, agent.Name, agent.Files, new(Path.Combine("outside", agent.Id), agent.Release));
 
     public long Bytes => Files.Sum(f => f.Bytes);
 }

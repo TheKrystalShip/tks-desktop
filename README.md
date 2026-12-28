@@ -50,13 +50,21 @@ It needs:
 | Gemma 4 E2B | 4.4 GB | 6 GB | |
 | Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
 
-**Who answers** is picked in the settings, under *Model*: this computer, or Claude Code. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex or Antigravity. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
 
 **Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
 
-**Claude Code in place of the model:** one press gets it (254 MB), opens the person's browser to sign in to their own account with Anthropic, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble is orange then, and the settings show its models, its effort and how much of the
-account is used. What is said and the pictures of the screen go to Anthropic; the sound of the voice stays on the computer. When it cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics card its memory back.
+**Somebody else in place of the model:** one press gets their program, opens the person's browser to sign in to their own account, and has it answer. Voice, words, mute and double Escape stay as they are. The bubble has a colour of theirs then.
+
+| | Account | Download | Colour |
+|---|---|---|---|
+| Claude Code | Anthropic | 254 MB | orange |
+| Codex | OpenAI | 274 MB | violet |
+| Antigravity | Google | 333 MB | blue |
+
+What is said and the pictures of the screen go to that company; the sound of the voice stays on the computer. They have this app's tools and none of their own. When one cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics
+card its memory back.
 
 ### Where things are
 
@@ -64,7 +72,7 @@ account is used. What is said and the pictures of the screen go to Anthropic; th
 |---|---|
 | `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
 | the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`, and `outside\` with what answers online. One that has them already is used as it is |
-| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex and Antigravity, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
 
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.

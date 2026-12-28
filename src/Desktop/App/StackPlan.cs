@@ -26,6 +26,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <summary>Where the model server's key is kept.</summary>
     public static string KeyFile(string kept) => Path.Combine(kept, "model-server.key");
 
+    /// <summary>Where an agent's programs keep what is theirs, the sign-in too: apart from what the person has of the same vendor elsewhere on this computer.</summary>
+    public static string HomeOf(string kept, OnlineAgent agent) => Path.Combine(kept, "homes", agent.Id);
+
     // The model server's flags that are no setting: those of tks-assistant's deploy/model-server/tks-model-server.service.
     private const string ModelFlags =
         "--jinja -r \"</s>\" -ngl 999 --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 2048 -ub 1280 "
@@ -59,6 +62,8 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Front__PageDirectory"] = At("voice-page"),
             ["Front__Agents__desktop__Origin"] = Front,
         };
+        if (models.Agent is { HomeVariables.Count: > 0 } agent)
+            environment["Harness__Outside__Home"] = HomeOf(kept, agent);
         // One setting says where the model server is, to it and to the harness.
         environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
         return new StackPlan(
