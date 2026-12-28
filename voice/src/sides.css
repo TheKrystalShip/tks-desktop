@@ -22,7 +22,7 @@ body {
   color: var(--krystal-teal);
 }
 
-/* ---- the two sides, level with the bubble's middle and clear of its crown ---- */
+/* ---- the two sides, level with the bubble's middle and clear of its crown. Like the bubble, nothing here has an edge: its shadow parts it from the desktop. ---- */
 .side {
   position: absolute;
   top: 54.67px;
@@ -32,7 +32,6 @@ body {
   padding: var(--s-2) var(--s-3);
   transform: translateY(-50%);
   background: var(--surface-1);
-  border: var(--edge-strong);
   border-radius: var(--r-sm);
   box-shadow: var(--shadow-2);
   font-size: var(--text-base);
@@ -97,7 +96,6 @@ body {
   box-sizing: border-box;
   width: 360px;
   background: var(--surface-1);
-  border: var(--edge-strong);
   border-radius: var(--r-sm);
   box-shadow: var(--shadow-2);
   overflow: hidden;

@@ -17,7 +17,7 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 | smaller | it hears the person talk |
 | with a crossed microphone | muted, or Windows gives it no microphone |
 
-- **The words beside the bubble** are the person's on its left, as they were heard, and the assistant's on its right: the step it is at and the window it names for it, one segment for each part of its own
+- **The words beside the bubble** are the person's on its left, as they are spoken and in the end as they were heard, and the assistant's on its right: the step it is at and the window it names for it, one segment for each part of its own
   to-do list, and then the sentence it is saying. They come and go by themselves. A side is seen through while the mouse is on it, every click goes through it, and no screenshot has it.
 - **Pointing at the bubble** shows the last exchange below it, with a button to copy the answer; while the assistant works, the parts of the job and the keys that stop it.
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*

@@ -93,13 +93,14 @@ export function Voice({ client, app }) {
         case "steer": exchange.heard(outcome.heard, !!outcome.provisional, "more"); break;
         case "settled": exchange.settled(); break;
         case "mute": case "close": exchange.unheard(); break;
+        case "empty": exchange.hearing(""); break;
       }
       // "Stop listening" closes the microphone, as a click on the bubble does, and a click brings it back.
       if (outcome.became === "close") muteRef.current(true);
       if (outcome.became === "repeat") { hush(); say(answer.current); }
       if (outcome.say) say(outcome.say);
     },
-    onFailed: (e) => log("What was said could not be sent: " + e.message),
+    onFailed: (e) => { exchange.hearing(""); log("What was said could not be sent: " + e.message); },
     onOnset: () => { talk.onset(); setTalking(true); },
     onSpeechEnd: () => { talk.speechEnd(); setTalking(false); },
   });
@@ -181,7 +182,8 @@ export function Voice({ client, app }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
   }, [offered, mine, closed, retry]);
 
-  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic, microphone });
+  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic, microphone, onWords: words ? exchange.hearing : undefined });
+  React.useEffect(() => { if (muted) exchange.unheard(); }, [exchange, muted]);
   React.useEffect(() => chatAudio.speaker(speaker), [speaker]);
 
   React.useEffect(() => app.listen((message) => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- **The person's words show while they speak,** from the first second on. They stand in the quiet style and may correct themselves until the sentence is heard, and the assistant acts on what it came to alone. It needs the front 6.2.0 and the
+  harness 24.5.0 beside it; with older ones the words still come at the end.
+- **A sentence with a pause in it stays whole.** What was said after the pause took the place of what was said before.
+- **The words and the card have no edge,** as the bubble has none. A faint line stood between them and their shadow.
+
 ## 0.19.0
 
 - **The app has a settings window.** *Settings* in the bubble's menu opens it, and what is changed there holds at once.

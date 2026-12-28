@@ -37,6 +37,8 @@ function createExchange() {
   const never = (...names) => names.forEach((name) => clearTimeout(timers[name]));
 
   let wholeAt = 0;
+  // What the person had said when they went on: what is heard next follows it.
+  let before = "";
   // What was heard gives way once there is something on the other side, but not before it could be read.
   const giveWay = () => {
     if (!store.getState().you || store.getState().open) return;
@@ -52,17 +54,30 @@ function createExchange() {
      */
     heard(words, open, asks) {
       never("you");
+      // A word more to a request at work is told alone, though it goes on a sentence that stands here.
+      const you = before && !words.startsWith(before) ? `${before} ${words}` : words;
+      before = open ? you : "";
       if (!open) wholeAt = Date.now();
       const { asked } = store.getState();
-      set({ you: words, open, end: null, ...(asks ? { asked: asks === "anew" || words.startsWith(asked) ? words : `${asked} ${words}` } : {}) });
+      set({ you, open, end: null, ...(asks ? { asked: asks === "anew" || words.startsWith(asked) ? words : `${asked} ${words}` } : {}) });
       if (!open) later("you", ALONE_MS, () => { if (!store.getState().working) set({ you: "" }); });
+    },
+    /**
+     * What the person says at this moment, as far as it is read: it may still change, and `heard` tells what it came to.
+     * @param {string} words "" when nothing came of it
+     */
+    hearing(words) {
+      if (!words && !store.getState().open) return;
+      never("you");
+      const you = [before, words].filter(Boolean).join(" ");
+      set({ you, open: !!you, ...(words ? { end: null } : {}) });
     },
     /** What stands as said is whole: nothing more comes of it. */
     settled() {
       if (store.getState().open) this.heard(store.getState().you, false);
     },
     /** It was no word for the assistant. */
-    unheard() { never("you"); set({ you: "", open: false }); },
+    unheard() { never("you"); before = ""; set({ you: "", open: false }); },
 
     /** The assistant begins to work on what was said last. */
     begins() {
@@ -95,6 +110,7 @@ function createExchange() {
     /** The person pulled the emergency stop. */
     stopped() {
       never("say");
+      before = "";
       const { working, parts } = store.getState();
       if (!working) { set({ say: "" }); return; }
       const words = parts.length ? `Stopped, ${done(parts)} of ${parts.length} done` : "Stopped";

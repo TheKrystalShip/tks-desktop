@@ -90,3 +90,19 @@ it("is seen through while the mouse is on a side", () => {
   toPage({ kind: "point", over: "side" });
   expect(document.querySelector(".sides--through")).not.toBeNull();
 });
+
+it("shows the words as they are spoken, after those said before, and nothing of a sound that was no word", () => {
+  tell(() => exchange.hearing("Tell Marta"));
+  expect(screen.getByText("Tell Marta").className).toContain("side__words--open");
+  tell(() => exchange.heard("Tell Marta that Saturday works", true, "anew"));
+  tell(() => exchange.hearing("and put it"));
+  expect(screen.getByText("Tell Marta that Saturday works and put it")).toBeTruthy();
+  tell(() => exchange.hearing(""));
+  expect(screen.getByText("Tell Marta that Saturday works")).toBeTruthy();
+  tell(() => exchange.heard("and put it in my calendar.", false, "more"));
+  expect(screen.getByText("Tell Marta that Saturday works and put it in my calendar.").className).not.toContain("side__words--open");
+
+  tell(() => { exchange.unheard(); exchange.hearing("hm"); });
+  tell(() => exchange.hearing(""));
+  expect(document.querySelector(".side--you")).toBeNull();
+});
