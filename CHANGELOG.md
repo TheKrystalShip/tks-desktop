@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.24.2
+## 0.24.3
 
 - **The first version everybody can install.** The setup program installs the app, and the app gets a model that suits the graphics card, Whisper and Smart Turn on its first start. It needs Windows 10 from version 2004 and an NVIDIA card with 6 GB or more. The first start has only been
   tried with stand-ins for the card so far.
 - **What GitHub builds is run before it is published:** the installed app has to load its speech models and say that it hears and speaks. 0.24.1 came out without its speech libraries and was taken back within minutes.
+
+## 0.24.2
+
+- Not published: its build stopped before it began.
 
 ## 0.24.1
 
