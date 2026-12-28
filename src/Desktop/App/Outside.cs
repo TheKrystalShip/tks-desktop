@@ -52,8 +52,9 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
         // The model it goes back to is one that is there: getting one is a matter of the settings.
         return why is null ? null : new Cannot($"{agent.Name} {why}",
         [
-            .. missing ? [new PageAct(PageAct.Install, installed.File is null ? "Install" : "Update")]
-                : told!.State == OutsideTold.SignedOut ? [new PageAct(PageAct.SignIn, "Sign in")] : Array.Empty<PageAct>(),
+            .. missing ? agent.Program.Page is null ? [] : [new PageAct(PageAct.Install, installed.File is null ? "Install" : "Update")]
+                // What is free is used up for whoever is not signed in too, and an account may have more.
+                : told!.State == OutsideTold.SignedOut || told.State == OutsideTold.Spent && agent.SignedIn is null ? [new PageAct(PageAct.SignIn, "Sign in")] : Array.Empty<PageAct>(),
             selection.HasModel ? new(PageAct.Local, "Use " + selection.ModelName) : new(PageAct.Settings, "Settings"),
         ]);
     }

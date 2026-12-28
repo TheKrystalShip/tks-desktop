@@ -193,6 +193,9 @@ it("has another company's agent answer with one press, and shows what that one r
   screen.getByText("Not installed");
   button("Install Claude Code");
 
+  await online({ state: "missing", problem: "Not installed", installed: false, page: false });
+  expect(screen.queryByRole("button", { name: "Install Claude Code" }), "its maker has no page for that").toBeNull();
+
   await online({ state: "signing" });
   screen.getByText("Waiting for the sign-in in your browser");
   fireEvent.click(button("Open again"));
@@ -214,6 +217,17 @@ it("has another company's agent answer with one press, and shows what that one r
   await online({ state: "used", standing: { ...standing, used: [{ window: "PT5H", percent: 2, until: new Date(2030, 0, 2, 3, 10).toISOString() }] }, options: OPTIONS });
   screen.getByText("2%, until 03:10");
   vi.useRealTimers();
+
+  await online({ state: "used", standing: { state: "ready" }, options: OPTIONS, free: true });
+  screen.getByText("In use");
+  fireEvent.click(button("Sign in"));
+  expect(asked.at(-1)).toEqual({ kind: "signIn", id: "claude-code" });
+  await online({ state: "used", standing: { state: "spent" }, options: OPTIONS, free: true });
+  screen.getByText("Nothing left to use");
+  button("Sign in");
+  await online({ state: "used", standing: { state: "ready" }, options: OPTIONS, free: true, signedIn: true });
+  screen.getByText("Signed in");
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 
   fireEvent.click(button("This computer"));
   screen.getByText("Sonnet 5.6", { selector: "span" });

@@ -54,7 +54,8 @@ public sealed record Remembered(
 /// <summary>What is kept of another company's agent.</summary>
 /// <param name="Set">What the person chose of what it lets be set, by its own ids.</param>
 /// <param name="Options">What it let be set when it answered last: it is asked while it runs alone, and can be chosen from while it does not.</param>
-public sealed record AgentKept(IReadOnlyDictionary<string, string>? Set = null, IReadOnlyList<OutsideOptionTold>? Options = null)
+/// <param name="SignedIn">The person signed in to one that answers without, which does not say so itself.</param>
+public sealed record AgentKept(IReadOnlyDictionary<string, string>? Set = null, IReadOnlyList<OutsideOptionTold>? Options = null, bool SignedIn = false)
 {
     /// <summary>The options, with what was chosen since in them.</summary>
     public IReadOnlyList<OutsideOptionTold> Chosen => [.. (Options ?? []).Select(o => Set?.GetValueOrDefault(o.Id) is { } value ? o with { Value = value } : o)];

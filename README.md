@@ -50,7 +50,7 @@ It needs:
 | Gemma 4 E2B | 4.4 GB | 6 GB | |
 | Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
 
-**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex or Antigravity. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex, Antigravity or OpenCode. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
 
 **Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
@@ -62,6 +62,9 @@ for whisper.cpp, or a Smart Turn model with the input of version 3. When one doe
 | [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic | 2.1.327 | 46 MB | orange |
 | [Codex](https://learn.chatgpt.com/docs/codex/cli) | OpenAI | 0.180.0 | 42 MB | violet |
 | [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), its command line program | Google | 1.6.2 | nothing | blue |
+| [OpenCode](https://opencode.ai/v2/docs/), its command line program | none for its free models, or OpenCode | 2.4.4 | nothing | grey |
+
+OpenCode has no installer for Windows, so there is no *Install* for it: `npm install -g @opencode/cli`, or its `opencode.exe` in a folder of the search path. Its models are of many makers. Some of the free ones learn from what they are sent, some see no pictures, and there is a limit on their use that OpenCode does not publish.
 
 They keep themselves up to date. A newer one is used as it is, though it has not been tried here.
 
@@ -74,7 +77,7 @@ card its memory back.
 |---|---|
 | `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
 | the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`, and `outside\` with what answers online. One that has them already is used as it is |
-| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex and Antigravity, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex, Antigravity and OpenCode, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
 
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.

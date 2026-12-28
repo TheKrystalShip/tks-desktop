@@ -138,7 +138,8 @@ internal sealed partial class DesktopApp
                 SignIn(agent);
                 return true;
             case "install" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
-                Programs.Start(agent.Program.Page);
+                if (agent.Program.Page is { } page)
+                    Programs.Start(page);
                 return true;
             case "option" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && asked is { Option: { } option, Value: { } value }:
                 SetOption(agent, option, value);

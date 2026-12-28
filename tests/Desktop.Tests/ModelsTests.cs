@@ -345,6 +345,16 @@ public sealed class ModelsTests : IDisposable
     }
 
     [Fact]
+    public void The_address_of_a_sign_in_is_taken_from_what_the_program_writes_and_from_its_maker_s_own_site_alone()
+    {
+        var begins = Catalog.Online.Single(a => a.Id == "opencode").SignInPage!;
+
+        Installed.PageIn("●  https://opencode.ai/console/device?user_code=AB-1&client_id=opencode-cli\u001b[0m", begins).Should().Be("https://opencode.ai/console/device?user_code=AB-1&client_id=opencode-cli");
+        Installed.PageIn("https://opencode.ai.example.com/device", begins).Should().BeNull();
+        Installed.PageIn("Waiting for authorization...", begins).Should().BeNull();
+    }
+
+    [Fact]
     public void A_maker_s_program_is_looked_for_where_its_installers_put_it_and_then_in_the_search_path()
     {
         var codex = Catalog.Online.Single(a => a.Id == "codex").Program;
@@ -391,7 +401,7 @@ public sealed class ModelsTests : IDisposable
 
         Told(Here).Online.Select(a => (a.State, a.Installed)).Should().AllBeEquivalentTo(("missing", false));
         found = new Installed("there", null);
-        Told(Here).Online.Select(a => a.State).Should().Equal("absent", "absent", "here");
+        Told(Here).Online.Select(a => a.State).Should().Equal("absent", "absent", "here", "here");
         Told(Here, entering: ("claude-code", true)).Online[0].State.Should().Be("signing");
         var going = Told(Here, with);
         (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
@@ -436,6 +446,10 @@ public sealed class ModelsTests : IDisposable
         Cannot.Of(with, there, new OutsideTold("refused"), now)!.Words.Should().Be("Claude Code does not work, the logs say more");
         var gone = Cannot.Of(with, Installed.Not, new OutsideTold("down"), now)!;
         (gone.Words, gone.Acts[0]).Should().Be(("Claude Code is not installed", new PageAct("install", "Install")));
+
+        var free = Here with { Online = "opencode" };
+        Cannot.Of(free, there, new OutsideTold("spent", now.AddHours(1)), now)!.Acts[0].Should().Be(new PageAct("signIn", "Sign in"));
+        Cannot.Of(free, Installed.Not, null, now)!.Acts.Should().Equal([new PageAct("settings", "Settings")], "its maker has no installer to send anybody to");
 
         var own = Own("mine.gguf", "gemma4");
         Cannot.Of(with with { Model = own }, there, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));

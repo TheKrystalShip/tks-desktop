@@ -90,7 +90,7 @@ public sealed record ModelsTold(
             return new(
                 agent.Id, agent.Name, agent.Goes, Part.Of(agent)?.Bytes ?? 0, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, answers is null ? null : answers with { Options = null },
                 answers?.Options is { Count: > 0 } now ? now : kept?.Invoke(agent.Id).Chosen ?? [], chosen.Size(agent), look?.Invoke(agent) ?? new LookTold([agent.Colour.R, agent.Colour.G, agent.Colour.B]),
-                found.Problem(agent.Program), found.File is not null);
+                found.Problem(agent.Program), found.File is not null, agent.Program.Page is not null, agent.SignedIn is null, kept?.Invoke(agent.Id).SignedIn == true);
         }
 
         var recommended = Catalog.For(card);
@@ -135,9 +135,12 @@ public sealed record ModelTold(string Id, string Name, long Bytes, string State,
 /// <param name="Disk">What the app got for it takes of the disk; 0 while there is nothing.</param>
 /// <param name="Problem">Why its maker's program cannot be used: it is not installed, or too old.</param>
 /// <param name="Installed">Whether it is installed at all.</param>
+/// <param name="Page">Whether its maker has a page to be sent to for that.</param>
+/// <param name="Free">It answers with nobody signed in, and the person may sign in.</param>
+/// <param name="SignedIn">They did, for one that is <paramref name="Free"/>.</param>
 public sealed record OnlineTold(
     string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing, IReadOnlyList<OutsideOptionTold> Options, long Disk, LookTold Look,
-    string? Problem = null, bool Installed = true);
+    string? Problem = null, bool Installed = true, bool Page = true, bool Free = false, bool SignedIn = false);
 
 /// <summary>The bubble while an agent answers, for the page to draw small.</summary>
 /// <param name="Rows">Who sits in it, at rest (<see cref="Bubble.Avatar"/>); null where nobody does.</param>

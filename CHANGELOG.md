@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.0
+
+- **OpenCode can answer.** It is one more entry of *Who answers*, from version 2.4.4, and its free models need no account: *Use* has it answer at once. A sign-in is offered beside it, and when nothing is left. It takes a harness from 25.3.0.
+- It has no installer for Windows, so it is told as not installed and has no *Install*. The app finds it once it is there.
+
 ## 0.28.1
 
 - **Claude Code has to be 2.1.327 or newer,** which is what joins it to the app asks for. An older one was taken, signed in to and shown as in use, with no models to pick and no answer to anything.

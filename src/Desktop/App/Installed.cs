@@ -24,6 +24,13 @@ public sealed record Installed(string? File, Version? Version)
         return null;
     }
 
+    /// <summary>The address in a line a program writes, where it begins as it has to; null where there is none.</summary>
+    public static string? PageIn(string line, string begins)
+    {
+        var at = line.IndexOf(begins, StringComparison.Ordinal);
+        return at < 0 ? null : Regex.Match(line[at..], @"^[A-Za-z0-9:/?&=._%~+-]+").Value;
+    }
+
     /// <summary>The version in what a program writes of itself: <c>2.1.316 (Claude Code)</c>, <c>codex-cli 0.180.0</c>.</summary>
     public static Version? VersionIn(string said) => Regex.Match(said, @"\d+\.\d+\.\d+") is { Success: true } found ? new Version(found.Value) : null;
 }

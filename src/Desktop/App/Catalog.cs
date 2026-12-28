@@ -37,15 +37,21 @@ public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 /// <param name="Goes">Whom the person's words and pictures go to.</param>
 /// <param name="Program">The maker's program.</param>
 /// <param name="SignIn">What that is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
-/// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
+/// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for. Null for one that answers with nobody signed in: that is left to the person then.</param>
 /// <param name="Colour">The bubble's while it answers.</param>
-public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
+public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string? SignedIn, (byte R, byte G, byte B) Colour)
 {
     /// <summary>What speaks the Agent Client Protocol for a program that does not speak it; null for one that does.</summary>
     public Adapter? Adapter { get; init; }
 
-    /// <summary>The variables by which its program is told a folder of the app's for what it keeps. None for one that is told what to leave alone in another way.</summary>
-    public IReadOnlyList<string> HomeVariables { get; init; } = [];
+    /// <summary>
+    /// The variables by which its program is told a folder of the app's for what it keeps, each with the place in that folder it is given, or nothing for the folder itself. None for one
+    /// that is told what to leave alone in another way.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> HomeVariables { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>How the address of its sign-in begins, for a program that writes it and leaves the browser to whoever started it; null for one that opens the browser itself.</summary>
+    public string? SignInPage { get; init; }
 }
 
 /// <summary>A script and the Node that runs it, of the release that was tried.</summary>
@@ -57,10 +63,10 @@ public sealed record Adapter(string Release, IReadOnlyList<RemoteFile> Files, st
 
 /// <summary>A program the person installs.</summary>
 /// <param name="Name">Its file, without the ending.</param>
-/// <param name="Page">Where its maker says how it is installed and updated.</param>
+/// <param name="Page">Where its maker says how it is installed and updated; null where there is no installer to send the person to.</param>
 /// <param name="Oldest">The oldest version that was tried, and none before the one its adapter asks for (<c>minimumClaudeCodeVersion</c>, <c>minimumCodexVersion</c> in the package.json). A newer one is taken as it is.</param>
 /// <param name="Places">Where its installers put it, with variables of the system in them. It is looked for there first, and then in the search path.</param>
-public sealed record MakersProgram(string Name, string Page, Version Oldest, IReadOnlyList<string> Places);
+public sealed record MakersProgram(string Name, string? Page, Version Oldest, IReadOnlyList<string> Places);
 
 /// <summary>Everything the app can get by itself. Each entry's place, size and digest are its publisher's.</summary>
 public static class Catalog
@@ -158,13 +164,24 @@ public static class Catalog
             Adapter = new("2.18.0 on Node 26.15.1",
                 [Node, Npm("@agentclientprotocol/codex-acp", "2.18.0", 483_396, "f48fb195c509ddff3e9f881470bb96398f9decf449a87cb02f92567110aceb13")],
                 "node_modules/@agentclientprotocol/codex-acp/dist/index.js"),
-            HomeVariables = ["CODEX_HOME"],
+            HomeVariables = new Dictionary<string, string> { ["CODEX_HOME"] = "" },
         },
         new("antigravity", "Antigravity", "Google",
             new("agy", "https://antigravity.google/docs/getting-started/?tab=cli", new(1, 6, 2), [@"%LOCALAPPDATA%\agy\bin\agy.exe"]),
             SignIn: "login", SignedIn: "login --status", (0x31, 0x86, 0xFF))
         {
-            HomeVariables = ["HOME", "USERPROFILE"],
+            HomeVariables = new Dictionary<string, string> { ["HOME"] = "", ["USERPROFILE"] = "" },
+        },
+        new("opencode", "OpenCode", "OpenCode, and some free models learn from them",
+            new("opencode", null, new(2, 4, 4), [@"%USERPROFILE%\.opencode\bin\opencode.exe", @"%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe"]),
+            SignIn: "auth login opencode --method device --standalone", SignedIn: null, (0x4B, 0x4B, 0x4B))
+        {
+            SignInPage = "https://opencode.ai/",
+            // As the harness gives them (Vendors/OpenCode.cs there).
+            HomeVariables = new Dictionary<string, string>
+            {
+                ["HOME"] = "", ["USERPROFILE"] = "", ["XDG_CONFIG_HOME"] = ".config", ["XDG_DATA_HOME"] = @".local\share", ["XDG_STATE_HOME"] = @".local\state", ["XDG_CACHE_HOME"] = ".cache",
+            },
         },
     ];
 

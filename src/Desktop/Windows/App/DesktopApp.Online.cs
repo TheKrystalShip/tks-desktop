@@ -198,8 +198,8 @@ internal sealed partial class DesktopApp
             case PageAct.SignIn when _selection.Agent is { } agent:
                 SignIn(agent);
                 break;
-            case PageAct.Install when _selection.Agent is { } agent:
-                Programs.Start(agent.Program.Page);
+            case PageAct.Install when _selection.Agent?.Program.Page is { } page:
+                Programs.Start(page);
                 break;
             case PageAct.Local:
                 AnswerHere();
@@ -226,6 +226,12 @@ internal sealed partial class DesktopApp
             return;
         }
 
+        if (agent.SignedIn is not { } asks)
+        {
+            SignedIn(agent);
+            return;
+        }
+
         _entering = (agent.Id, false);
         _ = CheckAsync();
 
@@ -234,7 +240,7 @@ internal sealed partial class DesktopApp
             var signedIn = false;
             try
             {
-                using var asked = Start(agent, agent.SignedIn);
+                using var asked = Start(agent, asks);
                 await asked.WaitForExitAsync(_ending.Token).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
                 signedIn = asked.ExitCode == 0;
             }
@@ -265,12 +271,30 @@ internal sealed partial class DesktopApp
         {
             var asked = _signingIn = Start(agent, agent.SignIn);
             _ = WaitAsync(asked);
+            if (agent.SignInPage is { } begins)
+                _ = OpenPageAsync(asked, begins);
         }
         catch (Win32Exception ex)
         {
             Log(ex.Message);
             _entering = null;
             _failed = (agent.Id, "Did not start: its program does not start");
+        }
+
+        // It writes where the sign-in is and waits. Nothing else of what it writes is kept: the address holds the code of this sign-in.
+        async Task OpenPageAsync(Process asked, string begins)
+        {
+            var opened = false;
+            try
+            {
+                while (await asked.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
+                    if (!opened && Installed.PageIn(line, begins) is { } page)
+                        opened = Programs.Start(page);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
+            {
+                // It was given up.
+            }
         }
 
         async Task WaitAsync(Process asked)
@@ -285,6 +309,8 @@ internal sealed partial class DesktopApp
                 Log($"The sign-in ended with code {asked.ExitCode}");
                 asked.Dispose();
                 (_signingIn, _entering) = (null, null);
+                if (done && agent.SignedIn is null)
+                    Remember(_remembered.With(agent.Id, _remembered.Agent(agent.Id) with { SignedIn = true }));
                 if (done)
                     SignedIn(agent);
                 else
@@ -323,8 +349,13 @@ internal sealed partial class DesktopApp
     {
         var start = new ProcessStartInfo(FoundOf(agent).File ?? throw new Win32Exception($"{agent.Name} is not installed."), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept };
         // The harness starts it with the same folder, and finds the sign-in there.
-        foreach (var variable in agent.HomeVariables)
-            start.Environment[variable] = Directory.CreateDirectory(StackPlan.HomeOf(Kept, agent)).FullName;
-        return Process.Start(start) ?? throw new Win32Exception("It did not start.");
+        foreach (var (variable, place) in agent.HomeVariables)
+            start.Environment[variable] = Directory.CreateDirectory(Path.Combine(StackPlan.HomeOf(Kept, agent), place)).FullName;
+        if (agent.SignInPage is null)
+            return Process.Start(start) ?? throw new Win32Exception("It did not start.");
+        (start.RedirectStandardOutput, start.RedirectStandardInput) = (true, true);
+        var started = Process.Start(start) ?? throw new Win32Exception("It did not start.");
+        started.StandardInput.Close();
+        return started;
     }
 }
