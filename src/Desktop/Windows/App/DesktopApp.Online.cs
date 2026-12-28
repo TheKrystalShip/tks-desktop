@@ -93,6 +93,8 @@ internal sealed partial class DesktopApp
 
     private Installed LookFor(OnlineAgent agent)
     {
+        if (agent.Program is null)
+            return Installed.Needless;
         var file = Installed.Find(agent.Program, Environment.ExpandEnvironmentVariables, PersonChoices.SearchPath, File.Exists);
         var written = file is null ? default : File.GetLastWriteTimeUtc(file);
         if (_found.TryGetValue(agent.Id, out var known) && known.File == file && known.Written == written)
@@ -198,11 +200,14 @@ internal sealed partial class DesktopApp
             case PageAct.SignIn when _selection.Agent is { } agent:
                 SignIn(agent);
                 break;
-            case PageAct.Install when _selection.Agent?.Program.Page is { } page:
+            case PageAct.Install when _selection.Agent?.Program?.Page is { } page:
                 Programs.Start(page);
                 break;
             case PageAct.Local:
                 AnswerHere();
+                break;
+            case PageAct.Models:
+                OpenSettings("model");
                 break;
             case PageAct.Settings:
                 OpenSettings();
@@ -223,6 +228,15 @@ internal sealed partial class DesktopApp
         if (!_selection.Has(agent) && Part.Of(agent) is { } adapter)
         {
             Get(adapter, () => Enter(agent));
+            return;
+        }
+
+        if (agent.Program is null)
+        {
+            if (Secret.Read(KeyOf(agent)) is not null)
+                SignedIn(agent);
+            else
+                SignIn(agent);
             return;
         }
 
@@ -262,6 +276,12 @@ internal sealed partial class DesktopApp
         StopSigningIn();
         _entering = (agent.Id, true);
         Log($"The person signs in to {agent.Name} in their browser");
+        if (agent.Program is null)
+        {
+            _ = SignInHereAsync(agent);
+            return;
+        }
+
         try
         {
             var asked = _signingIn = Start(agent, agent.SignIn, read: agent.SignInPage is not null);
@@ -313,6 +333,49 @@ internal sealed partial class DesktopApp
         }
     }
 
+    // Where the key of the person's account with an agent without a program is kept.
+    private static string KeyOf(OnlineAgent agent) => Path.Combine(StackPlan.HomeOf(Kept, agent), "key");
+
+    private CancellationTokenSource? _browser;
+
+    // An agent without a program gives the app a key of the account.
+    private async Task SignInHereAsync(OnlineAgent agent)
+    {
+        var waiting = _browser = CancellationTokenSource.CreateLinkedTokenSource(_ending.Token);
+        string? why = null;
+        try
+        {
+            using var asked = new RouterSignIn();
+            Programs.Start(asked.Page);
+            if (await asked.KeyAsync(Asking, waiting.Token).ConfigureAwait(false) is { } key)
+                Secret.Write(KeyOf(agent), key);
+            else
+                why = "it was refused";
+        }
+        catch (OperationCanceledException) when (waiting.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException or Win32Exception)
+        {
+            why = ex.Message;
+        }
+
+        _window.Do(() =>
+        {
+            // Another one was started, or the person gave it up.
+            if (_browser != waiting)
+                return;
+            (_browser, _entering) = (null, null);
+            Log(why is null ? "The sign-in brought a key" : "The sign-in did not work: " + why);
+            if (why is null)
+                SignedIn(agent);
+            else
+                _failed = (agent.Id, "The sign-in did not work");
+            TellSettings();
+        });
+    }
+
     // A program that runs already holds what it knew of the account, so it starts again.
     private void SignedIn(OnlineAgent agent)
     {
@@ -323,6 +386,8 @@ internal sealed partial class DesktopApp
     private void StopSigningIn()
     {
         _entering = null;
+        _browser?.Cancel();
+        _browser = null;
         if (_signingIn is not { } asked)
             return;
         _signingIn = null;

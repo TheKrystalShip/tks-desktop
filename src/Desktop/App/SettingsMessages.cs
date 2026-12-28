@@ -90,7 +90,7 @@ public sealed record ModelsTold(
             return new(
                 agent.Id, agent.Name, agent.Goes, Part.Of(agent)?.Bytes ?? 0, state, part?.Got ?? 0, failed is { } last && last.Id == agent.Id ? last.Why : null, answers is null ? null : answers with { Options = null },
                 answers?.Options is { Count: > 0 } now ? now : kept?.Invoke(agent.Id).Chosen ?? [], chosen.Size(agent), look?.Invoke(agent) ?? new LookTold([agent.Colour.R, agent.Colour.G, agent.Colour.B]),
-                found.Problem(agent.Program), found.File is not null, agent.Program.Page is not null);
+                found.Problem(agent.Program), found.File is not null || agent.Program is null, agent.Program?.Page is not null);
         }
 
         var recommended = Catalog.For(card);

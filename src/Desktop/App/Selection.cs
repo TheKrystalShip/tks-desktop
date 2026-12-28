@@ -106,7 +106,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     /// <summary>The settings with these models in them.</summary>
     /// <param name="program">Where the program of the agent that answers was found; null where none does, or it was not.</param>
-    public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings, string? program = null)
+    /// <param name="account">The key of the person's account with an agent that has no program.</param>
+    public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings, string? program = null, string? account = null)
     {
         var with = new Dictionary<string, string>(settings, StringComparer.Ordinal)
         {
@@ -117,7 +118,11 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         if (Agent is { } agent)
         {
             with["Harness__Outside__Vendor"] = agent.Id;
-            if (program is null)
+            if (agent.Program is null)
+            {
+                with["Harness__Outside__Key"] = account ?? "";
+            }
+            else if (program is null)
             {
                 // No file has that name, so the harness says at once that it does not start. An adapter would look for the program for a while.
                 with["Harness__Outside__Program"] = agent.Program.Name + " is not installed";

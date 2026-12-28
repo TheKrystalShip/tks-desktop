@@ -23,7 +23,7 @@ internal sealed partial class DesktopApp
     private StackPlan Plan(Selection models)
     {
         _program = models.Agent is { } agent ? FoundOf(agent).File : null;
-        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program);
+        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program, models.Agent is { Program: null } asked ? Secret.Read(KeyOf(asked)) : null);
     }
 
     // The maker's program the harness was started with; null for none, and for one that was not there.
@@ -138,7 +138,7 @@ internal sealed partial class DesktopApp
                 SignIn(agent);
                 return true;
             case "install" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
-                if (agent.Program.Page is { } page)
+                if (agent.Program?.Page is { } page)
                     Programs.Start(page);
                 return true;
             case "option" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && asked is { Option: { } option, Value: { } value }:

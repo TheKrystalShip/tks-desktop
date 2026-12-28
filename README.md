@@ -50,7 +50,7 @@ It needs:
 | Gemma 4 E2B | 4.4 GB | 6 GB | |
 | Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
 
-**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex, Antigravity or OpenCode. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex, Antigravity, OpenCode or OpenRouter. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
 
 **Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.
@@ -62,9 +62,13 @@ for whisper.cpp, or a Smart Turn model with the input of version 3. When one doe
 | [Claude Code](https://code.claude.com/docs/en/setup) | Anthropic | 2.1.327 | 46 MB | orange |
 | [Codex](https://learn.chatgpt.com/docs/codex/cli) | OpenAI | 0.180.0 | 42 MB | violet |
 | [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli), its command line program | Google | 1.6.2 | nothing | blue |
-| [OpenCode](https://opencode.ai/v2/docs/), its command line program | OpenCode, with a plan or credits | 2.4.4 | nothing | grey |
+| [OpenCode](https://opencode.ai/v2/docs/), its command line program | what the person connected to it, or OpenCode | 2.4.4 | nothing | grey |
+| [OpenRouter](https://openrouter.ai) | OpenRouter | no program | a key of the account | lime |
 
-OpenCode has no installer for Windows, so there is no *Install* for it: `npm install -g @opencode/cli`, or its `opencode.exe` in a folder of the search path. Its models are of many makers, and one that sees no pictures cannot see the screen. Its free models answer in OpenCode alone and are not offered here.
+OpenCode has no installer for Windows, so there is no *Install* for it: `npm install -g @opencode/cli`, or its `opencode.exe` in a folder of the search path. It answers with what the person has connected in their own OpenCode. Its free models answer in OpenCode alone and are not offered here.
+
+**OpenRouter** is no agent: tks-assistant asks one of its models as it asks the one of this computer, with its own instructions. Every model the account may use is in the list, which is searched. The free ones stand first, each other one with what a million tokens cost, and those that see no pictures or call no tools at the end, where they cannot be
+picked. A step of a task is a request, and an account that never bought credits has 50 free ones a day. A free model is often overloaded; the card then offers another. The key is encrypted by Windows for this person (`homes\openrouter\key`).
 
 They keep themselves up to date. A newer one is used as it is, though it has not been tried here.
 
@@ -77,7 +81,7 @@ card its memory back.
 |---|---|
 | `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
 | the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`, and `outside\` with what answers online. One that has them already is used as it is |
-| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex, Antigravity and OpenCode, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex and Antigravity, the settings OpenCode runs with here and the key of OpenRouter, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
 
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.

@@ -89,3 +89,6 @@ body { margin: 0; }
 /* How much of an account's allowance is used, and until when. */
 .answers__part { display: inline-flex; align-items: center; gap: var(--s-3); }
 .answers__part > :first-child { width: 160px; }
+
+/* A list that is searched: as wide as a name with what it costs. */
+.answers__search { width: 380px; }

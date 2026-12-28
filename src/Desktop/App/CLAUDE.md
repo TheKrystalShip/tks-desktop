@@ -22,6 +22,7 @@ These are the app's parts that can be tested on any system. What runs them is in
 
 - **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
 - **`HomeVariables` keep an agent's sign-in and settings in a folder of the app's.** The sign-in and the harness have to be told the same one, or the person signs in and nobody is.
+- **One without a program** (`Program: null`) is asked by the harness itself, with a key of the person's account. `RouterSignIn` gets it, and it is the only secret the app holds: `Secret` keeps it, and it goes to the harness alone, in `Harness__Outside__Key`.
 - **The maker's program is the person's** (`MakersProgram`): the app installs, updates and deletes none. It is found again each time (`Installed.Find`), because it may come, go or change at any moment. `Oldest` is the oldest that was tried, and there is no newest: raise it when the adapter or the harness needs more.
 - **An `Adapter` is of one release,** pinned as every file the app gets, and is got anew by every installation that uses it when `Release` changes. It is changed when a maker's program does not work with it any more, and tried first as `../tks-assistant/src/Harness.Outside/CLAUDE.md` says. Its packages stand under `node_modules` because Node looks for
   one another's there.

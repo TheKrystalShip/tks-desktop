@@ -405,7 +405,8 @@ internal sealed partial class DesktopApp : IDisposable
 
     private static string ChoicesFile => OffLimitsChoices.PathIn(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
 
-    private void OpenSettings()
+    /// <param name="tab">The part to open them at, by its name in the page's address; null for the first.</param>
+    private void OpenSettings(string? tab = null)
     {
         if (_settings is { } open)
         {
@@ -413,7 +414,7 @@ internal sealed partial class DesktopApp : IDisposable
             return;
         }
 
-        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
+        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html" + (tab is null ? "" : "#" + tab)), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
     }
 
     private void CloseSettings()

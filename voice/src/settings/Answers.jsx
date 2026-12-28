@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, IconButton, Menu, MenuItem, Meter, Select, SettingsRow, SettingsSection, Toggle, useStore } from "@thekrystalship/krystal";
+import { Button, Combobox, IconButton, Menu, MenuItem, Meter, Select, SettingsRow, SettingsSection, Toggle, useStore } from "@thekrystalship/krystal";
 import { choices, choose } from "../choices.js";
 import { Got, Loading, lower, size } from "./Models.jsx";
 
@@ -26,7 +26,10 @@ import { Got, Loading, lower, size } from "./Models.jsx";
 
 const OWN_FILE = "own file";
 const ICONS = { model: "box", thought_level: "gauge", speed: "zap" };
-const USED = { PT5H: { icon: "timer", title: "Used in 5 hours" }, P7D: { icon: "calendar", title: "Used this week" } };
+const USED = { PT5H: { icon: "timer", title: "Used in 5 hours" }, P7D: { icon: "calendar", title: "Used this week" }, "free-requests": { icon: "ticket", title: "Free requests today" } };
+// A longer list of choices is searched.
+const PLAIN = 12;
+const UNFIT = { blind: "cannot see the screen", "no-tools": "cannot use the computer", mute: "does not write", later: "answers hours later" };
 
 const rgb = (/** @type {number[]} */ [r, g, b]) => `rgb(${r} ${g} ${b})`;
 
@@ -46,11 +49,14 @@ const when = (at) => {
   return then.getTime() - Date.now() < 24 * 60 * 60 * 1000 ? then.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : then.toLocaleDateString("en", { weekday: "long" });
 };
 
-/** Why it cannot answer; null when it can. @param {import("./appSettings.js").Standing | null} standing */
-const cannot = (standing) => {
+/** Why it cannot answer; null when it can. @param {import("./appSettings.js").Standing | null} standing @param {string} [model] the model that answers, by its name */
+const cannot = (standing, model) => {
   switch (standing?.state) {
     case "signed-out": return "Not signed in";
-    case "spent": return `Nothing left to use${standing.until ? ` until ${when(standing.until)}` : ""}`;
+    case "spent": return standing.lacks === "credits" ? "No credits left"
+      : `${standing.lacks === "free-requests" ? "No free requests left" : "Nothing left to use"}${standing.until ? ` until ${when(standing.until)}` : ""}`;
+    // What stands before the colon is its maker.
+    case "busy": return `${model ? model.split(": ").at(-1) : "The model"} is overloaded`;
     case "unreachable": return "Cannot be reached";
     case "down": return "Its program does not start";
     case "refused": return "Does not work, the logs say more";
@@ -162,6 +168,15 @@ const thisComputer = (/** @type {Store} */ app, /** @type {Models} */ models, /*
 
 // ---- another company's agent -----------------------------------------------------------------------
 
+const dollars = (/** @type {number} */ price) => `$${price < 0.1 ? price.toFixed(3).replace(/0$/, "") : price.toFixed(2)}`;
+
+/** What stands beside a choice: why it cannot be made, or what it costs for a million tokens. @param {import("./appSettings.js").Choice} choice */
+const beside = ({ unfit, priceIn, priceOut }) => {
+  if (unfit) return UNFIT[unfit] || "cannot be used here";
+  if (typeof priceIn !== "number" || typeof priceOut !== "number") return undefined;
+  return priceIn === 0 && priceOut === 0 ? "Free" : `${dollars(priceIn)} in, ${dollars(priceOut)} out`;
+};
+
 /** What an agent lets be set, drawn by what it is: a choice as a list, a switch as one. */
 function Option({ app, agent, option, changing }) {
   const { id, name, category, value, choices: offered } = option;
@@ -169,7 +184,10 @@ function Option({ app, agent, option, changing }) {
   const label = `${name} of ${agent.name}`;
   return (
     <SettingsRow icon={ICONS[category] || "sliders-horizontal"} title={name}>
-      {offered?.length ? (
+      {offered?.length > PLAIN ? (
+        <Combobox className="answers__search" size="sm" aria-label={label} value={value} disabled={changing} empty="No such one" onFocus={(e) => e.target.select()} onChange={(to) => to && to !== value && set(to)}
+          options={offered.map((c) => ({ value: c.id, label: c.name, detail: beside(c), disabled: !!c.unfit }))} />
+      ) : offered?.length ? (
         <Select variant="inline" size="sm" aria-label={label} value={value} disabled={changing} onChange={(e) => set(e.target.value)} options={offered.map((c) => ({ value: c.id, label: c.name }))} />
       ) : <Toggle on={value === "true"} label={label} disabled={changing} onChange={(on) => set(String(on))} />}
     </SettingsRow>
@@ -180,26 +198,28 @@ function Option({ app, agent, option, changing }) {
 const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing) => {
   const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed, page = true } = agent;
   const model = options.find((o) => o.category === "model");
+  const answers = model?.choices?.find((c) => c.id === model.value)?.name;
   const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
   const ready = state === "used" || state === "here" || state === "loading";
   return {
     id, name, mark: <Mark look={look} />, goes: `Your words and screenshots go to ${goes}`, state, bytes, got,
-    trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing) : null),
+    trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing, answers) : null),
     signIn: standing?.state === "signed-out",
     get: problem && page ? (installed ? "Update" : "Install") : undefined, broken: !!problem,
-    model: model?.choices?.find((c) => c.id === model.value)?.name,
+    model: answers,
     use: () => app.ask("answers", { id }),
     rows: ready && (options.length > 0 || disk > 0) ? (
       <>
         {options.map((o) => <Option key={o.id} app={app} agent={agent} option={o} changing={changing} />)}
-        {(standing?.used || []).filter((u) => USED[u.window]).map((u) => (
-          <SettingsRow key={u.window} icon={USED[u.window].icon} title={USED[u.window].title}>
+        {(standing?.used || []).map((u) => ({ ...u, as: USED[u.what || u.window] })).filter((u) => u.as).map((u) => (
+          <SettingsRow key={u.as.title} icon={u.as.icon} title={u.as.title}>
             <span className="answers__part">
-              <Meter value={u.percent} max={100} label={USED[u.window].title} />
-              <span className="settings__quiet">{Math.round(u.percent)}%{u.until && `, until ${when(u.until)}`}</span>
+              <Meter value={u.percent} max={100} label={u.as.title} />
+              <span className="settings__quiet">{typeof u.count === "number" ? `${u.count} of ${u.most}` : `${Math.round(u.percent)}%`}{u.until && `, until ${when(u.until)}`}</span>
             </span>
           </SettingsRow>
         ))}
+        {typeof standing?.credits === "number" && <SettingsRow icon="wallet" title="Credits" value={standing.credits > 0 ? `$${standing.credits.toFixed(2)}` : "None"} />}
         {account && <SettingsRow icon="user" title="Account" value={account} />}
         {disk > 0 && (
           <SettingsRow icon="hard-drive" title="On the disk" value={size(disk)}>

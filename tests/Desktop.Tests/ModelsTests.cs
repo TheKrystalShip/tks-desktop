@@ -355,6 +355,19 @@ public sealed class ModelsTests : IDisposable
     }
 
     [Fact]
+    public void One_without_a_program_is_asked_with_the_key_of_the_account()
+    {
+        var here = Here with { Online = "openrouter", Set = new Dictionary<string, string> { ["model"] = "a/b:free" } };
+        var agent = here.Agent!;
+
+        (here.Has(agent), Installed.Needless.Problem(agent.Program)).Should().Be((true, null));
+        var environment = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "", account: "sk-1").Environment;
+        (environment["Harness__Outside__Vendor"], environment["Harness__Outside__Key"], environment["Harness__Outside__Options__model"]).Should().Be(("openrouter", "sk-1", "a/b:free"));
+        environment.Keys.Should().NotContain("Harness__Outside__Program").And.NotContain("Harness__Outside__Home");
+        StackPlan.For("app", "kept", "self", SettingsFile.Defaults, Here with { Online = "opencode" }, "key", "", @"C:\opencode.exe").Environment["Harness__Outside__Home"].Should().Be(Path.Combine("kept", "homes", "opencode"));
+    }
+
+    [Fact]
     public void A_maker_s_program_is_looked_for_where_its_installers_put_it_and_then_in_the_search_path()
     {
         var codex = Catalog.Online.Single(a => a.Id == "codex").Program;
@@ -399,9 +412,9 @@ public sealed class ModelsTests : IDisposable
         ModelsTold Told(Selection chosen, Selection? next = null, (string, bool)? entering = null, OutsideTold? outside = null) =>
             ModelsTold.Of(false, Card, chosen, next, null, DownloadStanding.None, 5, 0, entering, outside, installed: _ => found);
 
-        Told(Here).Online.Select(a => (a.State, a.Installed)).Should().AllBeEquivalentTo(("missing", false));
+        Told(Here).Online.Select(a => (a.State, a.Installed)).Should().Equal(("missing", false), ("missing", false), ("missing", false), ("missing", false), ("here", true));
         found = new Installed("there", null);
-        Told(Here).Online.Select(a => a.State).Should().Equal("absent", "absent", "here", "here");
+        Told(Here).Online.Select(a => a.State).Should().Equal("absent", "absent", "here", "here", "here");
         Told(Here, entering: ("claude-code", true)).Online[0].State.Should().Be("signing");
         var going = Told(Here, with);
         (going.List[0].State, going.Online[0].State).Should().Be(("absent", "loading"));
@@ -449,6 +462,16 @@ public sealed class ModelsTests : IDisposable
 
         var open = Here with { Online = "opencode" };
         Cannot.Of(open, Installed.Not, null, now)!.Acts.Should().Equal([new PageAct("settings", "Settings")], "its maker has no installer to send anybody to");
+
+        var router = Here with { Online = "openrouter" };
+        PageAct[] another = [new("models", "Another model"), new("settings", "Settings")];
+        OutsideOptionTold[] model = [new("model", "Model", "g", "model", [new("g", "Google: Gemma 4 31B", 0, 0)])];
+        Cannot? Router(OutsideTold told) => Cannot.Of(router, Installed.Needless, told, now);
+        Router(new("ready")).Should().BeNull();
+        Router(new("busy", Options: model))!.Should().BeEquivalentTo(new Cannot("Gemma 4 31B is overloaded", another));
+        Router(new("spent", now.AddHours(3), Lacks: "free-requests"))!.Should().BeEquivalentTo(new Cannot("No free requests left until 21:00", another));
+        Router(new("spent", Lacks: "credits"))!.Should().BeEquivalentTo(new Cannot("OpenRouter has no credits left", another));
+        Router(new("signed-out"))!.Acts[0].Id.Should().Be("signIn");
 
         var own = Own("mine.gguf", "gemma4");
         Cannot.Of(with with { Model = own }, there, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));

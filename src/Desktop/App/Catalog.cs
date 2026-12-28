@@ -35,11 +35,11 @@ public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 /// </summary>
 /// <param name="Id">What the harness knows it by.</param>
 /// <param name="Goes">Whom the person's words and pictures go to.</param>
-/// <param name="Program">The maker's program.</param>
+/// <param name="Program">The maker's program; null for one that has none: the harness asks it directly, with a key the app gets as the person signs in (<see cref="RouterSignIn"/>).</param>
 /// <param name="SignIn">What that is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
 /// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
 /// <param name="Colour">The bubble's while it answers.</param>
-public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
+public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram? Program, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
 {
     /// <summary>What speaks the Agent Client Protocol for a program that does not speak it; null for one that does.</summary>
     public Adapter? Adapter { get; init; }
@@ -175,18 +175,19 @@ public static class Catalog
         {
             HomeVariables = new Dictionary<string, string> { ["HOME"] = "", ["USERPROFILE"] = "" },
         },
-        new("opencode", "OpenCode", "OpenCode",
+        new("opencode", "OpenCode", "OpenCode and the model's maker",
             new("opencode", null, new(2, 4, 4), [@"%USERPROFILE%\.opencode\bin\opencode.exe", @"%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe"]),
             SignIn: "auth login opencode --method device --standalone", SignedIn: "auth list --standalone", (0x4B, 0x4B, 0x4B))
         {
             Nobody = "No authenticated integrations",
             SignInPage = "https://opencode.ai/",
-            // As the harness gives them (Vendors/OpenCode.cs there).
+            // As the harness gives them (Vendors/OpenCode.cs there). Its data stays the person's own: what they connected to it is there.
             HomeVariables = new Dictionary<string, string>
             {
-                ["HOME"] = "", ["USERPROFILE"] = "", ["XDG_CONFIG_HOME"] = ".config", ["XDG_DATA_HOME"] = @".local\share", ["XDG_STATE_HOME"] = @".local\state", ["XDG_CACHE_HOME"] = ".cache",
+                ["XDG_CONFIG_HOME"] = ".config", ["XDG_STATE_HOME"] = @".local\state", ["XDG_CACHE_HOME"] = ".cache",
             },
         },
+        new("openrouter", "OpenRouter", "OpenRouter and the model's maker", Program: null, SignIn: "", SignedIn: "", (0xC8, 0xFF, 0x00)),
     ];
 
     /// <summary>The model to recommend for a card; null when the card is none the app runs on, or holds none of them.</summary>

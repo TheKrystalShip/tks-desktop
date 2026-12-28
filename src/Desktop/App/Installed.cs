@@ -9,9 +9,12 @@ public sealed record Installed(string? File, Version? Version)
 {
     public static Installed Not { get; } = new(null, null);
 
-    /// <summary>Why it cannot be used, as the person is told; null when it can.</summary>
-    public string? Problem(MakersProgram program) =>
-        File is null ? "Not installed" : Version is { } version && version < program.Oldest ? $"Version {version} is too old, {program.Oldest} is needed" : null;
+    /// <summary>For an agent without a program.</summary>
+    public static Installed Needless { get; } = new(null, null);
+
+    /// <summary>Why it cannot be used, as the person is told; null when it can, and when there is no program to need.</summary>
+    public string? Problem(MakersProgram? program) =>
+        program is null ? null : File is null ? "Not installed" : Version is { } version && version < program.Oldest ? $"Version {version} is too old, {program.Oldest} is needed" : null;
 
     /// <summary>Looks for it: where its installers put it, and then in the search path.</summary>
     /// <param name="expand">Puts the system's variables into a place.</param>

@@ -236,6 +236,43 @@ it("has another company's agent answer with one press, and shows what that one r
   expect(asked.at(-1)).toEqual({ kind: "delete", id: "claude-code" });
 });
 
+it("searches a long list of models, says what each costs, and lets none be chosen that cannot work", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2030, 0, 1, 20, 0) });
+  Element.prototype.scrollIntoView = () => {};
+  await shown();
+  tab("Model");
+  const choices = [
+    { id: "p", name: "P: Particle", priceIn: 0, priceOut: 0, unfit: null }, { id: "c", name: "A: Claude", priceIn: 2, priceOut: 10, unfit: null }, { id: "h", name: "T: Cheap", priceIn: 0.035, priceOut: 0.14, unfit: null },
+    { id: "auto", name: "Auto", priceIn: null, priceOut: null, unfit: null }, { id: "b", name: "Z: Blind", priceIn: 0, priceOut: 0, unfit: "blind" }, ...Array.from({ length: 10 }, (_, i) => ({ id: `m${i}`, name: `M: ${i}`, priceIn: 1, priceOut: 1, unfit: null })),
+  ];
+  const router = (standing, value = "p") => tell(withModels({ list: [{ ...MODELS.list[0], state: "here" }], online: [{ ...MODELS.online[0], id: "openrouter", name: "OpenRouter", bytes: 0, state: "used", standing, options: [{ id: "model", name: "Model", category: "model", value, choices }] }] }));
+  await router({ state: "ready", credits: 0, used: [{ window: "P1D", what: "free-requests", percent: 24, count: 12, most: 50, until: new Date(2030, 0, 2, 1, 0).toISOString() }] });
+  screen.getByText("12 of 50, until 01:00");
+  screen.getByText("None");
+
+  const field = screen.getByRole("combobox", { name: "Model of OpenRouter" });
+  fireEvent.click(field);
+  // The list stands once its place is known.
+  await screen.findAllByRole("option");
+  const texts = () => screen.getAllByRole("option").map((o) => o.textContent);
+  expect(texts().slice(0, 5)).toEqual(["P: ParticleFree", "A: Claude$2.00 in, $10.00 out", "T: Cheap$0.035 in, $0.14 out", "Auto", "Z: Blindcannot see the screen"]);
+  fireEvent.click(screen.getByRole("option", { name: /Blind/ }));
+  fireEvent.change(field, { target: { value: "claude" } });
+  expect(texts()).toHaveLength(1);
+  expect(asked.filter((a) => a.kind === "option")).toEqual([]);
+  fireEvent.click(screen.getByRole("option", { name: /Claude/ }));
+  expect(asked.at(-1)).toEqual({ kind: "option", id: "openrouter", option: "model", value: "c" });
+
+  await router({ state: "busy", credits: 8.4, used: [] }, "c");
+  screen.getByText("Claude is overloaded");
+  screen.getByText("$8.40");
+  await router({ state: "spent", lacks: "free-requests", until: new Date(2030, 0, 2, 1, 0).toISOString() });
+  screen.getByText("No free requests left until 01:00");
+  await router({ state: "spent", lacks: "credits" });
+  screen.getByText("No credits left");
+  vi.useRealTimers();
+});
+
 it("keeps whether it thinks first, which the voice page reads", async () => {
   await shown();
   tab("Model");

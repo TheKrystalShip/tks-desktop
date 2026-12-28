@@ -40,11 +40,13 @@ import { createStore } from "@thekrystalship/krystal";
  */
 /**
  * @typedef {object} Standing how the agent that answers stands, as the harness says it
- * @property {"ready" | "signed-out" | "spent" | "unreachable" | "down" | "refused"} state
+ * @property {"ready" | "signed-out" | "spent" | "unreachable" | "down" | "refused" | "busy"} state
  * @property {string | null} until when there is something to use again
  * @property {string | null} account
  * @property {string | null} email
- * @property {{ window: string, percent: number, until: string | null }[] | null} used
+ * @property {{ window: string, percent: number, until: string | null, what?: string | null, count?: number | null, most?: number | null }[] | null} used
+ * @property {"free-requests" | "credits" | null} [lacks] what is used up, where it is not all of it
+ * @property {number | null} [credits] what is left to spend, in dollars
  */
 /**
  * @typedef {object} Option one thing an agent lets be set, in its own words
@@ -52,7 +54,15 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {string} name
  * @property {string | null} category `model`, `thought_level` or another word
  * @property {string} value the id of the choice that holds, or "true" or "false" for a switch
- * @property {{ id: string, name: string }[] | null} choices none for a switch
+ * @property {Choice[] | null} choices none for a switch
+ */
+/**
+ * @typedef {object} Choice
+ * @property {string} id
+ * @property {string} name
+ * @property {number | null} [priceIn] what a million tokens read cost, in dollars; 0 for nothing, null where it is not known
+ * @property {number | null} [priceOut] the same for a million written
+ * @property {string | null} [unfit] why it cannot be chosen
  */
 /**
  * @typedef {object} OnlineAgent another company's agent, which may answer in place of the language model

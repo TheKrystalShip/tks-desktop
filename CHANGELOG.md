@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0
+
+- **A model of OpenRouter can answer,** of all the person's account may use, the free ones too. Signing in happens in the browser and leaves the app a key, which Windows encrypts. The settings say how many of the day's free requests are used and what credits are left. It takes a harness from 25.4.0.
+- **A long list of models is searched,** says what each costs, and why one cannot be picked.
+- **When a model is overloaded or its allowance is used up,** the card offers another model, which opens the settings at the list.
+- **OpenCode answers with what the person connected in their own OpenCode,** so whoever uses it already has nothing to sign in to.
+
 ## 0.29.0
 
 - **OpenCode can answer.** It is one more entry of *Who answers*, from version 2.4.4, for an account with a plan or credits. Its free models answer in OpenCode alone, and are not offered. It takes a harness from 25.3.0.

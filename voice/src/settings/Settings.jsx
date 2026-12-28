@@ -167,7 +167,7 @@ export function Settings({ app, client }) {
   if (!told) return null;
   if (told.models.first) return <First app={app} models={told.models} />;
   return (
-    <Tabs defaultValue="general" className="settings">
+    <Tabs defaultValue={window.location.hash.slice(1) || "general"} className="settings">
       <TabList label="Settings">
         <Tab value="general" icon="sliders-horizontal">General</Tab>
         <Tab value="model" icon="cpu">Model</Tab>
