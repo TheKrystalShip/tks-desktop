@@ -42,7 +42,7 @@ A setup program without GitHub is `scripts/installer.sh <folder>` after `bundle.
 `.github/workflows/release.yml` does the rest: it runs the tests, builds the programs (`scripts/publish.sh`) and puts them together (`scripts/bundle.sh`), makes the setup program, installs it, has the installed app load its speech models and say that it hears and speaks (`scripts/try-installed.ps1`), removes it, and publishes it with its digest on the
 [releases page](https://github.com/TheKrystalShip/tks-desktop/releases).
 
-**To try the build without a release,** start it by hand: `gh workflow run release -R TheKrystalShip/tks-desktop`. The setup program is then an artifact of the run, `setup`. It uses the commits that stand in `parts.env`.
+**When the workflow or a script of the build has changed, try it before the release:** push `main` and start it by hand, `gh workflow run release -R TheKrystalShip/tks-desktop`. The setup program is then an artifact of the run, `setup`. It uses the commits that stand in `parts.env`.
 
 **A release that failed** has published nothing. When the fault is GitHub's or SignPath's, `gh run rerun <run> --failed` starts it again. When it is in the code, raise the version: a tag that is pushed is not moved.
 
