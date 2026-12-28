@@ -5,7 +5,7 @@ machine.
 
 - **Every input carries `Native.Marker` in its `Extra`, and `Keyboard.Send` does not add it.** An unmarked Escape counts as the
   person's and can pull the stop. An unmarked click on the bubble mutes the microphone (`App/BubbleMouse.cs`).
-- **What has to come to the front calls `MayComeForward` first.** Without that Windows refuses with no error, and the new window
+- **What has to come to the front goes through `ToFront`, or calls `MayComeForward` first.** Without that Windows refuses with no error, and the new window
   stays behind.
 - **`RecycleBin` knows Windows' questions by the numbers of their texts in `shell32.dll`.** Add a question by its number and
   never by its words, which change with the language. The plain question is refused unless its text is known to mean the bin.

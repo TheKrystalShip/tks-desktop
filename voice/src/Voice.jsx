@@ -1,7 +1,9 @@
 import React from "react";
+import { useStore } from "@thekrystalship/krystal";
 import {
   applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, usePersonEvents, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
+import { choices } from "./choices.js";
 import { createExchange } from "./exchange.js";
 import { Sides } from "./Sides.jsx";
 
@@ -41,6 +43,7 @@ const windowOf = (message) => {
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
   const [exchange] = React.useState(createExchange);
+  const { microphone, speaker, words } = useStore(choices, (s) => s);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -178,7 +181,8 @@ export function Voice({ client, app }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
   }, [offered, mine, closed, retry]);
 
-  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic });
+  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic, microphone });
+  React.useEffect(() => chatAudio.speaker(speaker), [speaker]);
 
   React.useEffect(() => app.listen((message) => {
     if (message.kind === "hush") { hush(); stopped(); }
@@ -202,5 +206,5 @@ export function Voice({ client, app }) {
 
   React.useEffect(() => () => exchange.close(), [exchange]);
 
-  return <Sides exchange={exchange} app={app} muted={muted} />;
+  return <Sides exchange={exchange} app={app} muted={muted} hidden={!words} />;
 }

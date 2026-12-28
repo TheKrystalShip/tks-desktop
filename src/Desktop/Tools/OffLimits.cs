@@ -36,9 +36,40 @@ public sealed record OffLimitsGroup
 internal sealed partial class OffLimitsJson : JsonSerializerContext;
 
 /// <summary>The windows, programs and tools the agent does not use, and why, in the words the model reads.</summary>
-/// <remarks>The list is a file, read once at the start; only the rule the emergency stop rests on is the code's own.</remarks>
-public sealed class OffLimits(OffLimitsFile file)
+/// <remarks>
+/// The list is a file, read once at the start, and what the person chose in the app's settings another, read again as a turn begins. Two rules are the
+/// code's own: the one the emergency stop rests on, and that the assistant does not change its own settings.
+/// </remarks>
+/// <param name="choices">The file of the person's choices, or none.</param>
+public sealed class OffLimits(OffLimitsFile file, string? choices = null)
 {
+    /// <summary>The kind of the app's settings window.</summary>
+    public const string SettingsWindow = "TksDesktopSettings";
+
+    private volatile IReadOnlyList<OffLimitsGroup> _groups = file.Programs;
+    private DateTime _chosenAt;
+
+    /// <summary>Whether the list has terminals, which the person's choice is then about.</summary>
+    public bool HasTerminals => file.Programs.Any(g => g.Group == OffLimitsChoices.TerminalsGroup);
+
+    /// <summary>Takes what the person has chosen since it was last read.</summary>
+    /// <exception cref="FormatException">The choices do not read. What held before still does.</exception>
+    public void Refresh()
+    {
+        if (choices is null || File.GetLastWriteTimeUtc(choices) is var at && at == _chosenAt)
+            return;
+        var chosen = OffLimitsChoices.Read(choices);
+        _groups =
+        [
+            .. file.Programs.Where(g => chosen.Terminals || g.Group != OffLimitsChoices.TerminalsGroup),
+            .. chosen.Programs.Select(p => new OffLimitsGroup
+            {
+                Group = p.Name, Reason = "{name} is a program the person keeps you out of. Tell them so, and leave it.", Programs = [p.Program], Names = [p.Name],
+            }),
+        ];
+        _chosenAt = at;
+    }
+
     /// <summary>The file's name, beside the program and in the person's own folder of settings.</summary>
     public const string FileName = "off-limits.json";
 
@@ -58,7 +89,10 @@ public sealed class OffLimits(OffLimitsFile file)
         try
         {
             using var stream = File.OpenRead(path);
-            return new OffLimits(JsonSerializer.Deserialize(stream, OffLimitsJson.Default.OffLimitsFile) ?? throw new JsonException("it holds nothing"));
+            var list = new OffLimits(
+                JsonSerializer.Deserialize(stream, OffLimitsJson.Default.OffLimitsFile) ?? throw new JsonException("it holds nothing"), OffLimitsChoices.PathIn(settings));
+            list.Refresh();
+            return list;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -75,7 +109,9 @@ public sealed class OffLimits(OffLimitsFile file)
         if (window.Elevated)
             return $"'{ComputerState.Plain(window.Title)}' runs as administrator. The person's emergency stop cannot be heard while it is in front, so you may not use it. "
                    + "Tell the person, or switch to another window.";
-        return file.Programs.FirstOrDefault(g => Holds(g, window)) is { } group ? Said(group, ComputerState.Plain(window.Title)) : null;
+        if (window.Class == SettingsWindow)
+            return "This window is your own settings, which the person alone changes. Tell them what to change, and leave it.";
+        return _groups.FirstOrDefault(g => Holds(g, window)) is { } group ? Said(group, ComputerState.Plain(window.Title)) : null;
     }
 
     /// <summary>Why a program of this name may not be opened, or null when it may.</summary>
@@ -83,7 +119,7 @@ public sealed class OffLimits(OffLimitsFile file)
     {
         var name = Path.GetFileNameWithoutExtension(program.Trim().Replace('\\', '/').Split('/')[^1]);
         // A group with a title is about a page: the browser that shows it may be opened.
-        return file.Programs.FirstOrDefault(g => g.Title is null
+        return _groups.FirstOrDefault(g => g.Title is null
                                                  && (Has(g.Programs, name) || g.Names.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase)))) is { } group
             ? Said(group, program)
             : null;

@@ -72,4 +72,40 @@ public class OffLimitsTests
     [Fact]
     public void With_no_file_at_all_there_is_nothing_to_go_by() =>
         FluentActions.Invoking(() => OffLimits.Read(_program, _settings)).Should().Throw<FormatException>();
+
+    [Fact]
+    public void What_the_person_chooses_holds_from_the_next_turn_on_and_the_list_beside_it_stays()
+    {
+        Shipped("""{ "programs": [{ "group": "terminals", "reason": "no", "programs": ["cmd"] }, { "group": "chat", "reason": "no", "programs": ["chrome"], "title": "Assistant" }] }""");
+        var list = OffLimits.Read(_program, _settings);
+        var path = OffLimitsChoices.PathIn(_settings);
+        list.HasTerminals.Should().BeTrue();
+
+        new OffLimitsChoices { Terminals = false }.With(new ChosenProgram("KeePass", "keepass")).Write(path);
+        list.Reason(Window("cmd")).Should().Be("no");
+        list.Refresh();
+
+        list.Reason(Window("cmd")).Should().BeNull();
+        list.Reason(Window("keepass", "Passwords")).Should().StartWith("'Passwords' is a program the person keeps you out of");
+        list.ReasonToOpen("KeePass").Should().NotBeNull();
+        list.Reason(Window("chrome", "Assistant - Google Chrome")).Should().Be("no");
+        OffLimitsChoices.Read(path).Without("KeePass").Programs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Choices_that_do_not_read_lift_nothing()
+    {
+        Shipped("""{ "programs": [{ "group": "terminals", "reason": "no", "programs": ["cmd"] }] }""");
+        var list = OffLimits.Read(_program, _settings);
+        Directory.CreateDirectory(Path.Combine(_settings, "tks-desktop"));
+        File.WriteAllText(OffLimitsChoices.PathIn(_settings), "{ \"terminals\": fal");
+
+        FluentActions.Invoking(list.Refresh).Should().Throw<FormatException>();
+        list.Reason(Window("cmd")).Should().Be("no");
+        FluentActions.Invoking(() => OffLimits.Read(_program, _settings)).Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void The_assistant_does_not_change_its_own_settings() =>
+        new OffLimits(new OffLimitsFile()).Reason(new WindowInfo(1, "TKS Assistant settings", "tks-desktop", OffLimits.SettingsWindow, default)).Should().Contain("your own settings");
 }

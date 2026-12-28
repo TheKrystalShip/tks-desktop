@@ -58,6 +58,8 @@ of its position up to half a second late, with half-way values in between.
 - **A person's own copy replaces the shipped file whole.** A group or a program added here does not reach whoever has one.
 - **A property the program does not know ends it.** So a new property needs the new program, and a renamed one breaks every
   copy. The comments in the file are its documentation for people, so change them with it.
+- **What the person chose in the settings is no part of it:** `choices.json` beside their copy, read again as a turn begins
+  (`OffLimits.Refresh`). Its switch for terminals is about the group named `terminals`, so that name stays.
 - **`programs` are compared with `WindowInfo.Program`:** on Windows the file's name without `.exe`, on X11 the last part of the
   window's class. One program may need both. `names` match any part of the name asked for, so a short one refuses others.
 - **The group with a `title` knows the assistant's own chat by that page's title,** which is `Assistant` in

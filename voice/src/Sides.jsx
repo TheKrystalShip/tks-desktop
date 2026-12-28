@@ -19,10 +19,12 @@ const box = (/** @type {Element | null} */ el) => {
  * The words beside the bubble: the person's on its left, the assistant's on its right, and the last exchange in a card below it
  * while the person points at it. The bubble is the app's own window (`src/Desktop/Bubble`), over the middle of this page.
  * No mouse reaches this page: the app tells where the person's is, and is told what stands where.
- * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean }} props
+ * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean, hidden?: boolean }} props
  */
-export function Sides({ exchange, app, muted }) {
+export function Sides({ exchange, app, muted, hidden = false }) {
   const now = useStore(exchange, (s) => s);
+  // Without the words the bubble stands alone, whatever goes on.
+  const shown = !hidden;
   const theme = useResolvedTheme();
   const [over, setOver] = React.useState("");
   const [open, setOpen] = React.useState(false);
@@ -51,11 +53,11 @@ export function Sides({ exchange, app, muted }) {
     if (rgb) app.tell({ kind: "theme", accent: rgb.slice(1, 4).map(Number) });
   }, [app, theme]);
 
-  const you = muted ? "" : now.you;
-  const showsCard = open && !!now.asked && (now.working || !!now.answer);
-  const end = now.end;
-  const says = !end && now.say;
-  const step = !end && !says && now.working ? now.step : null;
+  const you = muted || !shown ? "" : now.you;
+  const showsCard = shown && open && !!now.asked && (now.working || !!now.answer);
+  const end = shown ? now.end : null;
+  const says = shown && !end && now.say;
+  const step = shown && !end && !says && now.working ? now.step : null;
   const parts = now.parts;
 
   React.useLayoutEffect(() => {

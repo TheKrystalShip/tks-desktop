@@ -910,6 +910,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
+                Choices();
+            if (_turn != call.TurnId)
                 (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared) = (call.TurnId, null, null, null, null, null, null, null, false, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
@@ -1298,6 +1300,19 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var focused = desktop.Focused();
         Allowed(focused);
         return focused;
+    }
+
+    // What the person chose since the last turn holds from this one on.
+    private void Choices()
+    {
+        try
+        {
+            offLimits.Refresh();
+        }
+        catch (FormatException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+        }
     }
 
     private void Allowed(WindowInfo? window)

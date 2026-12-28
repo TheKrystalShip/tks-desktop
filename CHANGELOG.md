@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0
+
+- **The app has a settings window.** *Settings* in the bubble's menu opens it, and what is changed there holds at once.
+  - **General:** the microphone, with a meter of what it hears, the speaker, the monitor the bubble stands on, whether the words stand beside it, and whether the app starts with Windows.
+  - **Theme:** every palette of the design system. The bubble, its words and the window change together.
+  - **Programs:** the programs the assistant never uses. One is added from those that are open or by its file, and terminals have a switch. It holds from the next request on, with no restart.
+  - **Memory:** what the assistant remembers of the person, to read, change and forget.
+  - **About:** the version, the model, the logs, and a restart of the assistant.
+- **The bubble's menu takes the keyboard and closes on a click elsewhere,** also when it was opened by a right click on the bubble.
+- The assistant leaves its own settings alone, and says so when it is asked to change them.
+
 ## 0.18.0
 
 - **What was heard and what is said stand beside the bubble, as text.** The person's words are on its left, quieter while they may still go on, and the assistant's on its right: the step it is at, with a bar when it keeps a list of what is to do, and

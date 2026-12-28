@@ -124,16 +124,16 @@ internal sealed unsafe class AppWindow : IDisposable
         AppNative.Shell_NotifyIconW(add ? 0u : 2u, data);
     }
 
-    /// <summary>Shows a menu where the pointer is and answers the place of what was chosen, or -1.</summary>
-    public int Choose(params string[] items)
+    /// <summary>Shows a menu where the pointer is and answers the place of what was chosen, or -1. One with no text is a line between the others.</summary>
+    public int Choose(params (string Text, bool Usable)[] items)
     {
-        const uint answer = 0x100, rightButton = 0x2;
+        const uint answer = 0x100, rightButton = 0x2, line = 0x800, greyed = 0x1;
         var menu = AppNative.CreatePopupMenu();
         for (var i = 0; i < items.Length; i++)
-            AppNative.AppendMenuW(menu, 0, (nuint)(i + 1), items[i]);
+            AppNative.AppendMenuW(menu, items[i].Text.Length == 0 ? line : items[i].Usable ? 0 : greyed, (nuint)(i + 1), items[i].Text);
         AppNative.GetCursorPos(out var at);
         // A menu whose window is not in front does not close when the person clicks elsewhere.
-        Native.SetForegroundWindow(Handle);
+        WindowsDesktop.ToFront(Handle);
         var chosen = AppNative.TrackPopupMenu(menu, answer | rightButton, at.X, at.Y, 0, Handle, 0);
         AppNative.DestroyMenu(menu);
         return chosen - 1;

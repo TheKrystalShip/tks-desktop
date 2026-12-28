@@ -10,6 +10,7 @@ using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
+using TheKrystalShip.Desktop.Tools;
 
 namespace TheKrystalShip.Desktop.Windows.App;
 
@@ -40,8 +41,12 @@ internal sealed class DesktopApp : IDisposable
     private readonly KeyboardWatch _keyboard;
     private Stack? _stack;
     private WebView? _voice;
+    private SettingsWindow? _settings;
+    private string _model = "", _modelServer = "";
+    private bool _up;
+    private bool _restarting;
     private FromPage? _standing;
-    private Remembered _remembered = Remembered.Read(RememberedFile);
+    private volatile Remembered _remembered = Remembered.Read(RememberedFile);
     private volatile PointerPlaces _places = new(null, [], default);
     private FromPage? _shown;
     private bool _muted;
@@ -128,11 +133,13 @@ internal sealed class DesktopApp : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, "run"));
         var plan = StackPlan.For(
             _folder, Environment.ProcessPath!, SettingsFile.Read(File.ReadLines(settingsFile), _folder), Key(), Environment.GetEnvironmentVariable("PATH") ?? "");
+        _model = Path.GetFileNameWithoutExtension(plan.Environment.GetValueOrDefault("LLAMA_ARG_MODEL", "").Replace('\\', '/'));
         _stack = new Stack(plan, logs);
-        _ = OpenWhenReadyAsync(plan.ModelServer, _ending.Token);
+        _modelServer = plan.ModelServer;
+        _ = OpenWhenReadyAsync(_ending.Token);
     }
 
-    // The bubble stands on the first monitor, wherever that is by now.
+    // The bubble stands on the monitor the person chose, wherever that is by now.
     private async Task StandAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
@@ -141,9 +148,9 @@ internal sealed class DesktopApp : IDisposable
             {
                 if (!_away)
                 {
-                    var first = _desktop.Monitors()[0];
-                    _bubble.Show(first);
-                    _window.Do(() => Stand(first));
+                    var on = _remembered.On(_desktop.Monitors());
+                    _bubble.Show(on);
+                    _window.Do(() => Stand(on));
                 }
             }
             catch (InvalidOperationException)
@@ -188,17 +195,24 @@ internal sealed class DesktopApp : IDisposable
     }
 
     // The page opens once the model has loaded, the harness holds the agent and the speech daemon hears.
-    private async Task OpenWhenReadyAsync(string modelServer, CancellationToken cancellationToken)
+    private async Task<bool> UpAsync() =>
+        await IsUpAsync(_modelServer + "/health").ConfigureAwait(false)
+        && await IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, h => h.Registered).ConfigureAwait(false)
+        && await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Hear).ConfigureAwait(false);
+
+    private async Task OpenWhenReadyAsync(CancellationToken cancellationToken)
     {
         var patience = DateTime.UtcNow.AddMinutes(4);
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (await IsUpAsync(modelServer + "/health").ConfigureAwait(false)
-                && await IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, h => h.Registered).ConfigureAwait(false)
-                && await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Hear).ConfigureAwait(false))
+            if (await UpAsync().ConfigureAwait(false))
             {
                 Log("Everything is up");
-                _window.Do(OpenVoice);
+                _window.Do(() =>
+                {
+                    _up = true;
+                    OpenVoice();
+                });
                 return;
             }
 
@@ -243,7 +257,7 @@ internal sealed class DesktopApp : IDisposable
 
     private void OpenVoice()
     {
-        _voice = new WebView(_page.Handle, (_page.Area.Width, _page.Area.Height), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/"), Heard, why =>
+        _voice = new WebView(_page.Handle, (_page.Area.Width, _page.Area.Height), background: 0, Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/"), Heard, why =>
         {
             Log(why);
             (_standing, _shown) = (null, null);
@@ -276,7 +290,7 @@ internal sealed class DesktopApp : IDisposable
             case "theme" when Remembered.Colour(told.Accent) is { } accent:
                 _bubble.Accent(accent);
                 if (Remembered.Colour(_remembered.Accent) != accent)
-                    (_remembered = _remembered with { Accent = told.Accent }).Write(RememberedFile);
+                    Remember(_remembered with { Accent = told.Accent });
                 break;
             case "copy":
                 _page.Copy(told.Text ?? "");
@@ -332,14 +346,164 @@ internal sealed class DesktopApp : IDisposable
 
     private void Menu()
     {
-        switch (_window.Choose(_muted ? "Unmute microphone" : "Mute microphone", "Close " + Title))
+        // The settings are a page of the front's, which is there once everything is up.
+        switch (_window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up), ("", true), ("Close " + Title, true)))
         {
             case 0:
                 Mute(!_muted);
                 break;
             case 1:
+                OpenSettings();
+                break;
+            case 3:
                 AppWindow.Quit();
                 break;
+        }
+    }
+
+    // ---- the settings -------------------------------------------------------------------------
+
+    private static string ChoicesFile => OffLimitsChoices.PathIn(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+
+    private void OpenSettings()
+    {
+        if (_settings is { } open)
+        {
+            open.Front();
+            return;
+        }
+
+        _settings = new SettingsWindow(_remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html"), json => _window.Do(() => Asked(json)), () => _window.Do(CloseSettings));
+    }
+
+    private void CloseSettings()
+    {
+        _settings?.Dispose();
+        _settings = null;
+    }
+
+    // What the settings page asks for. Each answer is what holds now, read anew.
+    private void Asked(string json)
+    {
+        if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
+            return;
+        switch (asked.Kind)
+        {
+            case "open":
+                break;
+            case "dark":
+                window.Dark(asked.On);
+                return;
+            case "monitor":
+                Remember(_remembered with { Monitor = asked.Number });
+                break;
+            case "startWithWindows":
+                PersonChoices.StartsWithWindows = asked.On;
+                break;
+            case "terminals":
+                (Choices() with { Terminals = asked.On }).Write(ChoicesFile);
+                break;
+            case "addProgram":
+                if (Meant(asked.Program, window.Handle) is { } program)
+                    Choices().With(program).Write(ChoicesFile);
+                break;
+            case "removeProgram":
+                Choices().Without(asked.Program ?? "").Write(ChoicesFile);
+                break;
+            case "openLogs":
+                Programs.Start(Path.Combine(_folder, "logs"));
+                return;
+            case "openMicrophone":
+                Programs.Start("ms-settings:privacy-microphone");
+                return;
+            case "restart":
+                Restart();
+                break;
+            case "log":
+                Log("settings: " + asked.Program);
+                return;
+        }
+
+        TellSettings();
+    }
+
+    // A program that is open, or one the person picks when none is named.
+    private ChosenProgram? Meant(string? open, nint window)
+    {
+        if (open is not null)
+            return OpenPrograms().FirstOrDefault(p => p.Program == open);
+        return PersonChoices.PickProgram(window) is { } file ? new ChosenProgram(WindowsDesktop.NameOf(file), Path.GetFileNameWithoutExtension(file).ToLowerInvariant()) : null;
+    }
+
+    private IEnumerable<ChosenProgram> OpenPrograms() => _desktop.Windows()
+        .Where(w => !w.Shell && w.Program is not ("unknown" or "applicationframehost")).DistinctBy(w => w.Program).Select(w => new ChosenProgram(WindowsDesktop.NameOf(w), w.Program))
+        .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase);
+
+    private static OffLimitsChoices Choices()
+    {
+        try
+        {
+            return OffLimitsChoices.Read(ChoicesFile);
+        }
+        catch (FormatException ex)
+        {
+            Log(ex.Message);
+            return new();
+        }
+    }
+
+    private void TellSettings()
+    {
+        var chosen = Choices();
+        var monitors = _desktop.Monitors();
+        var told = new ToSettings(
+            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _model,
+            [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
+            PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], _restarting);
+        _settings?.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
+    }
+
+    private bool HasTerminals()
+    {
+        try
+        {
+            return OffLimits.Read(_folder, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)).HasTerminals;
+        }
+        catch (FormatException ex)
+        {
+            Log(ex.Message);
+            return false;
+        }
+    }
+
+    private void Remember(Remembered now)
+    {
+        _remembered = now;
+        now.Write(RememberedFile);
+    }
+
+    // The page stays and finds the assistant again by itself, as after any end of the harness.
+    private void Restart()
+    {
+        if (_restarting || _stack is not { } stack)
+            return;
+        Log("The person starts the assistant again");
+        _restarting = true;
+        stack.Restart();
+        _ = BackAsync();
+
+        async Task BackAsync()
+        {
+            // The programs that were ended still answer for a moment.
+            await Task.Delay(2000, _ending.Token).ConfigureAwait(false);
+            while (!await UpAsync().ConfigureAwait(false))
+                await Task.Delay(500, _ending.Token).ConfigureAwait(false);
+            _window.Do(() =>
+            {
+                _restarting = false;
+                TellSettings();
+            });
         }
     }
 
@@ -350,6 +514,7 @@ internal sealed class DesktopApp : IDisposable
         _away = true;
         _bubble.Hide();
         _mouse.Dispose();
+        _settings?.Dispose();
         _voice?.Dispose();
         _page.Dispose();
         _stack?.Dispose();

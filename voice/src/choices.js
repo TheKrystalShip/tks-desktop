@@ -1,0 +1,38 @@
+import { THEME_KEY, createStore, themeConfig, themeStore } from "@thekrystalship/krystal";
+
+// choices.js — what the person chose that is the pages' own: the microphone, the speaker, and whether the words stand beside the bubble. The palette is
+// Krystal's (`themeStore`). They are kept in the storage the two pages of the app share, the voice and the settings, so a choice made on the one
+// holds on the other at once: a browser tells a page what another page of the same address has stored.
+
+const KEY = "tks-desktop:choices";
+
+/**
+ * @typedef {object} Choices
+ * @property {string} microphone the browser's name of it, "" for the one of Windows
+ * @property {string} speaker the same
+ * @property {boolean} words whether the words stand beside the bubble
+ */
+/** @type {Choices} */
+const FIRST = { microphone: "", speaker: "", words: true };
+
+const kept = () => {
+  try { return { ...FIRST, ...JSON.parse(window.localStorage.getItem(KEY) || "{}") }; } catch { return FIRST; }
+};
+
+const choices = createStore(kept());
+
+/** @param {Partial<Choices>} next */
+const choose = (next) => {
+  choices.setState(next);
+  window.localStorage.setItem(KEY, JSON.stringify(choices.getState()));
+};
+
+/** Follows what the other page stores, for as long as this one is open. */
+const followChoices = () => {
+  window.addEventListener("storage", (e) => {
+    if (e.key === KEY) choices.setState(kept());
+    if (e.key === THEME_KEY) themeStore.set(e.newValue || themeConfig().default);
+  });
+};
+
+export { choices, choose, followChoices };

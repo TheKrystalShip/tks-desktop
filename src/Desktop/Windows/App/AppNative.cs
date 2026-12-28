@@ -26,6 +26,14 @@ internal static unsafe partial class AppNative
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct OpenFile
+    {
+        public uint Bytes; public nint Owner, Instance; public char* Filter, CustomFilter; public uint MostCustomFilter, FilterIndex; public char* File; public uint MostFile;
+        public char* FileTitle; public uint MostFileTitle; public char* Folder, Title; public uint Flags; public ushort FileOffset, ExtensionOffset; public char* Extension;
+        public nint Data, Hook; public char* Template; public nint Reserved; public uint Reserved2, FlagsEx;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct JobLimits
     {
         public long ProcessTime, JobTime; public uint Flags; public nuint LeastWorkingSet, MostWorkingSet; public uint Processes;
@@ -50,6 +58,10 @@ internal static unsafe partial class AppNative
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] public static partial int MessageBoxW(nint owner, string text, string title, uint kind);
     [LibraryImport("user32")] public static partial nint LoadIconW(nint instance, nint name);
     [LibraryImport("gdi32")] public static partial nint GetStockObject(int which);
+    [LibraryImport("user32")] public static partial nint LoadCursorW(nint instance, nint name);
+    [LibraryImport("user32")] public static partial int GetClientRect(nint window, out Native.Rect rect);
+    [LibraryImport("dwmapi")] public static partial int DwmSetWindowAttribute(nint window, uint attribute, void* value, uint size);
+    [LibraryImport("comdlg32")] public static partial int GetOpenFileNameW(ref OpenFile ask);
     [LibraryImport("user32")] public static partial int OpenClipboard(nint window);
     [LibraryImport("user32")] public static partial int EmptyClipboard();
     [LibraryImport("user32")] public static partial nint SetClipboardData(uint format, nint data);

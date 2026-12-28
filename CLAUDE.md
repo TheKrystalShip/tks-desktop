@@ -37,9 +37,9 @@ Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout
 
-- `src/Desktop/App`: the app's parts that no system owns: its settings file, what it starts and with what, the messages of the voice page.
-- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`) and the see-through window it fills (`PageWindow`), the person's mouse at the bubble and the words (`BubbleMouse`).
-- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. A change to how a session behaves is
+- `src/Desktop/App`: the app's parts that no system owns: its settings file, what it starts and with what, the messages of its two pages.
+- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page is in `voice/src/settings`, and its design is row 17. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.
@@ -63,7 +63,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - **The stop has no dependency:** not on the model, the harness, the bubble or any call that runs.
 - **The stop tells the agent's own keys from the person's**: by `Native.Marker` on Windows, by the X server's test device on X11.
 - **What is off limits is the file's to say** (`off-limits.json`), never the code's, but for the administrator's windows, which the
-  stop's hearing rests on.
+  stop's hearing rests on, and the app's own settings. What the person adds in those is `choices.json` (`OffLimitsChoices`), which the app
+  writes and the agent only reads.
 - **Files go to the recycle bin and never past it** (owner's rule, no setting): every click, key, drag and text passes `Operator.NotForGoodAsync`. What a system
   knows of it is its `IDesktop`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.

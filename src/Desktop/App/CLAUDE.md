@@ -22,4 +22,5 @@ These are the app's parts that can be tested on any system. What runs them is in
   `scripts/publish-in-vm.sh` when it is built there) and to the table in `README.md`. `Stack` does not start at all while
   one of its files is missing.
 
-`VoiceMessages.cs` and `VoiceStanding.cs` are one half of an agreement with the voice page: `voice/CLAUDE.md`.
+`VoiceMessages.cs` and `VoiceStanding.cs` are one half of an agreement with the voice page, and `SettingsMessages.cs` of one with
+the settings page: `voice/CLAUDE.md`.

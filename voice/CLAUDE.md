@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-The page is the app's voice, and draws the words beside the bubble. The bubble is the app's own window, by what the page tells
-the app.
+There are two pages. `index.html` is the app's voice, and draws the words beside the bubble; the bubble is the app's own window, by
+what the page tells the app. `settings.html` is the settings window (`src/settings`).
 
 - **`exchange.js` holds what is shown and every clock,** `Voice.jsx` tells it what happens, and `Sides.jsx` draws it. A new thing to
   show is a field there and not a state of a component.
@@ -15,6 +15,10 @@ the app.
   one side does not know is passed over with no error.
 - **The microphone's states are `useHandsFree`'s in `krystal-chat`.** `VoiceStanding.Of` in `../src/Desktop/App` lists those in which
   the person is heard. When one of those is renamed there, or another is added, the bubble stays faded while the assistant listens.
+- **A choice stands where it is used.** What the pages use themselves (microphone, speaker, words) is in `src/choices.js`, and the
+  palette in Krystal's `themeStore`: both are kept in the browser's storage, by which the other page hears of a change. What the app or
+  the agent uses is asked of the app, which answers each time with all that holds (`src/settings/appSettings.js`,
+  `../src/Desktop/App/SettingsMessages.cs`). The settings page shows that answer and never what was pressed.
 - **There are two ways of being muted.** A press, or "stop listening", closes the microphone (`voice.muted === "press"`). "Mute" said
   aloud leaves it open for "unmute" alone. The bubble shows both the same. What depends on the microphone asks for
   `closed` and not for `muted`, or "unmute" is never heard.

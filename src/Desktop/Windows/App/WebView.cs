@@ -21,6 +21,7 @@ internal sealed unsafe class WebView : IDisposable
 
     private readonly nint _parent;
     private (int Width, int Height) _size;
+    private readonly uint _background;
     private readonly Uri _page;
     private readonly Action<string> _heard;
     private readonly Action<string> _failed;
@@ -31,13 +32,14 @@ internal sealed unsafe class WebView : IDisposable
 
     /// <param name="parent">The window it fills.</param>
     /// <param name="size">That window's size.</param>
+    /// <param name="background">What shows where the page draws nothing: opacity, red, green and blue, from the lowest byte. 0 is see-through.</param>
     /// <param name="userData">The folder of its browser profile.</param>
     /// <param name="page">The page it opens; its origin alone may use the microphone.</param>
     /// <param name="heard">Told each message of the page, as JSON.</param>
     /// <param name="failed">Told why, when it cannot be made or its browser has gone.</param>
-    public WebView(nint parent, (int Width, int Height) size, string userData, Uri page, Action<string> heard, Action<string> failed)
+    public WebView(nint parent, (int Width, int Height) size, uint background, string userData, Uri page, Action<string> heard, Action<string> failed)
     {
-        (_parent, _size, _page, _heard, _failed) = (parent, size, page, heard, failed);
+        (_parent, _size, _background, _page, _heard, _failed) = (parent, size, background, page, heard, failed);
         if (Environment.GetEnvironmentVariable(SwitchesVariable) is not { } given || !given.Contains(Switches, StringComparison.Ordinal))
             Environment.SetEnvironmentVariable(SwitchesVariable, (Switches + " " + Environment.GetEnvironmentVariable(SwitchesVariable)).Trim());
         Try(AppNative.CreateCoreWebView2EnvironmentWithOptions(null, userData, 0, Handler<IEnvironmentCreated>(new EnvironmentCreated(OnEnvironment))), "WebView2 is not on this computer");
@@ -58,7 +60,7 @@ internal sealed unsafe class WebView : IDisposable
         _controller = controller;
         ((delegate* unmanaged<nint, int, int>)Slot(controller, 4))(controller, 1);
         Fill(_size);
-        SeeThrough();
+        Ground();
         nint view;
         if (!Try(((delegate* unmanaged<nint, nint*, int>)Slot(controller, 25))(controller, &view), "The web view is empty"))
             return;
@@ -79,13 +81,26 @@ internal sealed unsafe class WebView : IDisposable
             ((delegate* unmanaged<nint, Native.Rect, int>)Slot(_controller, 6))(_controller, new Native.Rect { Right = size.Width, Bottom = size.Height });
     }
 
-    // What the page leaves empty is no colour at all, so the desktop shows through it.
-    private void SeeThrough()
+    /// <summary>Its window has the keyboard, which is the page's.</summary>
+    public void Focus()
+    {
+        if (_controller != 0)
+            ((delegate* unmanaged<nint, int, int>)Slot(_controller, 12))(_controller, 0);
+    }
+
+    /// <summary>Its window was moved: what the page opens over itself, such as a list of choices, has to know.</summary>
+    public void Moved()
+    {
+        if (_controller != 0)
+            ((delegate* unmanaged<nint, int>)Slot(_controller, 23))(_controller);
+    }
+
+    private void Ground()
     {
         var second = new Guid("c979903e-d4ca-4228-92eb-47ee3fa96eab");
-        if (!Try(Marshal.QueryInterface(_controller, in second, out var controller), "The web view cannot be see-through"))
+        if (!Try(Marshal.QueryInterface(_controller, in second, out var controller), "The web view's ground cannot be set"))
             return;
-        ((delegate* unmanaged<nint, uint, int>)Slot(controller, 27))(controller, 0);
+        ((delegate* unmanaged<nint, uint, int>)Slot(controller, 27))(controller, _background);
         Marshal.Release(controller);
     }
 

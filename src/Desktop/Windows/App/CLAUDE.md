@@ -21,6 +21,10 @@ A change here is tried by starting the app on Windows.
 - **The web view, the menu and `Mute` belong to the app's own thread.** From any other thread go through `AppWindow.Do`. An
   exception there is only written to `app.log`, and the app goes on.
 - **A web view is not disposed from within its own call.** `OpenVoice` waits and posts the reopening for that reason.
+  Closing the settings is posted too.
+- **Both web views share one profile folder,** and so the storage by which the two pages tell each other their choices
+  (`voice/src/choices.js`).
+- **The settings are a page of the front's,** so the menu offers them only once everything is up.
 - **`WebView` calls WebView2 by a method's place in its table, and names each handler by its GUID,** both from `WebView2.h`. A
   wrong place calls another method. A handler goes through `Called.By`, as nothing thrown may pass into WebView2.
 - **`Mute` can come from both sides.** The page mutes itself when the person says so, and it is the one that knows. Only for the

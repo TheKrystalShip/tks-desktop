@@ -114,6 +114,25 @@ internal sealed class Stack : IDisposable
         return process.ExitCode;
     }
 
+    /// <summary>Ends every program; each is started again as after any end of its own.</summary>
+    public void Restart()
+    {
+        lock (_gate)
+        {
+            foreach (var process in _running.Values)
+            {
+                try
+                {
+                    process.Kill();
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    // It has ended already.
+                }
+            }
+        }
+    }
+
     private static void Say(string line) => DesktopApp.Log(line);
 
     /// <summary>Ends every program and waits until they are gone, which for the model server is once the graphics card has its memory back.</summary>

@@ -22,13 +22,17 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 - **Pointing at the bubble** shows the last exchange below it, with a button to copy the answer; while the assistant works, the parts of the job and the keys that stop it.
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*
   leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
-  icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone* and *Close TKS Assistant*.
+  icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*.
+- **Settings** is a window of its own, offered once the models are loaded, and what is changed there holds at once: the microphone, the speaker, the
+  monitor of the bubble, the words beside it, starting with Windows, the palette, the programs the assistant never uses, what it remembers, and a
+  restart. The model is no choice there: `settings.env` names it.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
 - **Task Manager** shows it as one app, *TKS Assistant*, with everything it runs within.
 - **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the
   agent opened for the person stays open.
-- A conversation lasts as long as the app is open. The harness keeps its state in `%LOCALAPPDATA%\tks-assistant`, and the app its own `app.json` and the page's profile, which has the palette.
+- A conversation lasts as long as the app is open. The harness keeps its state in `%LOCALAPPDATA%\tks-assistant`, and the app its own `app.json` and the pages' profile, which has the palette, the
+  microphone, the speaker and whether the words show.
 
 Its folder holds everything, and nothing else is installed:
 
@@ -102,6 +106,10 @@ says itself what each part means. As it comes, it holds terminals and the page t
 it, copy it to `%APPDATA%\tks-desktop\` on Windows or `~/.config/tks-desktop/` on Linux and edit the copy, which is then read in
 its place. A change takes a restart of the assistant and no new build. A list that does not read keeps the agent from
 starting, and the harness's log names what is wrong with it.
+
+What the person chooses under *Programs* in the app's settings stands in `choices.json` in that same folder: the programs they added, and
+whether terminals stay off limits. The agent reads it as each request begins, so it needs no restart. While it does not read, what was chosen
+before still holds, and a start is refused as with the list. The app's settings window is off limits always.
 
 ## Where it runs
 

@@ -88,6 +88,23 @@ public class AppTests
     }
 
     [Fact]
+    public void The_bubble_stands_on_the_monitor_that_was_chosen_and_on_the_first_while_that_one_is_gone()
+    {
+        MonitorInfo first = new(1, default, true, 1), second = new(2, default, false, 1);
+        new Remembered(Monitor: 2).On([first, second]).Should().Be(second);
+        new Remembered(Monitor: 2).On([first]).Should().Be(first);
+    }
+
+    [Fact]
+    public void The_settings_page_reads_what_the_app_holds()
+    {
+        var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], false);
+        JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings).Should().Be(
+            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"restarting":false}""");
+        JsonSerializer.Deserialize("""{"kind":"terminals","on":true}""", SettingsJson.Default.FromSettings).Should().Be(new FromSettings("terminals", On: true));
+    }
+
+    [Fact]
     public void The_messages_of_the_page_and_the_app_are_read_as_they_are_written()
     {
         var shown = JsonSerializer.Deserialize("""{"kind":"shown","sides":[{"x":1.5,"y":2,"width":3,"height":4}],"card":null}""", AppJson.Default.FromPage)!;

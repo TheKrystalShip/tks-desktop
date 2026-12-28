@@ -170,6 +170,32 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         return AreaOf(rect);
     }
 
+    /// <summary>What the program of a window calls itself, for a person to know it by; its file's name when it says nothing.</summary>
+    internal static string NameOf(WindowInfo window)
+    {
+        const uint queryLimited = 0x1000;
+        Native.GetWindowThreadProcessId(window.Id, out var process);
+        var handle = Native.OpenProcess(queryLimited, 0, process);
+        if (handle == 0)
+            return window.Program;
+        try
+        {
+            var buffer = stackalloc char[1024];
+            uint length = 1024;
+            return Native.QueryFullProcessImageNameW(handle, 0, buffer, ref length) != 0 ? NameOf(new string(buffer, 0, (int)length)) : window.Program;
+        }
+        finally
+        {
+            Native.CloseHandle(handle);
+        }
+    }
+
+    internal static string NameOf(string file)
+    {
+        var said = File.Exists(file) ? System.Diagnostics.FileVersionInfo.GetVersionInfo(file).FileDescription?.Trim() : null;
+        return string.IsNullOrEmpty(said) ? Path.GetFileNameWithoutExtension(file) : said;
+    }
+
     // The program's name, and whether it stands above this one, so that Windows keeps the person's keys from us while it is in front.
     private static (string Name, bool Above) ProgramOf(uint process)
     {
@@ -217,8 +243,14 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         const int restore = 9;
         if (Native.IsIconic(window.Id) != 0)
             Native.ShowWindowAsync(window.Id, restore);
+        ToFront(window.Id);
+    }
+
+    /// <summary>Gives a window the keyboard, whichever program the person was in.</summary>
+    internal static void ToFront(nint window)
+    {
         MayComeForward();
-        Native.SetForegroundWindow(window.Id);
+        Native.SetForegroundWindow(window);
     }
 
     // Windows lets the program that sent the last input choose the front window, so an input that does nothing goes first.

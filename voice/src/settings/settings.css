@@ -1,0 +1,28 @@
+/* The settings window: the tabs stay at its top, and what they hold scrolls under them. */
+body { margin: 0; }
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.settings > [role="tabpanel"] {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--s-4);
+  overflow-y: auto;
+}
+
+.settings__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: 0 var(--s-4);
+}
+
+.settings__level {
+  display: block;
+  width: 160px;
+  padding-top: 6px;
+}
