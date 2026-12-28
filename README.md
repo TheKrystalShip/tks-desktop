@@ -68,9 +68,9 @@ are the settings window's to choose.
 
 GitHub builds the setup program from a tag and publishes it, and a computer of one's own is updated over ssh without either: `docs/releasing.md`. The programs are native, so they are built on Windows.
 
-### Code signing policy
+### Signature and privacy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). A release that is not signed says so. Who signs, what, and what the program sends where: [`docs/code-signing.md`](docs/code-signing.md).
+The setup program is not signed, which is why Windows warns of it. Each release has the digest of its file beside it. What the program sends where: [`docs/code-signing.md`](docs/code-signing.md).
 
 ## What the agent does
 

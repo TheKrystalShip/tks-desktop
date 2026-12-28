@@ -1,7 +1,7 @@
-# Builds the app and its setup program on GitHub's own machine, has them signed, and publishes them. docs/releasing.md says how a release is made.
+# Builds the app and its setup program on GitHub's own machine, tries them, and publishes them. docs/releasing.md says how a release is made.
 #
 # A tag v<version> publishes. Started by hand it does everything but publish, and leaves the setup program with the run.
-# Signing needs SignPath (docs/code-signing.md). Until its settings are there, the build is the same and what it makes is not signed.
+# The signing steps run once SignPath's settings are there (docs/releasing.md, "Signing"). Without them the build is the same and what it makes is not signed.
 name: release
 
 on:
@@ -194,7 +194,7 @@ jobs:
           cd setup && sha256sum *.exe | tee SHA256SUMS.txt && cd ..
           {
             awk -v entry="## $VERSION" '$0 == entry { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
-            if [[ '${{ needs.build.outputs.signed }}' != true ]]; then echo; echo 'This version is not signed yet, so Windows warns of it: *More info*, then *Run anyway*.'; fi
-            echo; echo '[Code signing policy](https://github.com/TheKrystalShip/tks-desktop/blob/main/docs/code-signing.md)'
+            if [[ '${{ needs.build.outputs.signed }}' != true ]]; then echo; echo 'This version is not signed, so Windows warns of it: *More info*, then *Run anyway*.'; fi
+            echo; echo '[Signature and privacy](https://github.com/TheKrystalShip/tks-desktop/blob/main/docs/code-signing.md)'
           } >notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Assistant $VERSION" --notes-file notes.md --verify-tag setup/*.exe setup/SHA256SUMS.txt
