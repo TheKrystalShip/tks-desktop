@@ -178,14 +178,14 @@ function Option({ app, agent, option, changing }) {
 
 /** @returns {Provider} */
 const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing) => {
-  const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed, page = true, free, signedIn } = agent;
+  const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed, page = true } = agent;
   const model = options.find((o) => o.category === "model");
   const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
   const ready = state === "used" || state === "here" || state === "loading";
   return {
     id, name, mark: <Mark look={look} />, goes: `Your words and screenshots go to ${goes}`, state, bytes, got,
     trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing) : null),
-    signIn: standing?.state === "signed-out" || (free && standing?.state === "spent"),
+    signIn: standing?.state === "signed-out",
     get: problem && page ? (installed ? "Update" : "Install") : undefined, broken: !!problem,
     model: model?.choices?.find((c) => c.id === model.value)?.name,
     use: () => app.ask("answers", { id }),
@@ -201,11 +201,6 @@ const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /**
           </SettingsRow>
         ))}
         {account && <SettingsRow icon="user" title="Account" value={account} />}
-        {free && state === "used" && !problem && (
-          <SettingsRow icon="user" title="Account" value={signedIn ? "Signed in" : undefined}>
-            {!signedIn && standing?.state !== "spent" && <Button variant="secondary" size="sm" icon="log-in" onClick={() => app.ask("signIn", { id })}>Sign in</Button>}
-          </SettingsRow>
-        )}
         {disk > 0 && (
           <SettingsRow icon="hard-drive" title="On the disk" value={size(disk)}>
             {state === "here" && <Button variant="secondary" size="sm" aria-label={`Delete ${name}`} disabled={changing} onClick={() => app.ask("delete", { id })}>Delete</Button>}

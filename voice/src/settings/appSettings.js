@@ -69,8 +69,6 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {string | null} problem why its maker's program cannot be used: not installed, or too old
  * @property {boolean} installed whether that is installed at all
  * @property {boolean} [page] whether its maker has a page that says how
- * @property {boolean} [free] it answers with nobody signed in
- * @property {boolean} [signedIn] the person signed in to one that is free
  * @property {{ colour: number[], ink?: number[] | null, rows?: string[] | null, width: number, height: number }} look the bubble while it answers, and who sits in it
  */
 /**

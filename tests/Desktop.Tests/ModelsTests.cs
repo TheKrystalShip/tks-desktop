@@ -447,9 +447,8 @@ public sealed class ModelsTests : IDisposable
         var gone = Cannot.Of(with, Installed.Not, new OutsideTold("down"), now)!;
         (gone.Words, gone.Acts[0]).Should().Be(("Claude Code is not installed", new PageAct("install", "Install")));
 
-        var free = Here with { Online = "opencode" };
-        Cannot.Of(free, there, new OutsideTold("spent", now.AddHours(1)), now)!.Acts[0].Should().Be(new PageAct("signIn", "Sign in"));
-        Cannot.Of(free, Installed.Not, null, now)!.Acts.Should().Equal([new PageAct("settings", "Settings")], "its maker has no installer to send anybody to");
+        var open = Here with { Online = "opencode" };
+        Cannot.Of(open, Installed.Not, null, now)!.Acts.Should().Equal([new PageAct("settings", "Settings")], "its maker has no installer to send anybody to");
 
         var own = Own("mine.gguf", "gemma4");
         Cannot.Of(with with { Model = own }, there, new OutsideTold("unreachable"), now)!.Acts.Should().Equal(new PageAct("local", "Use mine"));

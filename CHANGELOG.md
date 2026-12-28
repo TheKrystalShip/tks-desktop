@@ -2,7 +2,7 @@
 
 ## 0.29.0
 
-- **OpenCode can answer.** It is one more entry of *Who answers*, from version 2.4.4, and its free models need no account: *Use* has it answer at once. A sign-in is offered beside it, and when nothing is left. It takes a harness from 25.3.0.
+- **OpenCode can answer.** It is one more entry of *Who answers*, from version 2.4.4, for an account with a plan or credits. Its free models answer in OpenCode alone, and are not offered. It takes a harness from 25.3.0.
 - It has no installer for Windows, so it is told as not installed and has no *Install*. The app finds it once it is there.
 
 ## 0.28.1

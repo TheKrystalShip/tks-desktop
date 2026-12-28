@@ -226,12 +226,6 @@ internal sealed partial class DesktopApp
             return;
         }
 
-        if (agent.SignedIn is not { } asks)
-        {
-            SignedIn(agent);
-            return;
-        }
-
         _entering = (agent.Id, false);
         _ = CheckAsync();
 
@@ -240,9 +234,10 @@ internal sealed partial class DesktopApp
             var signedIn = false;
             try
             {
-                using var asked = Start(agent, asks);
+                using var asked = Start(agent, agent.SignedIn, read: agent.Nobody is not null);
+                var said = agent.Nobody is null ? Task.FromResult("") : asked.StandardOutput.ReadToEndAsync(_ending.Token);
                 await asked.WaitForExitAsync(_ending.Token).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
-                signedIn = asked.ExitCode == 0;
+                signedIn = asked.ExitCode == 0 && (agent.Nobody is not { } nobody || !(await said.ConfigureAwait(false)).Contains(nobody, StringComparison.Ordinal));
             }
             catch (Exception ex) when (ex is Win32Exception or TimeoutException)
             {
@@ -269,7 +264,7 @@ internal sealed partial class DesktopApp
         Log($"The person signs in to {agent.Name} in their browser");
         try
         {
-            var asked = _signingIn = Start(agent, agent.SignIn);
+            var asked = _signingIn = Start(agent, agent.SignIn, read: agent.SignInPage is not null);
             _ = WaitAsync(asked);
             if (agent.SignInPage is { } begins)
                 _ = OpenPageAsync(asked, begins);
@@ -309,8 +304,6 @@ internal sealed partial class DesktopApp
                 Log($"The sign-in ended with code {asked.ExitCode}");
                 asked.Dispose();
                 (_signingIn, _entering) = (null, null);
-                if (done && agent.SignedIn is null)
-                    Remember(_remembered.With(agent.Id, _remembered.Agent(agent.Id) with { SignedIn = true }));
                 if (done)
                     SignedIn(agent);
                 else
@@ -345,13 +338,13 @@ internal sealed partial class DesktopApp
         asked.Dispose();
     }
 
-    private Process Start(OnlineAgent agent, string arguments)
+    private Process Start(OnlineAgent agent, string arguments, bool read)
     {
         var start = new ProcessStartInfo(FoundOf(agent).File ?? throw new Win32Exception($"{agent.Name} is not installed."), arguments) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Kept };
         // The harness starts it with the same folder, and finds the sign-in there.
         foreach (var (variable, place) in agent.HomeVariables)
             start.Environment[variable] = Directory.CreateDirectory(Path.Combine(StackPlan.HomeOf(Kept, agent), place)).FullName;
-        if (agent.SignInPage is null)
+        if (!read)
             return Process.Start(start) ?? throw new Win32Exception("It did not start.");
         (start.RedirectStandardOutput, start.RedirectStandardInput) = (true, true);
         var started = Process.Start(start) ?? throw new Win32Exception("It did not start.");

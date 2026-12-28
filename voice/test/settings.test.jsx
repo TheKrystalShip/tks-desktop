@@ -218,17 +218,6 @@ it("has another company's agent answer with one press, and shows what that one r
   screen.getByText("2%, until 03:10");
   vi.useRealTimers();
 
-  await online({ state: "used", standing: { state: "ready" }, options: OPTIONS, free: true });
-  screen.getByText("In use");
-  fireEvent.click(button("Sign in"));
-  expect(asked.at(-1)).toEqual({ kind: "signIn", id: "claude-code" });
-  await online({ state: "used", standing: { state: "spent" }, options: OPTIONS, free: true });
-  screen.getByText("Nothing left to use");
-  button("Sign in");
-  await online({ state: "used", standing: { state: "ready" }, options: OPTIONS, free: true, signedIn: true });
-  screen.getByText("Signed in");
-  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-
   fireEvent.click(button("This computer"));
   screen.getByText("Sonnet 5.6", { selector: "span" });
   expect(screen.queryByRole("combobox", { name: "Effort of Claude Code" }), "one is open at a time").toBeNull();

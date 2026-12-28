@@ -37,9 +37,9 @@ public sealed record SpeechModel(string Id, string Name, RemoteFile File);
 /// <param name="Goes">Whom the person's words and pictures go to.</param>
 /// <param name="Program">The maker's program.</param>
 /// <param name="SignIn">What that is started with to sign the person in, in their browser. It ends with 0 once they are.</param>
-/// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for. Null for one that answers with nobody signed in: that is left to the person then.</param>
+/// <param name="SignedIn">The same to ask whether somebody is, which it ends with 0 for.</param>
 /// <param name="Colour">The bubble's while it answers.</param>
-public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string? SignedIn, (byte R, byte G, byte B) Colour)
+public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProgram Program, string SignIn, string SignedIn, (byte R, byte G, byte B) Colour)
 {
     /// <summary>What speaks the Agent Client Protocol for a program that does not speak it; null for one that does.</summary>
     public Adapter? Adapter { get; init; }
@@ -49,6 +49,9 @@ public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProg
     /// that is told what to leave alone in another way.
     /// </summary>
     public IReadOnlyDictionary<string, string> HomeVariables { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>What <see cref="SignedIn"/> writes when nobody is, for a program that ends with 0 all the same; null for one whose exit code says it.</summary>
+    public string? Nobody { get; init; }
 
     /// <summary>How the address of its sign-in begins, for a program that writes it and leaves the browser to whoever started it; null for one that opens the browser itself.</summary>
     public string? SignInPage { get; init; }
@@ -172,10 +175,11 @@ public static class Catalog
         {
             HomeVariables = new Dictionary<string, string> { ["HOME"] = "", ["USERPROFILE"] = "" },
         },
-        new("opencode", "OpenCode", "OpenCode, and some free models learn from them",
+        new("opencode", "OpenCode", "OpenCode",
             new("opencode", null, new(2, 4, 4), [@"%USERPROFILE%\.opencode\bin\opencode.exe", @"%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe"]),
-            SignIn: "auth login opencode --method device --standalone", SignedIn: null, (0x4B, 0x4B, 0x4B))
+            SignIn: "auth login opencode --method device --standalone", SignedIn: "auth list --standalone", (0x4B, 0x4B, 0x4B))
         {
+            Nobody = "No authenticated integrations",
             SignInPage = "https://opencode.ai/",
             // As the harness gives them (Vendors/OpenCode.cs there).
             HomeVariables = new Dictionary<string, string>
