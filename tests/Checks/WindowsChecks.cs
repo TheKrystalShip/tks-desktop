@@ -126,6 +126,9 @@ internal static class WindowsChecks
                 using (var file = File.Create(path))
                     file.SetLength(size);
                 await b.See("folder-" + name, b.Hands.OpenPathAsync(call, folder, default));
+                // Windows' own progress of the deletion before may stand in front still, and a folder lists a new file in its own time.
+                for (var i = 0; i < 100 && !(b.Desktop.Focused() is { Title: "bin-check" } front && b.Desktop.Controls(front).Any(c => c.Name.StartsWith(name, StringComparison.Ordinal))); i++)
+                    await Task.Delay(100);
                 await b.See("chosen-" + name, b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default));
                 return path;
             }
