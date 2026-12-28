@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { choices, choose, followChoices } from "../src/choices.js";
+import { choices, choose, followChoices, withPause } from "../src/choices.js";
 import { createAppSettings } from "../src/settings/appSettings.js";
 import { Settings } from "../src/settings/Settings.jsx";
 
@@ -12,7 +12,7 @@ vi.mock("@thekrystalship/krystal-chat", async (original) => ({
 
 const TOLD = {
   kind: "settings", version: "1.2.3", model: "gemma", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1,
-  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], restarting: false,
+  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false,
 };
 let asked;
 let tell;
@@ -37,7 +37,7 @@ beforeEach(() => {
       { kind: "audiooutput", deviceId: "h", label: "Headphones" }],
   } }));
 });
-afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true }); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000 }); vi.unstubAllGlobals(); });
 
 it("offers each microphone once, with the one of Windows first, and keeps what is chosen", async () => {
   await shown();
@@ -69,6 +69,23 @@ it("asks the app for what is the app's, and shows what the app says holds", asyn
   expect(start.getAttribute("aria-checked")).toBe("true");
 });
 
+it("tunes how it listens and speaks, and shows a value that stands in no list", async () => {
+  await shown();
+  tab("Speech");
+  fireEvent.click(screen.getByRole("switch", { name: "Keep memory ready" }));
+  expect(asked).toContainEqual({ kind: "speechMemory", on: true });
+  fireEvent.change(screen.getByRole("combobox", { name: "Processor threads" }), { target: { value: "4" } });
+  expect(asked).toContainEqual({ kind: "speechThreads", number: 4 });
+
+  const speed = screen.getByRole("slider", { name: "Speed" });
+  expect(speed.getAttribute("aria-valuenow")).toBe("115");
+  fireEvent.keyDown(speed, { key: "ArrowRight" });
+  expect(asked).toContainEqual({ kind: "speechRate", number: 120 });
+
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Wait when I pause" }), { key: "ArrowLeft" });
+  expect(choices.getState().pause).toBe(1750);
+});
+
 it("keeps a program out and lets it in again", async () => {
   await shown();
   tab("Programs");
@@ -84,11 +101,16 @@ it("keeps a program out and lets it in again", async () => {
   expect(screen.queryByRole("switch")).toBeNull();
 });
 
+it("waits as long as the person chose, and cuts as the assistant says", () => {
+  expect(withPause({ open: true, endpointing: { stopMs: 200, fallbackMs: 2000 } }, 3500)).toEqual({ open: true, endpointing: { stopMs: 200, fallbackMs: 3500 } });
+  expect(withPause({ open: true, endpointing: null }, 3500)).toEqual({ open: true, endpointing: null });
+});
+
 it("follows what the other page of the app has chosen", async () => {
   followChoices();
   window.localStorage.setItem("tks-desktop:choices", JSON.stringify({ words: false }));
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "tks-desktop:choices" })); });
-  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false });
+  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000 });
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "krystal:theme", newValue: "nord" })); });
   expect(document.documentElement.dataset.theme).toBe("nord");
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- **The settings have a tab for speech:** how long a pause may be before a sentence is taken as said, the processor threads that work out whether the person has finished, whether the recogniser keeps its memory on the graphics card ready, and how
+  fast the assistant speaks, with a button to hear it. A change to the last three starts the speech daemon again, and it alone.
+- **The recogniser gives its memory on the graphics card back between recordings,** unless the settings say otherwise: 250 MB, for 10 ms. It needs tks-voice 3.2.0 beside it.
+
 ## 0.22.0
 
 - **A word turns white once it is certain,** while the person still speaks: two readings in a row have it. Until then it is gray, and it is gray again when a later reading does not have it. All of them are in italics until the sentence is whole.

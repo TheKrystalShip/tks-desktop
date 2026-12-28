@@ -21,6 +21,12 @@ body { margin: 0; }
   padding: 0 var(--s-4);
 }
 
+/* A line to drag along, as wide in every row. */
+.settings__slider {
+  display: inline-block;
+  width: 240px;
+}
+
 .settings__level {
   display: block;
   width: 160px;

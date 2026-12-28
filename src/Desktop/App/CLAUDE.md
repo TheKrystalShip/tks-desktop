@@ -7,7 +7,8 @@ These are the app's parts that can be tested on any system. What runs them is in
 - **A setting that is a path within the app's folder is named in `SettingsFile.Paths`.** One that is not is handed on as it is
   written, and each program then looks for it from its own folder, where `Stack` starts it.
 - **What `StackPlan.For` sets wins over `settings.env`,** without a word. It is for what joins the programs together. What a
-  person may choose belongs in `deploy/windows/settings.env.example`.
+  person may choose belongs in `deploy/windows/settings.env.example`, and what they may tune while the app runs in `SpeechTuning`: their choice
+  in the settings window wins over `settings.env`.
 - **The model server's port is given once, as `LLAMA_ARG_PORT`.** `StackPlan` makes the harness's `Llm__Endpoint` and the app's own
   question from it, and passes over an `Llm__Endpoint` in `settings.env`. The front's port is no setting: `StackPlan.Front`.
 

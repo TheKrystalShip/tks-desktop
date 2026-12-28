@@ -23,12 +23,14 @@ internal sealed class Stack : IDisposable
     private readonly nint _job;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Process> _running = [];
+    private readonly HashSet<string> _asked = [];
+    private volatile IReadOnlyDictionary<string, string> _environment;
     private readonly CancellationTokenSource _ending = new();
 
     /// <exception cref="FileNotFoundException">A program is not there.</exception>
     public Stack(StackPlan plan, string logs)
     {
-        (_plan, _logs) = (plan, logs);
+        (_plan, _logs, _environment) = (plan, logs, plan.Environment);
         if (plan.Programs.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
             throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
 
@@ -60,6 +62,13 @@ internal sealed class Stack : IDisposable
                 Say($"{program.Name} could not run: {ex.Message}");
             }
 
+            lock (_gate)
+            {
+                // It was ended to be started anew, and that is no failure of its own.
+                if (_asked.Remove(program.Name))
+                    continue;
+            }
+
             var wait = retry.After(clock.Elapsed);
             Say($"{program.Name} is started again in {wait.TotalSeconds:0} s");
             await Task.Delay(wait, _ending.Token).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
@@ -73,7 +82,7 @@ internal sealed class Stack : IDisposable
             WorkingDirectory = Path.GetDirectoryName(program.File)!,
             CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
         };
-        foreach (var (key, value) in _plan.Environment)
+        foreach (var (key, value) in _environment)
             start.Environment[key] = value;
 
         var log = Path.Combine(_logs, program.Name + ".log");
@@ -114,22 +123,39 @@ internal sealed class Stack : IDisposable
         return process.ExitCode;
     }
 
+    /// <summary>Starts one program again at once, with another environment.</summary>
+    public void Restart(string name, IReadOnlyDictionary<string, string> environment)
+    {
+        lock (_gate)
+        {
+            _environment = environment;
+            // One that is between two starts takes the new environment with the next.
+            if (!_running.TryGetValue(name, out var process))
+                return;
+            _asked.Add(name);
+            End(process);
+        }
+    }
+
+    private static void End(Process process)
+    {
+        try
+        {
+            process.Kill();
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            // It has ended already.
+        }
+    }
+
     /// <summary>Ends every program; each is started again as after any end of its own.</summary>
     public void Restart()
     {
         lock (_gate)
         {
             foreach (var process in _running.Values)
-            {
-                try
-                {
-                    process.Kill();
-                }
-                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-                {
-                    // It has ended already.
-                }
-            }
+                End(process);
         }
     }
 

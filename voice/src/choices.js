@@ -1,6 +1,7 @@
 import { THEME_KEY, createStore, themeConfig, themeStore } from "@thekrystalship/krystal";
 
-// choices.js — what the person chose that is the pages' own: the microphone, the speaker, and whether the words stand beside the bubble. The palette is
+// choices.js — what the person chose that is the pages' own: the microphone, the speaker, whether the words stand beside the bubble, and how long a
+// pause may be. The palette is
 // Krystal's (`themeStore`). They are kept in the storage the two pages of the app share, the voice and the settings, so a choice made on the one
 // holds on the other at once: a browser tells a page what another page of the same address has stored.
 
@@ -11,9 +12,10 @@ const KEY = "tks-desktop:choices";
  * @property {string} microphone the browser's name of it, "" for the one of Windows
  * @property {string} speaker the same
  * @property {boolean} words whether the words stand beside the bubble
+ * @property {number} pause how long the person may stop within a sentence before it is taken as said, in milliseconds
  */
 /** @type {Choices} */
-const FIRST = { microphone: "", speaker: "", words: true };
+const FIRST = { microphone: "", speaker: "", words: true, pause: 2000 };
 
 const kept = () => {
   try { return { ...FIRST, ...JSON.parse(window.localStorage.getItem(KEY) || "{}") }; } catch { return FIRST; }
@@ -35,4 +37,13 @@ const followChoices = () => {
   });
 };
 
-export { choices, choose, followChoices };
+/**
+ * The microphone's session with the pause the person chose in place of the one the assistant names. One that does not cut sentences waits for none.
+ * @template {{ endpointing: { stopMs: number, fallbackMs: number } | null }} Mic
+ * @param {Mic} mic
+ * @param {number} pause
+ * @returns {Mic}
+ */
+const withPause = (mic, pause) => (mic.endpointing ? { ...mic, endpointing: { ...mic.endpointing, fallbackMs: pause } } : mic);
+
+export { choices, choose, followChoices, withPause };

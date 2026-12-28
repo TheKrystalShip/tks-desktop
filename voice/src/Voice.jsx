@@ -3,7 +3,7 @@ import { useStore } from "@thekrystalship/krystal";
 import {
   applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, usePersonEvents, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
-import { choices } from "./choices.js";
+import { choices, withPause } from "./choices.js";
 import { createExchange } from "./exchange.js";
 import { Sides } from "./Sides.jsx";
 
@@ -43,7 +43,7 @@ const windowOf = (message) => {
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
   const [exchange] = React.useState(createExchange);
-  const { microphone, speaker, words } = useStore(choices, (s) => s);
+  const { microphone, speaker, words, pause } = useStore(choices, (s) => s);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -182,7 +182,9 @@ export function Voice({ client, app }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
   }, [offered, mine, closed, retry]);
 
-  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic, microphone, onWords: words ? exchange.hearing : undefined });
+  const { mic } = voice;
+  const session = React.useMemo(() => withPause(mic, pause), [mic, pause]);
+  const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session, microphone, onWords: words ? exchange.hearing : undefined });
   React.useEffect(() => { if (muted) exchange.unheard(); }, [exchange, muted]);
   React.useEffect(() => chatAudio.speaker(speaker), [speaker]);
 

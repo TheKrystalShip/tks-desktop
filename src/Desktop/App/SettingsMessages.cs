@@ -18,10 +18,11 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Terminals">Whether terminals are off limits; null when the person's own list has no such group.</param>
 /// <param name="Programs">The programs the person keeps the assistant out of.</param>
 /// <param name="Open">The programs that are open and not among them.</param>
+/// <param name="Speech">What the speech daemon runs with.</param>
 /// <param name="Restarting">The assistant's programs are starting again.</param>
 public sealed record ToSettings(
     string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, bool StartsWithWindows, bool? Terminals,
-    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, bool Restarting)
+    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting)
 {
     [JsonPropertyOrder(-1)]
     public string Kind => "settings";

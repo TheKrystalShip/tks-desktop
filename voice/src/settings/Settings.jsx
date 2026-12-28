@@ -1,8 +1,8 @@
 import React from "react";
 import {
-  Button, IconButton, Menu, MenuItem, MenuSeparator, Meter, Select, SettingsRow, SettingsSection, Tab, TabList, TabPanel, Tabs, THEME_OPTS, ThemePicker, Toggle, useResolvedTheme, useStore,
+  Button, IconButton, Menu, MenuItem, MenuSeparator, Meter, Select, SettingsRow, Slider, SettingsSection, Tab, TabList, TabPanel, Tabs, THEME_OPTS, ThemePicker, Toggle, useResolvedTheme, useStore,
 } from "@thekrystalship/krystal";
-import { AssistantMemory } from "@thekrystalship/krystal-chat";
+import { AssistantMemory, chatAudio } from "@thekrystalship/krystal-chat";
 import { choices, choose } from "../choices.js";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
 import "./settings.css";
@@ -49,6 +49,61 @@ function General({ app, told }) {
       <SettingsSection icon="power" title="Start">
         <SettingsRow icon="power" title="Start with Windows">
           <Toggle on={told.startsWithWindows} label="Start with Windows" onChange={(on) => app.ask("startWithWindows", { on })} />
+        </SettingsRow>
+      </SettingsSection>
+    </div>
+  );
+}
+
+const THREADS = [1, 2, 4, 6, 8];
+const SAMPLE = "This is how fast I speak.";
+const seconds = (/** @type {number} */ ms) => `${ms / 1000} s`;
+
+/** Says a line at the speed the assistant has now. The speech daemon starts again as the speed changes, so it is asked until it is back. */
+function Sample({ client }) {
+  const [busy, setBusy] = React.useState(false);
+  const speaker = useStore(choices, (s) => s.speaker);
+  const play = async () => {
+    setBusy(true);
+    try {
+      chatAudio.speaker(speaker);
+      await chatAudio.arm();
+      let sound = null;
+      for (let tries = 0; !sound && tries < 12; tries++) {
+        try { sound = await client.say(SAMPLE); } catch { await new Promise((again) => setTimeout(again, 500)); }
+      }
+      if (sound) await chatAudio.playClip(sound);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <IconButton icon="play" size="sm" label="Hear it" disabled={busy} onClick={play} />;
+}
+
+function Speech({ app, told, client }) {
+  const pause = useStore(choices, (s) => s.pause);
+  const { keepMemory, threads, rate } = told.speech;
+  const counts = [...new Set([...THREADS, threads])].sort((a, b) => a - b);
+  return (
+    <div className="settings__column">
+      <SettingsSection icon="ear" title="Listening">
+        <SettingsRow icon="timer" title="Wait when I pause">
+          <span className="settings__slider"><Slider label="Wait when I pause" min={500} max={5000} step={250} value={pause} format={seconds} showValue onChange={(ms) => choose({ pause: ms })} /></span>
+        </SettingsRow>
+        <SettingsRow icon="cpu" title="Processor threads" sub="For hearing that I have finished">
+          <Select variant="inline" size="sm" aria-label="Processor threads" value={threads} onChange={(e) => app.ask("speechThreads", { number: Number(e.target.value) })}
+            options={counts.map((n) => ({ value: n, label: String(n) }))} />
+        </SettingsRow>
+        <SettingsRow icon="memory-stick" title="Keep memory ready" sub="Uses 250 MB of graphics memory, saves 10 ms">
+          <Toggle on={keepMemory} label="Keep memory ready" onChange={(on) => app.ask("speechMemory", { on })} />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection icon="volume-2" title="Speaking">
+        <SettingsRow icon="gauge" title="Speed">
+          <span className="settings__slider">
+            <Slider key={rate} label="Speed" min={70} max={160} step={5} defaultValue={rate} format={(n) => `${n}%`} showValue onChangeEnd={(n) => { if (n !== rate) app.ask("speechRate", { number: n }); }} />
+          </span>
+          <Sample client={client} />
         </SettingsRow>
       </SettingsSection>
     </div>
@@ -110,12 +165,14 @@ export function Settings({ app, client }) {
     <Tabs defaultValue="general" className="settings">
       <TabList label="Settings">
         <Tab value="general" icon="sliders-horizontal">General</Tab>
+        <Tab value="speech" icon="audio-lines">Speech</Tab>
         <Tab value="theme" icon="palette">Theme</Tab>
         <Tab value="programs" icon="app-window">Programs</Tab>
         <Tab value="memory" icon="brain">Memory</Tab>
         <Tab value="about" icon="info">About</Tab>
       </TabList>
       <TabPanel value="general"><General app={app} told={told} /></TabPanel>
+      <TabPanel value="speech"><Speech app={app} told={told} client={client} /></TabPanel>
       <TabPanel value="theme"><ThemePicker /></TabPanel>
       <TabPanel value="programs"><Programs app={app} told={told} /></TabPanel>
       <TabPanel value="memory"><AssistantMemory client={client} editing={editing} onEdit={setEditing} /></TabPanel>

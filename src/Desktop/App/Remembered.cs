@@ -7,7 +7,11 @@ namespace TheKrystalShip.Desktop.App;
 /// <summary>What the app keeps from one start to the next.</summary>
 /// <param name="Accent">The accent of the palette the person sees: the bubble takes it while the page, which has the palette, is still loading.</param>
 /// <param name="Monitor">The number of the monitor the bubble stands on.</param>
-public sealed record Remembered(IReadOnlyList<byte>? Accent = null, int Monitor = 1)
+/// <param name="SpeechMemory">What of <see cref="SpeechTuning"/> the person chose; null where they did not.</param>
+/// <param name="SpeechThreads">The same.</param>
+/// <param name="SpeechRate">The same.</param>
+public sealed record Remembered(
+    IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null)
 {
     /// <summary>What was kept, or nothing when there is no file or it does not read.</summary>
     public static Remembered Read(string file)

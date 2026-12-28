@@ -24,7 +24,7 @@ person's own signed-in session. What it is for and what the owner decided: `../k
   leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
   icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*.
 - **Settings** is a window of its own, offered once the models are loaded, and what is changed there holds at once: the microphone, the speaker, the
-  monitor of the bubble, the words beside it, starting with Windows, the palette, the programs the assistant never uses, what it remembers, and a
+  monitor of the bubble, the words beside it, starting with Windows, how it listens and speaks, the palette, the programs the assistant never uses, what it remembers, and a
   restart. The model is no choice there: `settings.env` names it.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.

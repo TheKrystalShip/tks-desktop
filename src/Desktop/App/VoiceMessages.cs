@@ -39,7 +39,7 @@ public sealed record ToPage(string Kind, bool Muted = false, string? Over = null
 public sealed record FrontHealth(bool Registered);
 
 /// <summary>What the front answers of speech: whether it hears now.</summary>
-public sealed record SpeechHealth(bool Hear);
+public sealed record SpeechHealth(bool Hear, bool? Loaded = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(FromPage))]

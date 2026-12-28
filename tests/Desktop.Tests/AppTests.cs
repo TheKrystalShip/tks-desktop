@@ -96,11 +96,25 @@ public class AppTests
     }
 
     [Fact]
+    public void The_speech_daemon_runs_with_what_was_chosen_then_what_the_settings_say_then_its_own()
+    {
+        var settings = new Dictionary<string, string> { ["Speech__SpeechRate"] = "115", ["Speech__UseGpu"] = "true" };
+
+        SpeechTuning.Of(new Remembered(), settings).Should().Be(new SpeechTuning(KeepMemory: false, Threads: 2, Rate: 115));
+        var chosen = SpeechTuning.Of(new Remembered(SpeechMemory: true, SpeechThreads: 4, SpeechRate: 90), settings);
+        chosen.Should().Be(new SpeechTuning(true, 4, 90));
+        chosen.In(settings).Should().BeEquivalentTo(new Dictionary<string, string>
+        {
+            ["Speech__UseGpu"] = "true", ["Speech__KeepMemory"] = "true", ["Speech__TurnThreads"] = "4", ["Speech__SpeechRate"] = "90",
+        });
+    }
+
+    [Fact]
     public void The_settings_page_reads_what_the_app_holds()
     {
-        var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], false);
+        var told = new ToSettings("1.2.3", "gemma", [new MonitorChoice(1, 3840, 2160)], 1, false, null, [new("KeePass", "keepass")], [], new SpeechTuning(false, 2, 100), false);
         JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings).Should().Be(
-            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"restarting":false}""");
+            """{"kind":"settings","version":"1.2.3","model":"gemma","monitors":[{"number":1,"width":3840,"height":2160}],"monitor":1,"startsWithWindows":false,"terminals":null,"programs":[{"name":"KeePass","program":"keepass"}],"open":[],"speech":{"keepMemory":false,"threads":2,"rate":100},"restarting":false}""");
         JsonSerializer.Deserialize("""{"kind":"terminals","on":true}""", SettingsJson.Default.FromSettings).Should().Be(new FromSettings("terminals", On: true));
     }
 

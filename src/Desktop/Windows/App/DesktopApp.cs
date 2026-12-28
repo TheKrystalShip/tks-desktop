@@ -43,6 +43,7 @@ internal sealed class DesktopApp : IDisposable
     private WebView? _voice;
     private SettingsWindow? _settings;
     private string _model = "", _modelServer = "";
+    private IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
     private bool _up;
     private bool _restarting;
     private FromPage? _standing;
@@ -134,7 +135,8 @@ internal sealed class DesktopApp : IDisposable
         var plan = StackPlan.For(
             _folder, Environment.ProcessPath!, SettingsFile.Read(File.ReadLines(settingsFile), _folder), Key(), Environment.GetEnvironmentVariable("PATH") ?? "");
         _model = Path.GetFileNameWithoutExtension(plan.Environment.GetValueOrDefault("LLAMA_ARG_MODEL", "").Replace('\\', '/'));
-        _stack = new Stack(plan, logs);
+        _environment = plan.Environment;
+        _stack = new Stack(plan with { Environment = Speech.In(_environment) }, logs);
         _modelServer = plan.ModelServer;
         _ = OpenWhenReadyAsync(_ending.Token);
     }
@@ -397,6 +399,15 @@ internal sealed class DesktopApp : IDisposable
             case "monitor":
                 Remember(_remembered with { Monitor = asked.Number });
                 break;
+            case "speechMemory":
+                Tune(_remembered with { SpeechMemory = asked.On });
+                break;
+            case "speechThreads":
+                Tune(_remembered with { SpeechThreads = asked.Number });
+                break;
+            case "speechRate":
+                Tune(_remembered with { SpeechRate = asked.Number });
+                break;
             case "startWithWindows":
                 PersonChoices.StartsWithWindows = asked.On;
                 break;
@@ -460,7 +471,7 @@ internal sealed class DesktopApp : IDisposable
             typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _model,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
-            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], _restarting);
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting);
         _settings?.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
 
@@ -481,6 +492,40 @@ internal sealed class DesktopApp : IDisposable
     {
         _remembered = now;
         now.Write(RememberedFile);
+    }
+
+    private SpeechTuning Speech => SpeechTuning.Of(_remembered, _environment);
+
+    // The speech daemon alone starts again, and loads its models before the person needs them.
+    private void Tune(Remembered chosen)
+    {
+        var before = Speech;
+        Remember(chosen);
+        if (Speech == before || _stack is not { } stack)
+            return;
+        Log($"The speech daemon starts again: {Speech}");
+        stack.Restart("voice", Speech.In(_environment));
+        _ = LoadAsync(Speech);
+
+        async Task LoadAsync(SpeechTuning tuned)
+        {
+            // Asked until it is there, unless something was changed again meanwhile. What the daemon has not heard is asked again.
+            for (var tries = 0; tries < 20 && tuned == Speech; tries++)
+            {
+                await Task.Delay(500, _ending.Token).ConfigureAwait(false);
+                try
+                {
+                    using var asked = await _http.PostAsync(StackPlan.Front + "/speech/wake", null, _ending.Token).ConfigureAwait(false);
+                }
+                catch (HttpRequestException)
+                {
+                    // The front is not there either, and whoever listens next wakes the daemon.
+                }
+
+                if (await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Loaded == true).ConfigureAwait(false))
+                    return;
+            }
+        }
     }
 
     // The page stays and finds the assistant again by itself, as after any end of the harness.
