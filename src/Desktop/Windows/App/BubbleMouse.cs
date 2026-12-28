@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.App;
 
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
-/// Hears the person press the bubble. Its window lets every click through, so the agent works what lies under it; the
-/// person's own press on the core is taken here before any window has it.
+/// Hears the person's mouse at the bubble and the words beside it. Their windows let every click through, so the agent works what lies under them;
+/// the person's own press on the core or on the card is taken here before any window has it.
 /// </summary>
 /// <remarks>Windows waits for this at every move of the mouse, so its thread does nothing else.</remarks>
 [SupportedOSPlatform("windows10.0.19041")]
@@ -16,18 +16,22 @@ internal sealed unsafe class BubbleMouse : IDisposable
     // A hook is given no state of its own, and the app has one bubble.
     private static BubbleMouse? s_one;
 
-    private readonly Func<BubbleSpot?> _spot;
-    private readonly Action<bool> _pressed;
+    private readonly Func<PointerPlaces> _places;
+    private readonly Action<PointerOver> _pointed;
+    private readonly Action<PointerOver, bool, int, int> _pressed;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _started = new();
     private uint _threadId;
     private uint _taken;
+    private PointerOver _pressedOn;
+    private PointerOver _over;
 
-    /// <param name="spot">Where the bubble is now.</param>
-    /// <param name="pressed">Told of a press, and whether it was the right button's.</param>
-    public BubbleMouse(Func<BubbleSpot?> spot, Action<bool> pressed)
+    /// <param name="places">Where the bubble and the words are now.</param>
+    /// <param name="pointed">Told what the mouse is on, each time it is on something else.</param>
+    /// <param name="pressed">Told of a press on the bubble or the card, whether it was the right button's, and where.</param>
+    public BubbleMouse(Func<PointerPlaces> places, Action<PointerOver> pointed, Action<PointerOver, bool, int, int> pressed)
     {
-        (_spot, _pressed) = (spot, pressed);
+        (_places, _pointed, _pressed) = (places, pointed, pressed);
         s_one = this;
         _thread = new Thread(Listen) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "bubble mouse" };
         _thread.Start();
@@ -57,14 +61,25 @@ internal sealed unsafe class BubbleMouse : IDisposable
 
     private bool Takes(uint message, in AppNative.MouseHook mouse)
     {
-        const uint leftDown = 0x201, leftUp = 0x202, rightDown = 0x204, rightUp = 0x205;
-        if (message is not (leftDown or leftUp or rightDown or rightUp) || mouse.Extra == Native.Marker)
+        const uint moved = 0x200, leftDown = 0x201, leftUp = 0x202, rightDown = 0x204, rightUp = 0x205;
+        // The agent's own moves are nobody pointing.
+        if (mouse.Extra == Native.Marker)
+            return false;
+        if (message == moved)
+        {
+            if (_places().At(mouse.At.X, mouse.At.Y) is var over && over != _over)
+                _pointed(_over = over);
+            return false;
+        }
+
+        if (message is not (leftDown or leftUp or rightDown or rightUp))
             return false;
         if (message is leftDown or rightDown)
         {
-            if (_spot()?.Holds(mouse.At.X, mouse.At.Y) != true)
+            var on = _places().At(mouse.At.X, mouse.At.Y);
+            if (on is not (PointerOver.Bubble or PointerOver.Card))
                 return false;
-            _taken = message + 1;
+            (_taken, _pressedOn) = (message + 1, on);
             return true;
         }
 
@@ -72,7 +87,7 @@ internal sealed unsafe class BubbleMouse : IDisposable
         if (_taken != message)
             return false;
         _taken = 0;
-        _pressed(message == rightUp);
+        _pressed(_pressedOn, message == rightUp, mouse.At.X, mouse.At.Y);
         return true;
     }
 

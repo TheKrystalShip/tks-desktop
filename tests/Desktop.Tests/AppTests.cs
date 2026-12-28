@@ -3,6 +3,7 @@ using System.Text.Json;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Screen;
 
 namespace Desktop.Tests;
 
@@ -53,6 +54,47 @@ public class AppTests
         var plan = StackPlan.For(Folder, "app.exe", settings, ("key.file", "secret"), "elsewhere");
 
         (plan.ModelServer, plan.Environment["Llm__Endpoint"], plan.Environment["LLAMA_ARG_PORT"]).Should().Be((address, address, address[^4..]));
+    }
+
+    [Fact]
+    public void What_the_page_says_stands_where_is_found_under_the_mouse_on_a_scaled_monitor()
+    {
+        var window = new Area(1000, 0, 1200, 690);
+        var places = new PointerPlaces(
+            new BubbleSpot(1600, 82, 36), [PointerPlaces.OnDesktop(new PagePlace(452, 35, 120, 38), window, 1.5)], PointerPlaces.OnDesktop(new PagePlace(220, 104, 360, 120), window, 1.5));
+
+        places.At(1610, 90).Should().Be(PointerOver.Bubble);
+        places.At(1700, 60).Should().Be(PointerOver.Side);
+        places.At(1600, 200).Should().Be(PointerOver.Card);
+        places.At(1200, 60).Should().Be(PointerOver.Nothing);
+        PointerPlaces.OnDesktop(null, window, 1.5).Contains(0, 0).Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_accent_is_remembered_and_a_file_that_does_not_read_remembers_nothing()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "tks-desktop-tests-" + Guid.NewGuid().ToString("N"), "app.json");
+        try
+        {
+            new Remembered([0x88, 0xc0, 0xd0]).Write(file);
+            Remembered.Colour(Remembered.Read(file).Accent).Should().Be(((byte)0x88, (byte)0xc0, (byte)0xd0));
+            File.WriteAllText(file, "{");
+            Remembered.Colour(Remembered.Read(file).Accent).Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_messages_of_the_page_and_the_app_are_read_as_they_are_written()
+    {
+        var shown = JsonSerializer.Deserialize("""{"kind":"shown","sides":[{"x":1.5,"y":2,"width":3,"height":4}],"card":null}""", AppJson.Default.FromPage)!;
+        shown.Sides.Should().Equal(new PagePlace(1.5, 2, 3, 4));
+        shown.Card.Should().BeNull();
+        JsonSerializer.Deserialize("""{"kind":"theme","accent":[136,192,208]}""", AppJson.Default.FromPage)!.Accent.Should().Equal(136, 192, 208);
+        JsonSerializer.Serialize(ToPage.Point(PointerOver.Card), AppJson.Default.ToPage).Should().Contain("\"kind\":\"point\"").And.Contain("\"over\":\"card\"");
     }
 
     [Fact]

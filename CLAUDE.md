@@ -38,8 +38,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 ## Layout
 
 - `src/Desktop/App`: the app's parts that no system owns: its settings file, what it starts and with what, the messages of the voice page.
-- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`), the clicks on the bubble (`BubbleMouse`).
-- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, with nothing drawn. A change to how a session behaves is
+- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`) and the see-through window it fills (`PageWindow`), the person's mouse at the bubble and the words (`BubbleMouse`).
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- **What was heard and what is said stand beside the bubble, as text.** The person's words are on its left, quieter while they may still go on, and the assistant's on its right: the step it is at, with a bar when it keeps a list of what is to do, and
+  then each sentence as it is spoken. A word heard wrong is seen before anything comes of it.
+- **Pointing at the bubble brings the last exchange back,** with Copy. While the assistant works it shows the parts of the job and the two keys that stop it. After a stop the right side says how much was done.
+- **It is out of the way:** a side is seen through while the mouse is on it, every click goes through it, and it is in no screenshot.
+- **It is drawn in the palettes of the sites.** The bubble takes the palette's accent, and keeps it while the app starts.
+- The sentence that is spoken needs the harness 24.4.0 beside it. With an older one the step and the last exchange show, and the sentence does not.
+
 ## 0.17.1
 
 - **Talking goes to the assistant over one connection,** the Agent Client Protocol's, as messages do. The page asks for nothing else and sends no sign that it is there. It needs the harness 24.0.0 and the front

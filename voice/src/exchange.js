@@ -1,0 +1,108 @@
+import { createStore } from "@thekrystalship/krystal";
+
+// exchange.js — what is shown beside the bubble: what the person said, what the assistant does and says, and the last exchange
+// for whoever points at the bubble. The voice session tells it what happens (`Voice.jsx`), the sides are drawn from it (`Sides.jsx`),
+// and it holds the only clocks: how long something stands once nothing more comes of it.
+
+/** How long what was heard stands at least once it is whole, how long the end of a job does, and how long the last words stay after they were said, in milliseconds. */
+const READ_MS = 1500;
+const END_MS = 5000;
+const SAID_MS = 1200;
+/** What was heard and came to nothing that shows. */
+const ALONE_MS = 6000;
+
+/**
+ * @typedef {object} Exchange
+ * @property {string} you what the person says or has just said, "" for nothing
+ * @property {boolean} open they may still go on
+ * @property {string} say the sentence that is being said
+ * @property {{ label: string, at: string } | null} step what the assistant does now, and the window it named for it
+ * @property {{ content: string, status: string }[]} parts the assistant's own list of what is to do in this job
+ * @property {boolean} working a turn runs
+ * @property {{ kind: "stopped" | "failed", words: string } | null} end how a job ended that was not finished
+ * @property {string} asked what the last exchange began with
+ * @property {string} answer what it came to
+ */
+
+/** @returns {Exchange} */
+const nothing = () => ({ you: "", open: false, say: "", step: null, parts: [], working: false, end: null, asked: "", answer: "" });
+
+const done = (parts) => parts.filter((p) => p.status === "completed").length;
+
+function createExchange() {
+  const store = createStore(nothing());
+  const set = (/** @type {Partial<Exchange>} */ next) => store.setState(next);
+  const timers = {};
+  const later = (name, ms, then) => { clearTimeout(timers[name]); timers[name] = setTimeout(then, ms); };
+  const never = (...names) => names.forEach((name) => clearTimeout(timers[name]));
+
+  let wholeAt = 0;
+  // What was heard gives way once there is something on the other side, but not before it could be read.
+  const giveWay = () => {
+    if (!store.getState().you || store.getState().open) return;
+    later("you", Math.max(0, wholeAt + READ_MS - Date.now()), () => set({ you: "" }));
+  };
+
+  return Object.assign(store, {
+    /**
+     * What the person said, so far or whole. With `asks` it is for the assistant: a request of its own, or a word more to the one at work.
+     * @param {string} words
+     * @param {boolean} open
+     * @param {"anew" | "more"} [asks]
+     */
+    heard(words, open, asks) {
+      never("you");
+      if (!open) wholeAt = Date.now();
+      const { asked } = store.getState();
+      set({ you: words, open, end: null, ...(asks ? { asked: asks === "anew" || words.startsWith(asked) ? words : `${asked} ${words}` } : {}) });
+      if (!open) later("you", ALONE_MS, () => { if (!store.getState().working) set({ you: "" }); });
+    },
+    /** What stands as said is whole: nothing more comes of it. */
+    settled() {
+      if (store.getState().open) this.heard(store.getState().you, false);
+    },
+    /** It was no word for the assistant. */
+    unheard() { never("you"); set({ you: "", open: false }); },
+
+    /** The assistant begins to work on what was said last. */
+    begins() {
+      never("end", "say");
+      set({ working: true, answer: "", step: null, parts: [], end: null });
+    },
+    /** What it does now; null keeps what stood there, since the next step is about to come. */
+    does(step, parts) {
+      const was = store.getState();
+      if (step && (step.label !== was.step?.label || step.at !== was.step?.at)) { never("say"); set({ step, say: "" }); giveWay(); }
+      if (parts !== was.parts) set({ parts });
+    },
+    /** The sentence that begins to be heard. */
+    says(sentence) {
+      if (!sentence) return;
+      never("say");
+      set({ say: sentence });
+      giveWay();
+    },
+    /** Nothing is being said. */
+    said() { if (store.getState().say) later("say", SAID_MS, () => set({ say: "" })); },
+    /** The turn is over, with what it answered. */
+    ends(answer, failed = "") {
+      set({ working: false, step: null, answer });
+      giveWay();
+      if (!failed) return;
+      set({ end: { kind: "failed", words: failed } });
+      later("end", END_MS, () => set({ end: null }));
+    },
+    /** The person pulled the emergency stop. */
+    stopped() {
+      never("say");
+      const { working, parts } = store.getState();
+      if (!working) { set({ say: "" }); return; }
+      const words = parts.length ? `Stopped, ${done(parts)} of ${parts.length} done` : "Stopped";
+      set({ working: false, step: null, say: "", you: "", open: false, answer: words, end: { kind: "stopped", words } });
+      later("end", END_MS, () => set({ end: null }));
+    },
+    close() { never("you", "say", "end"); },
+  });
+}
+
+export { createExchange, READ_MS, END_MS, SAID_MS, ALONE_MS };

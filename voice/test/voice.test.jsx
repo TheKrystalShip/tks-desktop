@@ -30,6 +30,7 @@ function assistant() {
     utterance: vi.fn(),
     say: vi.fn(() => Promise.resolve(new Blob(["sound"]))),
     follow: vi.fn((id, { onMessage }) => new Promise((done) => { turns.set(id, { onMessage, done }); })),
+    tell: (id, message) => act(async () => turns.get(id).onMessage(message)),
     turn: (id, ...said) => act(async () => { const t = turns.get(id); said.forEach(t.onMessage); t.done(); }),
   };
 }
@@ -47,13 +48,14 @@ const said = (client, outcome) => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   told = [];
   vi.spyOn(chatAudio, "playClip").mockResolvedValue(undefined);
   vi.spyOn(chatAudio, "stop");
   vi.spyOn(chatAudio, "duck").mockImplementation(() => {});
   vi.spyOn(chatAudio, "restore").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("listens from the start, in a session that speaks", async () => {
   const client = await begun();
@@ -153,4 +155,22 @@ it("says aloud what a screen would have shown: a question and its choices, and a
   await client.emit({ type: "turn.started", turnId: "t2", conversationId });
   await client.turn("t2", assistantSays("t2").broke("assistant_failed", "no"));
   await waitFor(() => expect(client.say).toHaveBeenLastCalledWith(expect.stringContaining("something went wrong"), expect.anything()));
+});
+
+it("shows what it heard and the step it is at, with the window the step names", async () => {
+  const client = await begun();
+  const { conversationId } = client.openVoice.mock.calls[0][0];
+  const side = (which) => document.querySelector(`.side--${which}`)?.textContent ?? "";
+
+  await said(client, { became: "turn", heard: "Reply to Marta.", turnId: "t1" });
+  expect(side("you")).toBe("Reply to Marta.");
+  await client.emit({ type: "turn.started", turnId: "t1", conversationId });
+  await client.tell("t1", { method: "session/update", params: { sessionId: conversationId, update: {
+    sessionUpdate: "tool_call_update", toolCallId: "c1", name: "click", title: "Click Reply", status: "in_progress", rawInput: { target: "Reply", window: "Inbox" } } } });
+  expect(side("it")).toBe("Click Reply · Inbox");
+
+  await toPage({ kind: "hush" });
+  expect(side("it")).toBe("Stopped");
+  await client.turn("t1", assistantSays("t1").ended());
+  expect(side("it")).toBe("Stopped");
 });

@@ -5,8 +5,8 @@ using System.Runtime.Versioning;
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
-/// An Edge WebView2 nobody sees, for a page that hears and speaks: Chromium's microphone, echo cancellation and playback, as a
-/// site has them. Made and used on one thread, which has a message loop.
+/// An Edge WebView2 for a page that hears and speaks, and is see-through where it draws nothing: Chromium's microphone, echo cancellation and
+/// playback, as a site has them. Made and used on one thread, which has a message loop.
 /// </summary>
 /// <remarks>Its interfaces are called by their place in the table, which WebView2's header fixes for good (<c>WebView2.h</c>).</remarks>
 [SupportedOSPlatform("windows10.0.19041")]
@@ -20,6 +20,7 @@ internal sealed unsafe class WebView : IDisposable
     private static readonly StrategyBasedComWrappers Wrappers = new();
 
     private readonly nint _parent;
+    private (int Width, int Height) _size;
     private readonly Uri _page;
     private readonly Action<string> _heard;
     private readonly Action<string> _failed;
@@ -28,14 +29,15 @@ internal sealed unsafe class WebView : IDisposable
     private nint _view;
     private bool _gone;
 
-    /// <param name="parent">The hidden window it belongs to.</param>
+    /// <param name="parent">The window it fills.</param>
+    /// <param name="size">That window's size.</param>
     /// <param name="userData">The folder of its browser profile.</param>
     /// <param name="page">The page it opens; its origin alone may use the microphone.</param>
     /// <param name="heard">Told each message of the page, as JSON.</param>
     /// <param name="failed">Told why, when it cannot be made or its browser has gone.</param>
-    public WebView(nint parent, string userData, Uri page, Action<string> heard, Action<string> failed)
+    public WebView(nint parent, (int Width, int Height) size, string userData, Uri page, Action<string> heard, Action<string> failed)
     {
-        (_parent, _page, _heard, _failed) = (parent, page, heard, failed);
+        (_parent, _size, _page, _heard, _failed) = (parent, size, page, heard, failed);
         if (Environment.GetEnvironmentVariable(SwitchesVariable) is not { } given || !given.Contains(Switches, StringComparison.Ordinal))
             Environment.SetEnvironmentVariable(SwitchesVariable, (Switches + " " + Environment.GetEnvironmentVariable(SwitchesVariable)).Trim());
         Try(AppNative.CreateCoreWebView2EnvironmentWithOptions(null, userData, 0, Handler<IEnvironmentCreated>(new EnvironmentCreated(OnEnvironment))), "WebView2 is not on this computer");
@@ -55,6 +57,8 @@ internal sealed unsafe class WebView : IDisposable
         Marshal.AddRef(controller);
         _controller = controller;
         ((delegate* unmanaged<nint, int, int>)Slot(controller, 4))(controller, 1);
+        Fill(_size);
+        SeeThrough();
         nint view;
         if (!Try(((delegate* unmanaged<nint, nint*, int>)Slot(controller, 25))(controller, &view), "The web view is empty"))
             return;
@@ -65,6 +69,24 @@ internal sealed unsafe class WebView : IDisposable
         Listen(34, Handler<IMessageReceived>(new MessageReceived(OnMessage)));
         fixed (char* address = _page.AbsoluteUri)
             Try(((delegate* unmanaged<nint, char*, int>)Slot(view, 5))(view, address), "The voice page did not open");
+    }
+
+    /// <summary>Its window has another size.</summary>
+    public void Fill((int Width, int Height) size)
+    {
+        _size = size;
+        if (_controller != 0)
+            ((delegate* unmanaged<nint, Native.Rect, int>)Slot(_controller, 6))(_controller, new Native.Rect { Right = size.Width, Bottom = size.Height });
+    }
+
+    // What the page leaves empty is no colour at all, so the desktop shows through it.
+    private void SeeThrough()
+    {
+        var second = new Guid("c979903e-d4ca-4228-92eb-47ee3fa96eab");
+        if (!Try(Marshal.QueryInterface(_controller, in second, out var controller), "The web view cannot be see-through"))
+            return;
+        ((delegate* unmanaged<nint, uint, int>)Slot(controller, 27))(controller, 0);
+        Marshal.Release(controller);
     }
 
     private void Listen(int slot, nint handler)

@@ -14,13 +14,16 @@ using TheKrystalShip.Desktop.Stop;
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
-/// The app a person starts: it runs the assistant's programs, listens and answers aloud, and is seen as the bubble and a button on the taskbar.
+/// The app a person starts: it runs the assistant's programs, listens and answers aloud, and is seen as the bubble, the words beside it and a button on the taskbar.
 /// Closing it ends everything it started.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]
 internal sealed class DesktopApp : IDisposable
 {
     private const string Title = "TKS Assistant";
+
+    private static readonly string Kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant");
+    private static readonly string RememberedFile = Path.Combine(Kept, "app.json");
 
     private static readonly Lock LogGate = new();
     private static StreamWriter? s_log;
@@ -31,12 +34,16 @@ internal sealed class DesktopApp : IDisposable
     private readonly CancellationTokenSource _ending = new();
     private readonly AppWindow _window = new(Title);
     private readonly BubbleThread _bubble;
+    private readonly PageWindow _page = new();
     private readonly BubbleMouse _mouse;
     private readonly EmergencyStop _stop;
     private readonly KeyboardWatch _keyboard;
     private Stack? _stack;
     private WebView? _voice;
     private FromPage? _standing;
+    private Remembered _remembered = Remembered.Read(RememberedFile);
+    private volatile PointerPlaces _places = new(null, [], default);
+    private FromPage? _shown;
     private bool _muted;
     private bool _toldOfMicrophone;
 
@@ -96,8 +103,11 @@ internal sealed class DesktopApp : IDisposable
 
     private DesktopApp()
     {
-        _bubble = new BubbleThread(new BubbleWindow(), new DesktopSettings().Accent, BubblePlace.TopCentre);
-        _mouse = new BubbleMouse(() => _bubble.Spot, right => _window.Do(right ? Menu : () => Mute(!_muted)));
+        _bubble = new BubbleThread(new BubbleWindow(), Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, BubblePlace.TopCentre);
+        _mouse = new BubbleMouse(
+            () => _places with { Bubble = _bubble.Spot },
+            over => _window.Do(() => Say(ToPage.Point(over))),
+            (on, right, x, y) => _window.Do(() => Pressed(on, right, x, y)));
         _window.Menu = Menu;
         // The agent hears the stop by itself and cuts what it does. Here the voice falls silent, and the bubble leaves for a moment: it was heard.
         _stop = new EmergencyStop(TimeProvider.System, () => { });
@@ -130,7 +140,11 @@ internal sealed class DesktopApp : IDisposable
             try
             {
                 if (!_away)
-                    _bubble.Show(_desktop.Monitors()[0]);
+                {
+                    var first = _desktop.Monitors()[0];
+                    _bubble.Show(first);
+                    _window.Do(() => Stand(first));
+                }
             }
             catch (InvalidOperationException)
             {
@@ -139,6 +153,28 @@ internal sealed class DesktopApp : IDisposable
 
             await Task.Delay(1000, cancellationToken).ContinueWith(_ => { }, TaskScheduler.Default).ConfigureAwait(false);
         }
+    }
+
+    private void Stand(MonitorInfo monitor)
+    {
+        if (!_page.Stand(monitor))
+            return;
+        _voice?.Fill((_page.Area.Width, _page.Area.Height));
+        Place();
+    }
+
+    // Where the words are on the desktop, for the mouse.
+    private void Place() => _places = new PointerPlaces(
+        null, [.. (_shown?.Sides ?? []).Select(s => PointerPlaces.OnDesktop(s, _page.Area, _page.Scale))], PointerPlaces.OnDesktop(_shown?.Card, _page.Area, _page.Scale));
+
+    private void Pressed(PointerOver on, bool right, int x, int y)
+    {
+        if (on == PointerOver.Card)
+            Say(ToPage.Press((x - _page.Area.X) / _page.Scale, (y - _page.Area.Y) / _page.Scale));
+        else if (right)
+            Menu();
+        else
+            Mute(!_muted);
     }
 
     private volatile bool _away;
@@ -207,11 +243,11 @@ internal sealed class DesktopApp : IDisposable
 
     private void OpenVoice()
     {
-        var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant", "webview");
-        _voice = new WebView(_window.Handle, profile, new Uri(StackPlan.Front + "/"), Heard, why =>
+        _voice = new WebView(_page.Handle, (_page.Area.Width, _page.Area.Height), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/"), Heard, why =>
         {
             Log(why);
-            _standing = null;
+            (_standing, _shown) = (null, null);
+            Place();
             Pose();
             // From within the view's own call, which has to return before it is let go of.
             _ = Task.Delay(3000, _ending.Token).ContinueWith(_ => _window.Do(ReopenVoice), _ending.Token, TaskContinuationOptions.NotOnCanceled, TaskScheduler.Default);
@@ -232,6 +268,18 @@ internal sealed class DesktopApp : IDisposable
         {
             case "level":
                 _bubble.Level(told.Level);
+                break;
+            case "shown":
+                _shown = told;
+                Place();
+                break;
+            case "theme" when Remembered.Colour(told.Accent) is { } accent:
+                _bubble.Accent(accent);
+                if (Remembered.Colour(_remembered.Accent) != accent)
+                    (_remembered = _remembered with { Accent = told.Accent }).Write(RememberedFile);
+                break;
+            case "copy":
+                _page.Copy(told.Text ?? "");
                 break;
             case "log":
                 Log("voice: " + told.Text);
@@ -303,6 +351,7 @@ internal sealed class DesktopApp : IDisposable
         _bubble.Hide();
         _mouse.Dispose();
         _voice?.Dispose();
+        _page.Dispose();
         _stack?.Dispose();
         _keyboard.Dispose();
         _bubble.Dispose();

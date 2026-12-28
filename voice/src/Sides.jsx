@@ -1,0 +1,112 @@
+import React from "react";
+import { Button, Icon, Kbd, SegmentBar, Spinner, TaskList, useResolvedTheme, useStore } from "@thekrystalship/krystal";
+import { renderMarkdown } from "@thekrystalship/krystal-chat";
+import "./sides.css";
+
+// How long the card stays once the mouse is on neither the bubble nor the card, in milliseconds: the way between them.
+const CLOSING_MS = 250;
+
+const TASK = { pending: "pending", in_progress: "active", completed: "done", cancelled: "skipped" };
+const SEGMENT = { pending: "empty", in_progress: "accent", completed: "success", cancelled: "neutral" };
+
+const box = (/** @type {Element | null} */ el) => {
+  if (!el) return [];
+  const { x, y, width, height } = el.getBoundingClientRect();
+  return width && height ? [{ x, y, width, height }] : [];
+};
+
+/**
+ * The words beside the bubble: the person's on its left, the assistant's on its right, and the last exchange in a card below it
+ * while the person points at it. The bubble is the app's own window (`src/Desktop/Bubble`), over the middle of this page.
+ * No mouse reaches this page: the app tells where the person's is, and is told what stands where.
+ * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean }} props
+ */
+export function Sides({ exchange, app, muted }) {
+  const now = useStore(exchange, (s) => s);
+  const theme = useResolvedTheme();
+  const [over, setOver] = React.useState("");
+  const [open, setOpen] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const left = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const right = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const card = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const accent = React.useRef(/** @type {HTMLSpanElement | null} */ (null));
+
+  React.useEffect(() => app.listen((message) => {
+    if (message.kind === "point") setOver(message.over);
+    // The app takes the press, as no click reaches a window that lets the mouse through.
+    if (message.kind === "press") document.elementFromPoint(message.x, message.y)?.closest("button")?.click();
+  }), [app]);
+
+  const pointed = over === "bubble" || over === "card";
+  React.useEffect(() => {
+    if (pointed) { setOpen(true); return undefined; }
+    const timer = setTimeout(() => { setOpen(false); setCopied(false); }, CLOSING_MS);
+    return () => clearTimeout(timer);
+  }, [pointed]);
+
+  // The bubble takes the palette's accent, in whatever form the palette writes it.
+  React.useEffect(() => {
+    const rgb = accent.current && /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(getComputedStyle(accent.current).color);
+    if (rgb) app.tell({ kind: "theme", accent: rgb.slice(1, 4).map(Number) });
+  }, [app, theme]);
+
+  const you = muted ? "" : now.you;
+  const showsCard = open && !!now.asked && (now.working || !!now.answer);
+  const end = now.end;
+  const says = !end && now.say;
+  const step = !end && !says && now.working ? now.step : null;
+  const parts = now.parts;
+
+  React.useLayoutEffect(() => {
+    const tell = () => app.tell({ kind: "shown", sides: [...box(left.current), ...box(right.current)], card: box(card.current)[0] || null });
+    tell();
+    const watch = new ResizeObserver(tell);
+    [left, right, card].forEach((r) => r.current && watch.observe(r.current));
+    return () => watch.disconnect();
+  }, [app, you, end, says, step, parts, showsCard, now.answer, theme]);
+
+  const copy = () => { app.tell({ kind: "copy", text: now.answer }); setCopied(true); };
+
+  return (
+    <main className={"sides" + (over === "side" ? " sides--through" : "")}>
+      <span ref={accent} className="sides__accent" />
+      {you && !showsCard && (
+        <div ref={left} className="side side--you"><p className={"side__words" + (now.open ? " side__words--open" : "")}>{you}</p></div>
+      )}
+      {(end || says || step) && !showsCard && (
+        <div ref={right} className="side side--it">
+          <div className="side__line">
+            {end?.kind === "failed" && <span className="side__mark side__mark--failed"><Icon name="circle-alert" size={14} /></span>}
+            {end?.kind === "stopped" && <span className="side__mark"><Icon name="square" size={14} /></span>}
+            {step && <span className="side__mark side__mark--working"><Spinner size={14} /></span>}
+            <p className="side__words">{end ? end.words : says || step?.label}{step?.at && <span className="side__at"> · {step.at}</span>}</p>
+          </div>
+          {!says && end?.kind !== "failed" && parts.length > 1 && (
+            <SegmentBar className="side__parts" label="Parts of the job" segments={parts.map((p) => ({ tone: SEGMENT[p.status] }))} />
+          )}
+        </div>
+      )}
+      {showsCard && (
+        <section ref={card} className="exchange" aria-label="The last exchange">
+          <p className="exchange__asked">{now.asked}</p>
+          {now.working ? (
+            <>
+              <TaskList size="sm" className="exchange__parts" items={parts.length
+                ? parts.map((p, i) => ({ key: i, label: p.content, status: TASK[p.status] || "pending" }))
+                : [{ label: now.step ? now.step.label : "Thinking", status: "active" }]} />
+              <footer className="exchange__foot"><span>Stop</span><Kbd size="sm">Esc</Kbd><Kbd size="sm">Esc</Kbd></footer>
+            </>
+          ) : (
+            <>
+              <div className="exchange__answer">{renderMarkdown(now.answer)}</div>
+              <footer className="exchange__foot">
+                <Button variant="secondary" size="sm" icon={copied ? "check" : "copy"} onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+              </footer>
+            </>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

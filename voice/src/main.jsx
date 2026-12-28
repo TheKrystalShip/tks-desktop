@@ -1,3 +1,5 @@
+import "@thekrystalship/krystal/styles.css";
+import "@thekrystalship/krystal-chat/styles.css";
 import { createRoot } from "react-dom/client";
 import { createAssistantClient } from "@thekrystalship/krystal-chat";
 import { appLink } from "./appLink.js";

@@ -2,12 +2,15 @@ import React from "react";
 import {
   applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, usePersonEvents, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
+import { createExchange } from "./exchange.js";
+import { Sides } from "./Sides.jsx";
 
 // How often the loudness of the assistant's voice is told while it plays, and how long after a failure to open the session
 // it is tried again, in milliseconds.
 const LEVEL_MS = 33;
 const RETRY_MS = 2000;
 
+const NO_PARTS = [];
 const FAILED = "Sorry, something went wrong with that. Please ask me again.";
 
 // A question is a turn's last word, put to the person with choices a screen would show: here they are read out.
@@ -15,13 +18,29 @@ const spokenQuestion = (questions) => (questions || [])
   .map((q) => [q.question, (q.options || []).map((o) => o.label).filter(Boolean).join(", or ")].filter(Boolean).join(" "))
   .join(" ");
 
+// The call that writes the assistant's own list, which is shown as the parts of the job and not as a step of it.
+const LIST = "todowrite";
+
+/** What the assistant does now, from a turn as the chat reads it: the call that has not ended. */
+const stepOf = (answer, at) => {
+  const row = (answer?.tools || []).at(-1);
+  return row && row.state === "pending" && row.tool !== LIST ? { label: row.label, at } : null;
+};
+
+/** The window a call that begins is for, by its own argument; null for any other message. */
+const windowOf = (message) => {
+  const update = message.method === "session/update" ? message.params.update : null;
+  return update?.sessionUpdate === "tool_call_update" && update.rawInput ? String(update.rawInput.window || "") : null;
+};
+
 /**
  * The hands-free voice session of the desktop app, on a conversation of its own: the sites' microphone, talk-over and
- * playback (krystal-chat), with nothing drawn. What the person sees of it is the app's bubble, which `app` is told of.
+ * playback (krystal-chat). What the person sees of it is the app's bubble, which `app` is told of, and the words beside it (`Sides`).
  * @param {{ client: import("@thekrystalship/krystal-chat").AssistantClient, app: ReturnType<typeof import("./appLink.js").appLink> }} props
  */
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
+  const [exchange] = React.useState(createExchange);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -33,6 +52,11 @@ export function Voice({ client, app }) {
   const muteRef = React.useRef((/** @type {boolean} */ _on) => {});
 
   const log = (text) => app.tell({ kind: "log", text });
+  // The turn at work is over for the person, whatever it still says of itself.
+  const stopped = React.useCallback(() => {
+    if (following.current) following.current.abort();
+    exchange.stopped();
+  }, [exchange]);
   const hush = () => {
     if (spoken.current) spoken.current.stop();
     chatAudio.stop();
@@ -43,11 +67,13 @@ export function Voice({ client, app }) {
     try {
       const sound = await client.say(text, { markdown: true });
       setSaying(true);
+      exchange.says(text);
       await chatAudio.playClip(sound);
     } catch (e) {
       log("A line could not be said: " + e.message);
     } finally {
       setSaying(false);
+      exchange.said();
     }
   };
 
@@ -57,7 +83,14 @@ export function Voice({ client, app }) {
     prepare: async () => conversationId,
     onOutcome: (outcome) => {
       talk.outcome(outcome.became);
-      if (outcome.became === "stop") hush();
+      if (outcome.became === "stop") { hush(); stopped(); }
+      switch (outcome.became) {
+        case "pending": case "unclear": case "answer": case "command": exchange.heard(outcome.heard, outcome.became === "pending"); break;
+        case "turn": case "question": exchange.heard(outcome.heard, !!outcome.provisional, "anew"); break;
+        case "steer": exchange.heard(outcome.heard, !!outcome.provisional, "more"); break;
+        case "settled": exchange.settled(); break;
+        case "mute": case "close": exchange.unheard(); break;
+      }
       // "Stop listening" closes the microphone, as a click on the bubble does, and a click brings it back.
       if (outcome.became === "close") muteRef.current(true);
       if (outcome.became === "repeat") { hush(); say(answer.current); }
@@ -79,9 +112,14 @@ export function Voice({ client, app }) {
     const mine = new AbortController();
     following.current = mine;
     if (spoken.current) spoken.current.stop();
-    const reply = createSpokenReply({ onIdle: () => { if (spoken.current === reply) setSaying(false); } });
+    const reply = createSpokenReply({
+      onIdle: () => { if (spoken.current === reply) { setSaying(false); exchange.said(); } },
+      onSentence: exchange.says,
+    });
     spoken.current = reply;
+    exchange.begins();
     let heard = false;
+    let at = "";
     // The turn as the chat reads one: its answer, and what it asks beside it.
     let messages = /** @type {any[]} */ ([{ role: "assistant", content: "" }]);
     try {
@@ -90,16 +128,25 @@ export function Voice({ client, app }) {
         onMessage: (message) => {
           const sound = soundOf(message);
           if (sound) { heard = true; setSaying(true); reply.push(sound); }
-          else messages = applyMessage(messages, message);
+          else {
+            messages = applyMessage(messages, message);
+            at = windowOf(message) ?? at;
+            const answer = messages.findLast((m) => m.role === "assistant");
+            exchange.does(stepOf(answer, at), answer?.todos || NO_PARTS);
+          }
         },
       });
+      if (mine.signal.aborted) return;
       const said = messages.find((m) => m.role === "assistant");
-      if (said.error || said.ended === "cutoff") { log("A turn failed: " + said.errorText); say(FAILED); return; }
+      if (said.error || said.ended === "cutoff") { log("A turn failed: " + said.errorText); exchange.ends("", FAILED); say(FAILED); return; }
       const question = spokenQuestion(messages.filter((m) => m.role === "question").flatMap((m) => m.questions));
       answer.current = said.content || question;
+      exchange.ends(answer.current);
       if (!heard && question) say(question);
     } catch (e) {
-      if (!mine.signal.aborted) log("A turn could not be followed: " + e.message);
+      if (mine.signal.aborted) return;
+      log("A turn could not be followed: " + e.message);
+      exchange.ends("");
     }
   };
 
@@ -134,12 +181,12 @@ export function Voice({ client, app }) {
   const { state, echoCancelled } = useHandsFree({ client: mine ? client : null, enabled: mine && !closed, playing: saying, session: voice.mic });
 
   React.useEffect(() => app.listen((message) => {
-    if (message.kind === "hush") hush();
+    if (message.kind === "hush") { hush(); stopped(); }
     if (message.kind === "mute") {
       if (message.muted) setTalking(false);
       muteRef.current(message.muted);
     }
-  }), [app]);
+  }), [app, stopped]);
 
   React.useEffect(() => { app.tell({ kind: "state", state, muted, talking: talking && !muted }); }, [app, state, muted, talking]);
   const detects = !!voice.mic.activity;
@@ -153,5 +200,7 @@ export function Voice({ client, app }) {
     return () => clearInterval(timer);
   }, [app, saying]);
 
-  return null;
+  React.useEffect(() => () => exchange.close(), [exchange]);
+
+  return <Sides exchange={exchange} app={app} muted={muted} />;
 }

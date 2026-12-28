@@ -15,26 +15,36 @@ public sealed class BubbleWindow : IBubbleSurface
     private Bitmap? _bitmap;
     private bool _shown;
 
-    public void Open()
+    public void Open() => _window = OpenOverlay();
+
+    /// <summary>
+    /// Makes a window over every other, not yet shown, that is see-through where nothing is drawn, takes no focus and no click, and is in no
+    /// screenshot. It belongs to the thread that asks for it.
+    /// </summary>
+    /// <param name="kind">The window's class.</param>
+    internal static nint OpenOverlay(string kind = "STATIC")
     {
         const uint popup = 0x80000000;
         const uint topMost = 0x8, transparent = 0x20, toolWindow = 0x80, layered = 0x80000, noActivate = 0x08000000;
         const uint excludeFromCapture = 0x11;
-        _window = Native.CreateWindowExW(topMost | transparent | toolWindow | layered | noActivate, "STATIC", null, popup, 0, 0, 1, 1, 0, 0, 0, 0);
+        var window = Native.CreateWindowExW(topMost | transparent | toolWindow | layered | noActivate, kind, null, popup, 0, 0, 1, 1, 0, 0, 0, 0);
         // Windows keeps a layered window out of captures only when its transparency is set for the whole of it. What each pixel
         // lets through then comes from the compositor, which reads the alpha of a window whose blur has an empty region.
         const uint wholeAlpha = 2, enabled = 1, region = 2;
         var nothing = Native.CreateRectRgn(0, 0, -1, -1);
-        Native.DwmEnableBlurBehindWindow(_window, new Native.BlurBehind { Flags = enabled | region, Enable = 1, Region = nothing });
+        Native.DwmEnableBlurBehindWindow(window, new Native.BlurBehind { Flags = enabled | region, Enable = 1, Region = nothing });
         Native.DeleteObject(nothing);
-        if (_window == 0 || Native.SetLayeredWindowAttributes(_window, 0, 255, wholeAlpha) == 0
-            || Native.SetWindowDisplayAffinity(_window, excludeFromCapture) == 0)
+        if (window == 0 || Native.SetLayeredWindowAttributes(window, 0, 255, wholeAlpha) == 0
+            || Native.SetWindowDisplayAffinity(window, excludeFromCapture) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
+        return window;
     }
 
     public bool Animates => Native.SystemParametersInfoW(0x1042, 0, out var on, 0) == 0 || on != 0;
 
-    public Area WorkArea(MonitorInfo monitor)
+    public Area WorkArea(MonitorInfo monitor) => WorkAreaOf(monitor);
+
+    internal static Area WorkAreaOf(MonitorInfo monitor)
     {
         var info = new Native.MonitorData { Bytes = (uint)Marshal.SizeOf<Native.MonitorData>() };
         var bounds = monitor.Bounds;

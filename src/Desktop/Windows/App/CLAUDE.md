@@ -13,6 +13,11 @@ A change here is tried by starting the app on Windows.
   `StackPlan` that starts helpers of its own has to end them itself, or they outlive an app that is killed.
 - **The mouse hook does nothing slow:** Windows waits for it at every move of the mouse. `BubbleMouse` hands a press to
   `AppWindow.Do` and returns.
+- **The words and the bubble are two windows, one over the other, that agree on one place:** `PageWindow` stands at the top of the work area in the middle, as `BubbleThread` does, and `voice/src/sides.css` leaves room for a bubble of 109.33 px. Move one
+  and the others have to follow.
+- **A window that is see-through needs a black brush.** With the white one of `STATIC` the whole window shows as a pale sheet, though every check of the page is right.
+- **No click reaches the page.** Its window lets the mouse through, so `BubbleMouse` tells the page what the person's mouse is on and takes a press on the card, which the page then does itself. The page says where its words
+  stand (`shown`). The agent's own moves carry `Native.Marker` and are nobody pointing.
 - **The web view, the menu and `Mute` belong to the app's own thread.** From any other thread go through `AppWindow.Do`. An
   exception there is only written to `app.log`, and the app goes on.
 - **A web view is not disposed from within its own call.** `OpenVoice` waits and posts the reopening for that reason.

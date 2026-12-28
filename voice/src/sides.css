@@ -1,0 +1,148 @@
+/* The words beside the bubble. The page is the app's window at the top of the screen, see-through but for these, and the bubble
+   stands over its middle: its box is 109.33 px square, from the top edge. */
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.sides {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+}
+
+.sides__accent {
+  position: absolute;
+  visibility: hidden;
+  color: var(--krystal-teal);
+}
+
+/* ---- the two sides, level with the bubble's middle and clear of its crown ---- */
+.side {
+  position: absolute;
+  top: 54.67px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 308px;
+  padding: var(--s-2) var(--s-3);
+  transform: translateY(-50%);
+  background: var(--surface-1);
+  border: var(--edge-strong);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-base);
+  line-height: 20px;
+  animation: side-in var(--d-base) var(--ease-out);
+  transition: opacity var(--d-base) var(--ease-out);
+}
+
+.side--you { right: 52px; }
+.side--it { left: 52px; }
+.sides--through .side { opacity: 0.16; }
+
+/* Four lines at most: of a long request the end shows, which is what was said last, and of a long sentence the start. */
+.side__words {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.side--you .side__words {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 80px;
+}
+
+.side__words--open {
+  color: var(--fg-2);
+  font-style: italic;
+}
+
+.side__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.side__mark {
+  display: inline-flex;
+  flex: none;
+  margin-top: 3px;
+  color: var(--fg-3);
+}
+
+.side__mark--working { color: var(--krystal-teal); }
+.side__mark--failed { color: var(--danger-fg); }
+.side__at { color: var(--fg-3); }
+
+.side__parts {
+  min-width: 140px;
+  margin-top: 7px;
+}
+
+/* ---- the last exchange, below the bubble while it is pointed at ---- */
+.exchange {
+  position: absolute;
+  top: 104px;
+  left: -180px;
+  box-sizing: border-box;
+  width: 360px;
+  background: var(--surface-1);
+  border: var(--edge-strong);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  font-size: var(--text-base);
+  line-height: 20px;
+  animation: exchange-in var(--d-slow) var(--ease-out);
+}
+
+.exchange__asked {
+  margin: 0;
+  padding: var(--s-3) 14px 0;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+
+.exchange__parts { padding: var(--s-2); }
+
+.exchange__answer {
+  max-height: 200px;
+  padding: 6px 14px var(--s-3);
+  overflow: hidden;
+}
+
+.exchange__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s-2) 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+
+@keyframes side-in {
+  from { opacity: 0; }
+}
+
+@keyframes exchange-in {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side,
+  .exchange {
+    animation: none;
+    transition: none;
+  }
+}

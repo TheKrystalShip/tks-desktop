@@ -1,7 +1,14 @@
 # CLAUDE.md
 
-The page is the app's voice and draws nothing: `Voice` returns `null`. What the person sees of it is the bubble, by what the
-page tells the app.
+The page is the app's voice, and draws the words beside the bubble. The bubble is the app's own window, by what the page tells
+the app.
+
+- **`exchange.js` holds what is shown and every clock,** `Voice.jsx` tells it what happens, and `Sides.jsx` draws it. A new thing to
+  show is a field there and not a state of a component.
+- **What is shown is only what is known.** There is no bar without the assistant's own list, no window without one that the step names, and no
+  sentence without its words, which come with the sound (`onSentence`).
+- **The page's own pixels are what it is laid out in,** with the bubble's box over its middle: `sides.css`. It is drawn in the tokens of the palette
+  alone, on no background.
 
 - **The messages between page and app are written in four places:** the comment of `src/appLink.js`, `src/Voice.jsx`, the
   records of `../src/Desktop/App/VoiceMessages.cs`, and `Heard` in `../src/Desktop/Windows/App/DesktopApp.cs`. A kind or a field

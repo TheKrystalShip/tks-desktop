@@ -49,7 +49,7 @@ public sealed class BubbleThread : IBubble, IDisposable
     private const double Margin = 12;
 
     private readonly IBubbleSurface _surface;
-    private readonly (byte R, byte G, byte B) _accent;
+    private (byte R, byte G, byte B) _accent;
     private readonly BubblePlace _place;
     private readonly Lock _gate = new();
     private readonly AutoResetEvent _asked = new(false);
@@ -90,6 +90,14 @@ public sealed class BubbleThread : IBubble, IDisposable
     {
         lock (_gate)
             _pose = (faded, mark, talking);
+        _asked.Set();
+    }
+
+    /// <summary>The colour it is drawn in from now on.</summary>
+    public void Accent((byte R, byte G, byte B) accent)
+    {
+        lock (_gate)
+            _accent = accent;
         _asked.Set();
     }
 
@@ -134,12 +142,13 @@ public sealed class BubbleThread : IBubble, IDisposable
             MonitorInfo? on;
             bool shown;
             double level;
+            (byte R, byte G, byte B) accent;
             (bool Faded, bool Mark, bool Talking) pose;
             lock (_gate)
             {
                 if (_ended)
                     return;
-                (on, shown, level, pose) = (_on, _shown, _level, _pose);
+                (on, shown, level, pose, accent) = (_on, _shown, _level, _pose, _accent);
             }
 
             var now = clock.Elapsed;
@@ -160,7 +169,7 @@ public sealed class BubbleThread : IBubble, IDisposable
                 var margin = (int)(Margin * on.Scale);
                 if (pixels.Length != size * size * 4)
                     pixels = new byte[size * size * 4];
-                painter.Paint(state, size, _accent, pixels, pose.Mark);
+                painter.Paint(state, size, accent, pixels, pose.Mark);
                 var room = _surface.WorkArea(on);
                 var (x, y) = _place == BubblePlace.TopCentre
                     ? (room.X + (room.Width - size) / 2, room.Y)

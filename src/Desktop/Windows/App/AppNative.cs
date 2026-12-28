@@ -49,6 +49,15 @@ internal static unsafe partial class AppNative
     [LibraryImport("user32")] public static partial int TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint window, nint area);
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] public static partial int MessageBoxW(nint owner, string text, string title, uint kind);
     [LibraryImport("user32")] public static partial nint LoadIconW(nint instance, nint name);
+    [LibraryImport("gdi32")] public static partial nint GetStockObject(int which);
+    [LibraryImport("user32")] public static partial int OpenClipboard(nint window);
+    [LibraryImport("user32")] public static partial int EmptyClipboard();
+    [LibraryImport("user32")] public static partial nint SetClipboardData(uint format, nint data);
+    [LibraryImport("user32")] public static partial int CloseClipboard();
+    [LibraryImport("kernel32")] public static partial nint GlobalAlloc(uint flags, nuint bytes);
+    [LibraryImport("kernel32")] public static partial char* GlobalLock(nint memory);
+    [LibraryImport("kernel32")] public static partial int GlobalUnlock(nint memory);
+    [LibraryImport("kernel32")] public static partial nint GlobalFree(nint memory);
     [LibraryImport("shell32")] public static partial int Shell_NotifyIconW(uint what, in TrayIcon icon);
     [LibraryImport("kernel32")] public static partial nint GetModuleHandleW(nint name);
 

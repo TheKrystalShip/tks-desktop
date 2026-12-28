@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { createExchange, END_MS, READ_MS, SAID_MS } from "../src/exchange.js";
+import { Sides } from "../src/Sides.jsx";
+
+let told;
+let toPage;
+let exchange;
+const app = { tell: (m) => told.push(m), listen: (heard) => { toPage = (m) => act(() => heard(m)); return () => {}; } };
+const side = (which) => document.querySelector(`.side--${which}`)?.textContent ?? "";
+const pass = (ms) => act(() => { vi.advanceTimersByTime(ms); });
+const tell = (what) => act(() => { what(); });
+const CALENDAR = [{ content: "Reply", status: "completed" }, { content: "Calendar", status: "in_progress" }];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  told = [];
+  exchange = createExchange();
+  render(<Sides exchange={exchange} app={app} muted={false} />);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it("shows what is heard quietly while it is open, whole after, and lets it give way to what is done about it", () => {
+  tell(() => exchange.heard("Tell Marta that", true, "anew"));
+  expect(document.querySelector(".side__words--open")).not.toBeNull();
+  tell(() => exchange.heard("Tell Marta that Saturday works.", false, "anew"));
+  expect(side("you")).toBe("Tell Marta that Saturday works.");
+  expect(document.querySelector(".side__words--open")).toBeNull();
+
+  tell(() => { exchange.begins(); exchange.does({ label: "Click Reply", at: "Inbox" }, []); });
+  expect(side("it")).toBe("Click Reply · Inbox");
+  expect(side("you")).not.toBe("");
+  pass(READ_MS);
+  expect(side("you")).toBe("");
+});
+
+it("shows the sentence being said in place of the step, and leaves once it was said", () => {
+  tell(() => { exchange.begins(); exchange.does({ label: "Type", at: "" }, []); exchange.says("It is done."); });
+  expect(side("it")).toBe("It is done.");
+  tell(() => { exchange.ends("It is done."); exchange.said(); });
+  pass(SAID_MS);
+  expect(side("it")).toBe("");
+});
+
+it("has one segment for each part of the assistant's own list, and none without a list", () => {
+  tell(() => { exchange.begins(); exchange.does({ label: "Open Calendar", at: "" }, []); });
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  tell(() => exchange.does({ label: "Open Calendar", at: "" }, CALENDAR));
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuemax")).toBe("2");
+});
+
+it("says after a stop how much was done, and for a while", () => {
+  tell(() => { exchange.begins(); exchange.does({ label: "Type", at: "" }, CALENDAR); exchange.stopped(); });
+  expect(side("it")).toBe("Stopped, 1 of 2 done");
+  pass(END_MS);
+  expect(side("it")).toBe("");
+});
+
+it("brings the last exchange back while the bubble is pointed at, and keeps it on the way to its button", () => {
+  tell(() => { exchange.heard("What time is it?", false, "anew"); exchange.begins(); exchange.ends("Ten past four."); });
+  toPage({ kind: "point", over: "bubble" });
+  expect(screen.getByText("What time is it?")).toBeTruthy();
+  expect(screen.getByText("Ten past four.")).toBeTruthy();
+
+  toPage({ kind: "point", over: "" });
+  pass(100);
+  toPage({ kind: "point", over: "card" });
+  pass(1000);
+  document.elementFromPoint = () => screen.getByRole("button", { name: "Copy" });
+  toPage({ kind: "press", x: 5, y: 5 });
+  expect(told).toContainEqual({ kind: "copy", text: "Ten past four." });
+  expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+
+  toPage({ kind: "point", over: "" });
+  pass(300);
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("shows how to stop while it works", () => {
+  tell(() => { exchange.heard("Reply to Marta.", false, "anew"); exchange.begins(); exchange.does({ label: "Click Reply", at: "" }, []); });
+  toPage({ kind: "point", over: "bubble" });
+  expect(screen.getByText("Click Reply")).toBeTruthy();
+  expect(screen.getAllByText("Esc")).toHaveLength(2);
+});
+
+it("is seen through while the mouse is on a side", () => {
+  tell(() => exchange.heard("Open Slack.", false, "anew"));
+  toPage({ kind: "point", over: "side" });
+  expect(document.querySelector(".sides--through")).not.toBeNull();
+});
