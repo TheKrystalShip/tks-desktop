@@ -40,7 +40,7 @@ import { createStore } from "@thekrystalship/krystal";
  */
 /**
  * @typedef {object} Standing how the agent that answers stands, as the harness says it
- * @property {"ready" | "signed-out" | "spent" | "unreachable" | "down" | "refused" | "busy"} state
+ * @property {"ready" | "signed-out" | "spent" | "unreachable" | "down" | "refused" | "busy" | "no-models"} state
  * @property {string | null} until when there is something to use again
  * @property {string | null} account
  * @property {string | null} email

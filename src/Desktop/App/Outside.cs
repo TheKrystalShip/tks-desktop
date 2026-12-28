@@ -13,7 +13,7 @@ public sealed record OutsideTold(
     string State, DateTimeOffset? Until = null, string? Account = null, string? Email = null,
     IReadOnlyList<OutsideOptionTold>? Options = null, IReadOnlyList<OutsideUseTold>? Used = null, string? Lacks = null, double? Credits = null)
 {
-    public const string Ready = "ready", SignedOut = "signed-out", Spent = "spent", Unreachable = "unreachable", Down = "down", Refused = "refused", Busy = "busy";
+    public const string Ready = "ready", SignedOut = "signed-out", Spent = "spent", Unreachable = "unreachable", Down = "down", Refused = "refused", Busy = "busy", NoModels = "no-models";
 
     public const string FreeRequests = "free-requests", NoCredits = "credits";
 
@@ -64,6 +64,7 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
             OutsideTold.Spent when told.Lacks == OutsideTold.NoCredits => $"{agent.Name} has no credits left",
             OutsideTold.Spent => $"{agent.Name} has nothing left to use{until}",
             OutsideTold.Busy => $"{told.Model ?? agent.Name} is overloaded",
+            OutsideTold.NoModels => $"Your {agent.Name} account has no paid models",
             OutsideTold.Unreachable => $"{agent.Name} cannot be reached",
             OutsideTold.Down => $"{agent.Name} does not start",
             OutsideTold.Refused => $"{agent.Name} does not work, the logs say more",

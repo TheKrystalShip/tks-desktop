@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.1
+
+- **An OpenCode account without a plan or credits is told as that,** and whoever answered before goes on. It was told as not signed in, whatever the person did. It takes a harness from 25.5.0.
+
 ## 0.30.0
 
 - **A model of OpenRouter can answer,** of all the person's account may use, the free ones too. Signing in happens in the browser and leaves the app a key, which Windows encrypts. The settings say how many of the day's free requests are used and what credits are left. It takes a harness from 25.4.0.

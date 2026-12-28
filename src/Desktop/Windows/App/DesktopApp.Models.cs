@@ -320,6 +320,9 @@ internal sealed partial class DesktopApp
                 why = "its program does not start";
             if (why is null && outside is { State: OutsideTold.Refused })
                 why = "the logs say more";
+            // Signing in again would not help, so whoever answered before goes on.
+            if (why is null && outside is { State: OutsideTold.NoModels })
+                why = "your account has no paid models";
             stack.Ended -= Note;
             _window.Do(() =>
             {
