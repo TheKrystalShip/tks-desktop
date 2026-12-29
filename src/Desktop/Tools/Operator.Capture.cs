@@ -2,6 +2,7 @@ using System.Globalization;
 
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 
@@ -163,7 +164,7 @@ public sealed partial class Operator
         // It is taken already, so nobody waits for the outline that says what it was.
         var accent = await SaveAsync();
         _ = ShowAsync(accent);
-        return Said($"Saved a picture of {it.What}", _saved, shown, "The picture shows it.");
+        return Said($"Saved a picture of {it.What}", _saved, Captures(EntryKind.Picture, _saved, it, null), shown, "The picture shows it.");
 
         async Task<(byte, byte, byte)?> SaveAsync()
         {
@@ -234,7 +235,7 @@ public sealed partial class Operator
         await Console.Error.WriteLineAsync($"Recorded {taken.Frames} pictures of {width}x{height} in {taken.Length.TotalSeconds:0.0} s.");
         talk.Tell(Told(path, taken.Length, taken.Middle));
         var lasts = Math.Max(1, (int)Math.Round(taken.Length.TotalSeconds));
-        return Said($"Recorded {lasts} second{(lasts == 1 ? "" : "s")} of {it.What}", path, taken.Middle,
+        return Said($"Recorded {lasts} second{(lasts == 1 ? "" : "s")} of {it.What}", path, Captures(EntryKind.Video, path, it, lasts), taken.Middle,
             (seconds > LongestClip ? $"One recording is {LongestClip} seconds at most. " : taken.Length < length - TimeSpan.FromSeconds(0.5) ? "It ends there because the window went away. " : "") + "The picture is from its middle.");
     }
 
@@ -270,10 +271,10 @@ public sealed partial class Operator
     private static CaptureTold Told(string path, TimeSpan? length, Frame shown) =>
         new(CaptureTold.Saved, path, length?.TotalSeconds, new FileInfo(path).Length, shown.FitIn(660, 360).Png());
 
-    private ToolOutcome Said(string done, string path, Frame shown, string picture)
+    private ToolOutcome Said(string done, string path, string kept, Frame shown, string picture)
     {
         var bytes = new FileInfo(path).Length;
         var weight = bytes < 1_000_000 ? $"{Math.Max(1, bytes / 1000)} KB" : (bytes / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
-        return ToolOutcome.Text($"{done}: {path}, {weight}. {picture}").WithPicture(shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes), "image/png");
+        return ToolOutcome.Text($"{done}: {path}, {weight}.{kept} {picture}").WithPicture(shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes), "image/png");
     }
 }

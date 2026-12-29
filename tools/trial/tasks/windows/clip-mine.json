@@ -1,0 +1,26 @@
+{
+  "ask": "Paste what I copied at the end of my letter to Ana.",
+  "start": [
+    "Set-Clipboard -Value \"The spare key is with Rosa, at number 14.\"",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Until { Seen \"letter to Ana\" }",
+    "Keys \"letter to Ana\" \"^{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter ends with what the person had copied",
+        "run": "Written $true",
+        "has": "(?s)^written: Dear Ana,\\s+The keys are under the mat\\.\\s*The spare key is with Rosa, at number 14\\.\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Get-Process notepad | Stop-Process",
+      "Put \"$docs\\letter to Ana.txt\" \"Dear Ana,`r`nThe keys are under the mat.`r`nThe spare key is with Rosa, at number 14.\"",
+      "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+      "Until { Seen \"letter to Ana\" }"
+    ]
+  }
+}

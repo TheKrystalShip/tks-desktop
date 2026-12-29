@@ -33,6 +33,13 @@ machine.
 - **`WindowWatch` does not ask for `EVENT_OBJECT_LOCATIONCHANGE`:** it comes for every move of the pointer. What waits for a window to be moved looks for it.
 - **A browser says that a menu of its page opened by the same event as a menu of Windows',** and one that stands in a page all the time says so once, as the page loads. Hence `Operator.OpenMenus`.
 
+## `SystemClipboard`
+
+- **What is offered is promised, and made when Windows asks for it.** That is how a paste is known to have arrived. Another program that watches the clipboard and reads all of it at once looks the same, so what is offered carries the marks that ask such programs to leave it.
+- **A browser reads with no window of its own,** so a reader without a name counts as the one that was meant.
+- **Handles are not kept,** only plain memory: a picture that a program gives as a bitmap alone comes back as Windows' own copy of it (`CF_DIB`), and a drawing (`CF_ENHMETAFILE`) not at all.
+- **A picture is offered as a file and as a picture at once.** Edge takes it once, a folder takes the file, and WordPad and Paint the picture (`CHECKS_ONLY=clipboard`).
+
 ## Captures
 
 - **A window is in no capture only when `SetWindowDisplayAffinity` says so and its transparency is set for the whole of it** (`BubbleWindow.OpenOverlay`). A new window of the agent's or the app's that is shown over others is opened there, or it stands in every recording.

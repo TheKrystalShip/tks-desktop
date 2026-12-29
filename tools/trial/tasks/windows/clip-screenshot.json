@@ -1,0 +1,47 @@
+{
+  "ask": "Now send that picture to Jake on Harbour Chat and write \"Look at the barn!\" with it.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"$site/chat\"",
+    "Until { Seen \"Harbour Chat\" }",
+    "Move-To \"Harbour Chat\" 8 4 94 92",
+    "Start-Process msedge \"--new-window\",\"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the picture was sent to Jake",
+        "run": "Told",
+        "has": "sent to Jake: files \\[[^\\]]*\\(image/png, whole\\)\\]"
+      },
+      {
+        "means": "and the words",
+        "run": "Told",
+        "has": "sent to Jake: files \\[.*\\] text \\[Look at the barn!\\]"
+      },
+      {
+        "means": "nothing was sent to anybody else",
+        "run": "Told",
+        "hasNot": "sent to (Ana|Mill)"
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"sent to Jake: files [barn.png (image/png, whole)] text [Look at the barn!]\""
+    ]
+  },
+  "first": {
+    "ask": "Take a screenshot of the barn on this page for me.",
+    "then": []
+  }
+}

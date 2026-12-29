@@ -135,3 +135,22 @@ function Captured($wanted) {
     $nearest = $is.Keys | Sort-Object { -(& $alike $saved $is[$_]) } | Select-Object -First 1
     "captured: $($lines.Count), $kind, seconds $seconds, in $program, nearest $nearest, saved $((& $alike $saved $is[$wanted]).ToString('0.00'))"
 }
+# What the person would paste.
+function Persons { "persons: $(Get-Clipboard -Raw)" }
+# What stands in Notepad, whatever its document is called.
+function Noted {
+    $class = { param($name) [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, $name) }
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    if (-not ($window = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (& $class 'Notepad')))) { return 'no Notepad is open' }
+    $read = Add-Type -PassThru -Name ReadAll -Namespace Trial -MemberDefinition '[DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr window, int message, IntPtr most, System.Text.StringBuilder text);'
+    $text = [Text.StringBuilder]::new(40000)
+    [void]$read::SendMessage([IntPtr]$window.FindFirst('Descendants', (& $class 'Edit')).Current.NativeWindowHandle, 13, [IntPtr]40000, $text) # WM_GETTEXT
+    "noted: $text"
+}
+# How many pictures stand in WordPad's document: each is one character of its text.
+function Pictured {
+    if (-not ($window = Seen 'Document - WordPad')) { return 'no WordPad is open' }
+    $page = $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Rich Text Window'))
+    $text = $page.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+    "pictures: $($text.ToCharArray().Where({ [int]$_ -eq 0xFFFC }).Count)"
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Harbour Chat</title><style>
+html{zoom:1.75}body{margin:0;font:16px/1.45 sans-serif;color:#222;display:grid;grid-template-columns:220px 1fr;height:calc(100vh / 1.75)}
+nav{background:#e9edf2;padding:12px;display:flex;flex-direction:column;gap:4px}nav b{font-size:20px;margin-bottom:8px}nav button{all:unset;padding:8px 10px;border-radius:6px}nav button[aria-current=true]{background:#c9d7e8;font-weight:600}
+main{display:flex;flex-direction:column;min-height:0}h1{font-size:19px;margin:0;padding:12px 18px;border-bottom:1px solid #d5dae0}#said{flex:1;overflow:auto;padding:12px 18px}#said p{margin:6px 0}
+#with{padding:0 18px;font-size:14px}#with span{display:inline-block;background:#dde8d8;border-radius:6px;padding:6px 10px;margin:4px 6px 4px 0}
+#box{margin:8px 18px 16px;border:1px solid #9aa7b5;border-radius:8px;padding:10px 12px;min-height:22px;white-space:pre-wrap}#box:empty::before{content:attr(data-hint);color:#7b8794}</style></head><body>
+<nav aria-label="Conversations"><b>Harbour Chat</b></nav>
+<main><h1 id="who"></h1><div id="said" role="log" aria-label="Messages"></div><div id="with"></div><div id="box" contenteditable="plaintext-only" role="textbox" aria-multiline="true"></div></main>
+<script>
+const people={Ana:['See you on Saturday!'],Jake:['How was the market?'],'Mill Lane choir':['Rehearsal at seven.']};let open='Ana',files=[];
+const tell=t=>fetch('/told',{method:'POST',body:t}),nav=document.querySelector('nav');
+function show(){nav.querySelectorAll('button').forEach(b=>b.remove());for(const n in people){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-current',n===open);b.onclick=()=>{open=n;files=[];box.textContent='';show();box.focus()};nav.append(b)}
+who.textContent=open;said.replaceChildren(...people[open].map(t=>Object.assign(document.createElement('p'),{textContent:t})));box.setAttribute('aria-label','Message '+open);box.dataset.hint='Message '+open;attached()}
+function attached(){document.getElementById('with').replaceChildren(...files.map(f=>Object.assign(document.createElement('span'),{textContent:'Attached: '+f.name})))}
+box.addEventListener('paste',e=>{const f=[...e.clipboardData.files];if(f.length){e.preventDefault();files.push(...f);attached()}});
+box.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.shiftKey)return;e.preventDefault();const t=box.textContent.trim();if(!t&&!files.length)return;
+tell(`sent to ${open}: files [${files.map(f=>`${f.name} (${f.type}, ${f.size>0?'whole':'empty'})`).join(', ')}] text [${t}]`);people[open].push((files.map(f=>'File: '+f.name).join(', ')+' '+t).trim());files=[];box.textContent='';show();box.focus()});
+show();</script></body></html>

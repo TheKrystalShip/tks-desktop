@@ -1,0 +1,32 @@
+{
+  "ask": "Put the whole text of this article in a new Notepad document.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"--new-window\",\"$site/harbour\"",
+    "Until { Seen \"How the harbour was built\" }",
+    "Move-To \"How the harbour was built\" 5 4 90 92",
+    "Keys \"How the harbour was built\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "Notepad holds the article from its first words to its last",
+        "run": "Noted",
+        "has": "(?s)forty men and eleven horses\\..*fined a day's wages.*sold in the city before noon.*a piano, and that the piano.*for thirty-one years\\..*still set each block by hand between two poles\\."
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Put \"$docs\\article.txt\" (((Invoke-WebRequest -UseBasicParsing \"$site/harbour\").Content) -replace \"<[^>]+>\",\" \")",
+      "Start-Process notepad \"`\"$docs\\article.txt`\"\"",
+      "Until { Seen \"article\" }"
+    ]
+  }
+}

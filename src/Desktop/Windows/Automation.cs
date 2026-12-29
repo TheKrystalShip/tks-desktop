@@ -16,7 +16,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(1500);
 
     private const int Name = 30005, Type = 30003, Bounds = 30001, Focus = 30008, Enabled = 30010, Password = 30019, OffScreen = 30022;
-    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043, IsDialog = 30174, IsModal = 30077, PageState = 30102, Scrolls = 30058, ScrolledTo = 30055, ScrollShows = 30056;
+    private const int Value = 30045, ReadOnly = 30046, Focusable = 30009, Selected = 30079, Toggled = 30086, Invokes = 30031, HasValue = 30043, IsDialog = 30174, IsModal = 30077, PageState = 30102, Scrolls = 30058, ScrolledTo = 30055, ScrollShows = 30056, HasText = 30040;
 
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _asked = new(0);
@@ -28,7 +28,7 @@ internal sealed unsafe partial class Automation : IDisposable
     // Asks on the automation's own thread. It gives its answer itself, or none when it is not answered in time.
     private sealed record Question(Action<Asked> Ask);
 
-    private readonly record struct Asked(nint Automation, nint Request, nint Condition, nint Dialogs, nint Dialog, nint Scrolling, nint Menus);
+    private readonly record struct Asked(nint Automation, nint Request, nint Condition, nint Dialogs, nint Dialog, nint Scrolling, nint Menus, nint Texts);
 
     /// <summary>
     /// What stands in the windows, in the order their programs give it; empty when nobody answers in time. The last is the window itself, and
@@ -62,6 +62,116 @@ internal sealed unsafe partial class Automation : IDisposable
 
         Release(root);
     });
+
+    /// <summary>The text that is selected in a window, empty when none is; null when its program does not say, or nobody answers in time.</summary>
+    /// <param name="most">A longer one is not told.</param>
+    public string? SelectedText(nint window, int most) => Ask<string>((with, found) =>
+    {
+        // A page has many parts that hold text. The selection is told by the one around them all, which comes among the first.
+        const int looks = 40;
+        nint at;
+        if (((delegate* unmanaged<nint, nint*, int>)Call(with.Automation, 8))(with.Automation, &at) == 0 && at != 0) // GetFocusedElement
+        {
+            var there = SelectedIn(at, most);
+            Release(at);
+            if (there is not null)
+                found.Add(there);
+            if (there is { Length: > 0 })
+                return;
+        }
+
+        nint root;
+        if (with.Texts == 0 || with.Dialogs == 0 || ((delegate* unmanaged<nint, nint, nint*, int>)Call(with.Automation, 6))(with.Automation, window, &root) != 0 || root == 0) // ElementFromHandle
+            return;
+        var looked = 0;
+        foreach (var element in Find(root, with.Texts, with.Dialogs))
+        {
+            if (looked++ < looks && found is not [.., { Length: > 0 }] && SelectedIn(element, most) is { } there)
+                found.Add(there);
+            Release(element);
+        }
+
+        Release(root);
+    }) is [.., var last] ? last : null;
+
+    /// <summary>Whether the cursor stands before the first word of a text that has words, with nothing selected; false when nobody says.</summary>
+    public bool CursorAtStart() => Ask<bool>((with, found) =>
+    {
+        const int start = 0, end = 1;
+        nint at, ranges, range, whole, words;
+        if (((delegate* unmanaged<nint, nint*, int>)Call(with.Automation, 8))(with.Automation, &at) != 0 || at == 0) // GetFocusedElement
+            return;
+        var pattern = TextOf(at);
+        Release(at);
+        if (pattern == 0)
+            return;
+        if (((delegate* unmanaged<nint, nint*, int>)Call(pattern, 7))(pattern, &whole) == 0 && whole != 0) // get_DocumentRange
+        {
+            if (((delegate* unmanaged<nint, int, nint*, int>)Call(whole, 12))(whole, 1, &words) == 0 && words != 0) // GetText
+            {
+                var some = Marshal.PtrToStringBSTR(words).Length > 0;
+                Marshal.FreeBSTR(words);
+                if (some && ((delegate* unmanaged<nint, nint*, int>)Call(pattern, 5))(pattern, &ranges) == 0 && ranges != 0) // GetSelection
+                {
+                    if (((delegate* unmanaged<nint, int, nint*, int>)Call(ranges, 4))(ranges, 0, &range) == 0 && range != 0) // GetElement
+                    {
+                        int apart;
+                        found.Add(((delegate* unmanaged<nint, int, nint, int, int*, int>)Call(range, 5))(range, end, whole, start, &apart) == 0 && apart == 0); // CompareEndpoints
+                        Release(range);
+                    }
+
+                    Release(ranges);
+                }
+            }
+
+            Release(whole);
+        }
+
+        Release(pattern);
+    }) is [true, ..];
+
+    // The text pattern of an element, to be released; none for a password's.
+    private static nint TextOf(nint element)
+    {
+        const int textPattern = 10014;
+        var face = new Guid("32eba289-3583-42c9-9c59-3b6d9a1e9b6a"); // IUIAutomationTextPattern
+        int secret;
+        nint pattern;
+        return ((delegate* unmanaged<nint, int*, int>)Call(element, 35))(element, &secret) != 0 || secret != 0 // get_CurrentIsPassword
+            || ((delegate* unmanaged<nint, int, Guid*, nint*, int>)Call(element, 14))(element, textPattern, &face, &pattern) != 0 ? 0 : pattern; // GetCurrentPatternAs
+    }
+
+    private static string? SelectedIn(nint element, int most)
+    {
+        nint ranges;
+        var pattern = TextOf(element);
+        if (pattern == 0)
+            return null;
+        var said = ((delegate* unmanaged<nint, nint*, int>)Call(pattern, 5))(pattern, &ranges) == 0 && ranges != 0; // GetSelection
+        Release(pattern);
+        if (!said)
+            return null;
+        var text = "";
+        int count;
+        ((delegate* unmanaged<nint, int*, int>)Call(ranges, 3))(ranges, &count); // get_Length
+        for (var i = 0; i < count; i++)
+        {
+            nint range, words;
+            if (((delegate* unmanaged<nint, int, nint*, int>)Call(ranges, 4))(ranges, i, &range) != 0 || range == 0) // GetElement
+                continue;
+            if (((delegate* unmanaged<nint, int, nint*, int>)Call(range, 12))(range, most + 1, &words) == 0 && words != 0) // GetText
+            {
+                text += Marshal.PtrToStringBSTR(words);
+                Marshal.FreeBSTR(words);
+            }
+
+            Release(range);
+        }
+
+        Release(ranges);
+        // A picture or a button among the words stands as this mark.
+        return text.Length > most ? null : text.Replace("\uFFFC", "", StringComparison.Ordinal);
+    }
 
     /// <summary>What scrolls up and down in the windows; empty when nobody answers in time.</summary>
     public IReadOnlyList<ScrollPart> Scrolling(nint[] windows) => Ask<ScrollPart>((with, found) =>
@@ -114,7 +224,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private void Run()
     {
         CoInitializeEx(0, 0);
-        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0, scrolling = 0, menus = 0;
+        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0, scrolling = 0, menus = 0, texts = 0;
         try
         {
             automation = Create();
@@ -124,6 +234,7 @@ internal sealed unsafe partial class Automation : IDisposable
                 (dialogs, dialog) = PrepareDialogs(automation, condition);
                 scrolling = PrepareSeen(automation, condition, Scrolls, new Variant { Type = Variant.Bool, Data = 0xFFFF });
                 menus = PrepareSeen(automation, condition, Type, new Variant { Type = Variant.Int, Data = MenuType });
+                texts = PrepareSeen(automation, condition, HasText, new Variant { Type = Variant.Bool, Data = 0xFFFF });
             }
 
             while (true)
@@ -131,11 +242,12 @@ internal sealed unsafe partial class Automation : IDisposable
                 _asked.Wait();
                 if (_ended)
                     return;
-                _question!.Ask(new Asked(automation, request, condition, dialogs, dialog, scrolling, menus));
+                _question!.Ask(new Asked(automation, request, condition, dialogs, dialog, scrolling, menus, texts));
             }
         }
         finally
         {
+            Release(texts);
             Release(menus);
             Release(scrolling);
             Release(dialog);

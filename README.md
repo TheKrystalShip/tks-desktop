@@ -93,7 +93,7 @@ The person gives the assistant folders to search, in the settings under *Files*:
 |---|---|
 | `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
 | the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`, and `outside\` with what answers online. One that has them already is used as it is |
-| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `homes\` with the sign-in of Codex and Antigravity, the settings OpenCode runs with here and the key of OpenRouter, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `clipboard\` with the last things it selected, copied or captured, `homes\` with the sign-in of Codex and Antigravity, the settings OpenCode runs with here and the key of OpenRouter, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
 
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.
@@ -110,7 +110,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media` (on Windows),
-  `capture` (on Windows). Every action answers with
+  `capture` and `paste` (both on Windows). Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
   was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
@@ -124,6 +124,8 @@ The setup program is not signed, which is why Windows warns of it. Each release 
   each message of the person's. What Windows is not told of, it clicks.
 - **It captures the screen for the person** (`capture`), as a picture, an MP4 without sound or a GIF, into their Pictures or Videos. The model says how much: what the person looks at, the whole window, the monitor or a part. Only for a part does it give a box, which is taken for the picture or the table that shares its edges. An outline
   round it, the rest of the monitor darker and a red dot on the bubble show the person what is taken, and are in no capture.
+- **It has a clipboard of its own**, on Windows. The last ten things it selected, copied or captured go in by themselves, a document it opened by its path too, and are there after a restart. They are listed beside each message, and `paste` puts one of them, a file by its path or what the person copied themselves where the cursor is, into a field or below a line. Of the person's clipboard the list says only what sort of thing it holds. The person's clipboard is borrowed for it and given back.
+  `Ctrl+C` leaves what it copied on the person's, unless it is pasted in the same request. `Ctrl+V` pastes the newest thing of the request, and else what the person copied.
 - **It waits for a web page that is loading**, as the browser says it is, for five seconds at most. A page that never ends loading is waited for once.
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.

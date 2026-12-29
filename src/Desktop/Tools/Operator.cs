@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -14,7 +15,8 @@ namespace TheKrystalShip.Desktop.Tools;
 /// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
 /// </summary>
 public sealed partial class Operator(
-    IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock, CaptureParts? captures = null) : IDisposable
+    IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock, CaptureParts? captures = null,
+    ClipboardHistory? clipboard = null) : IDisposable
 {
     /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
     public const int Scale = 1000;
@@ -162,7 +164,9 @@ public sealed partial class Operator(
     {
         // A program that does not answer at once is not waited for: nothing else would be told either.
         var playing = desktop.KnowsMedia ? Task.Run(desktop.Media) : null;
-        return _computer.Now().Beside(playing?.Wait(PlayingWithin) == true ? Playing.Told(playing.Result) : "");
+        var open = _computer.Now().Beside(playing?.Wait(PlayingWithin) == true ? Playing.Told(playing.Result) : "");
+        // What does not fit is lost at the end, where the oldest stand.
+        return Board is { } board && clipboard!.Told(MostBeside - open.Length - 1, board.Sort) is { Length: > 0 } holds ? $"{open}\n{holds}" : open;
     }
 
     // ---- the pointer ---------------------------------------------------------------------------
@@ -195,7 +199,16 @@ public sealed partial class Operator(
                 (count, done) = (2, "Double-clicked.");
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
-            pass.Do(() =>
+            // The line of a menu may be the one that copies, or the one that pastes.
+            if (Board is not null && _menu is not null && button == MouseButton.Left)
+                await KeepPersonsAsync(token);
+            if (_persons is not null && _menu is not null && _newest is { } newest && desktop.Focused() is { Shell: false } into)
+                await LentAsync(newest, into, MayTakeWithin, () => { Click(); return Task.CompletedTask; }, token);
+            else
+                Click();
+            _clicked = new Clicked(desktop.Focused()?.Id, target);
+
+            void Click() => pass.Do(() =>
             {
                 // The person's own hand may have moved the pointer, or a window come under it, since.
                 desktop.MoveTo(px, py);
@@ -205,7 +218,6 @@ public sealed partial class Operator(
                     throw new NotDone($"'{clicked.Called}' is behind another window, {(under is null ? "which has no name" : Named(under))}, so it was not clicked.");
                 desktop.Click(button, count);
             });
-            _clicked = new Clicked(desktop.Focused()?.Id, target);
         }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)} {window}", hint),
             now =>
             {
@@ -318,7 +330,7 @@ public sealed partial class Operator(
 
             await Task.Delay(Hover, clock, token);
             pass.Do(() => desktop.Button(MouseButton.Left, false));
-        });
+        }, selects: () => true);
 
     /// <summary>
     /// Scrolls the window in front by one page, <c>up</c> or <c>down</c>. The model says no more: which part of the window it is, and how far
@@ -509,7 +521,7 @@ public sealed partial class Operator(
         text = Meant(text);
         below = string.IsNullOrWhiteSpace(below) ? null : Folded(Meant(below));
         // A page may have a line that reads so, but nobody means that one.
-        var atEnd = below?.ToLowerInvariant() is "the last line" or "last line" or "the end" or "end";
+        var atEnd = below is not null && IsTheLast(below);
         return ActAsync(call, "Typed it.", cancellationToken, async (pass, token) =>
         {
             var (clicked, last) = (_clicked, _typed);
@@ -590,6 +602,8 @@ public sealed partial class Operator(
         }, types: true, window: window);
     }
 
+    private static bool IsTheLast(string below) => below.ToLowerInvariant() is "the last line" or "last line" or "the end" or "end";
+
     // Whether a field's words are those of a text, however either breaks its lines.
     private static bool Holds(string held, string text) => Folded(text) is { Length: > 0 } wanted && Folded(held).Contains(wanted, StringComparison.Ordinal);
 
@@ -620,6 +634,8 @@ public sealed partial class Operator(
         if (what is not null && await Task.Run(() => desktop.DeletesUnasked(front, what), cancellationToken))
             throw new NotDone($"The recycle bin is switched off on this computer, so this would delete for good, and {so}. Tell the person that you did not delete it, and why.");
     }
+
+    private const string WholePage = " Ctrl+A puts the text of the whole page into your clipboard, to paste it.";
 
     private const string ForGood = " Press Escape, which leaves everything as it is, and tell the person that you did not delete it, as it cannot go to the recycle bin. You cannot delete for good, so do not offer it: they can do that themselves.";
 
@@ -690,8 +706,8 @@ public sealed partial class Operator(
 
     private bool OfOneLine(ControlInfo control) => control.Area.Height <= 48 * MonitorAt(control.Area).Scale;
 
-    // Puts the cursor in a field, on all it holds when that is one line.
-    private async Task EnterAsync(EmergencyStop.Pass pass, string field, Clicked? clicked, CancellationToken token)
+    // Puts the cursor in a field, on all it holds when that is one line and is to be replaced.
+    private async Task EnterAsync(EmergencyStop.Pass pass, string field, Clicked? clicked, CancellationToken token, bool replaces = true)
     {
         if ((await NamesAsync(token)).IsEmpty)
         {
@@ -718,7 +734,7 @@ public sealed partial class Operator(
             await Task.Delay(Poll, clock, token);
         }
 
-        if (string.IsNullOrEmpty(control.Value) || !OfOneLine(control))
+        if (!replaces || string.IsNullOrEmpty(control.Value) || !OfOneLine(control))
             return;
         pass.Do(() =>
         {
@@ -730,8 +746,10 @@ public sealed partial class Operator(
         });
     }
 
-    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken) =>
-        ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
+    public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken)
+    {
+        var (selects, copies) = (false, false);
+        return ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
         {
             var chord = Chord(keys);
             // It is what a small model reaches for whatever is to be done with a window.
@@ -749,8 +767,30 @@ public sealed partial class Operator(
             if (chord is not ["ctrl", "end" or "home"])
                 _scrolled = _scrolledBefore;
             Front();
+            if (Board is not { } board)
+            {
+                await ChordAsync(pass, chord, token);
+                return;
+            }
+
+            selects = chord is ["ctrl", "a"] || (chord.Contains("shift") && chord.Any(Extends.Contains));
+            copies = chord is ["ctrl", "c" or "x" or "insert"];
+            if (chord is ["ctrl", "v"] or ["ctrl", "shift", "v"] && _newest is { } newest)
+            {
+                await PasteAsync(pass, newest, chord, token);
+                _went = $"That pasted {newest.Number} of your clipboard.";
+                return;
+            }
+
+            if (copies)
+                await KeepPersonsAsync(token);
             await ChordAsync(pass, chord, token);
-        }, new Vain($"press {keys} {window}", " Copying and saving often show nothing."), window: window);
+            if (chord is ["ctrl", "v"])
+                _went = "That pastes what the person copied last. What is in your clipboard is pasted with paste.";
+            else if (copies && !await UntilAsync(() => board.Changes != _changes, AnswersWithin, token))
+                _went = "Nothing was copied.";
+        }, new Vain($"press {keys} {window}", " Copying and saving often show nothing."), window: window, selects: () => selects, copies: () => copies);
+    }
 
     private async Task ChordAsync(EmergencyStop.Pass pass, IReadOnlyList<string> chord, CancellationToken token)
     {
@@ -1039,6 +1079,8 @@ public sealed partial class Operator(
             pass.Check();
             if (!await Task.Run(() => desktop.OpenPath(path), token))
                 throw new NotDone($"This computer has no program set to open '{path}' with.");
+            if (Board is not null && File.Exists(path))
+                _went = WentIn(Add(new ClipboardEntry { Kind = ClipboardEntry.KindOf(path), Files = [path] }));
             bool Came() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title);
             // A program that is open already may show it in the window it has, on another workspace, and leave that out of sight.
             var name = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(path));
@@ -1243,7 +1285,8 @@ public sealed partial class Operator(
             if (_turn != call.TurnId)
                 Choices();
             if (_turn != call.TurnId)
-                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared, _captured, _cut) = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false);
+                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared, _captured, _cut, _newest, _persons, _where)
+                    = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false, null, null, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -1285,7 +1328,8 @@ public sealed partial class Operator(
 
     // An action, then what the screen shows once it is still. A screen the action left as it was is said in words alone.
     private Task<ToolOutcome> ActAsync(CallMeta call, string done, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task> act, Vain? vain = null,
-        Func<OnScreen, string?>? came = null, bool page = false, bool types = false, string? window = null, Func<bool>? unseen = null) =>
+        Func<OnScreen, string?>? came = null, bool page = false, bool types = false, string? window = null, Func<bool>? unseen = null,
+        Func<bool>? selects = null, Func<bool>? copies = null) =>
         RunAsync(call, cancellationToken, async (pass, token) =>
         {
             // A small model makes a call that did nothing again and again until something stops it.
@@ -1305,6 +1349,7 @@ public sealed partial class Operator(
 
             _stirs = Stirring();
             _brought = false;
+            (_went, _changes) = (null, Board?.Changes ?? 0);
             var brought = string.IsNullOrWhiteSpace(window) ? null : await ToFrontAsync(pass, window, token);
             try
             {
@@ -1319,6 +1364,16 @@ public sealed partial class Operator(
             // A button lights up under the pointer long before its program answers, so that alone is waited past as nothing is.
             if (Changed(butTheTouch: true) == 0 && !SaysElse(await NamesAsync(token)) && !Loads() && await UntilAsync(() => Changed(butTheTouch: true) != 0 || Loads(), AnswersWithin, token))
                 still = await SettleAsync(token);
+            var held = _newest?.Text;
+            if (await WentInAsync(selects?.Invoke() == true, copies?.Invoke() == true, token) is { } went)
+            {
+                var (was, so) = (came, done);
+                came = n => $"{was?.Invoke(n) ?? so} {went}";
+                // A letter more that is selected is too small to see, and is what was asked for.
+                if (_newest?.Text is { } holds && holds != held)
+                    vain = null;
+            }
+
             if (brought is not null)
             {
                 // The model has not seen this window, so it is shown whatever came of the action.
@@ -1600,7 +1655,7 @@ public sealed partial class Operator(
         if (Since() is { Length: > 0 } changes)
             before = before is null ? changes : $"{before} {changes}";
         var forGood = monitor is null && window is not null && await Task.Run(() => desktop.AsksToDeleteForGood(window), cancellationToken);
-        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List() + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "")).WithPicture(picture, "image/png");
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List(Board is null ? "" : WholePage) + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "")).WithPicture(picture, "image/png");
     }
 
     // The instructions say it too, and a small model that reads them pages earlier accepts all the same.

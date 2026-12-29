@@ -135,7 +135,8 @@ internal sealed partial class OnScreen
     private static bool Holds(Area outer, Area inner) => outer.Contains(inner.X + inner.Width / 2, inner.Y + inner.Height / 2) && outer.Width >= inner.Width && outer.Height >= inner.Height;
 
     /// <summary>The names by sort, for the model to read beside the picture; empty when there are none.</summary>
-    public string List()
+    /// <param name="ofPage">What is to be known of a page that goes on, beside that it does.</param>
+    public string List(string ofPage = "")
     {
         var listed = _things.Where(t => t.Control.Enabled).Take(MostListed).ToList();
         if (listed.Count == 0)
@@ -156,7 +157,7 @@ internal sealed partial class OnScreen
         if (more > 0)
             text.Append($"\n{more} more are on it and not listed.");
         if (PageGoesOn)
-            text.Append("\nThe page goes on below: what is not here may be further down, so scroll before you say that it is not on the page.");
+            text.Append("\nYou have read this page only to here, and it goes on. What is asked for and not here is further down: scroll.").Append(ofPage);
         return text.Append("\n</on_screen>").ToString();
     }
 

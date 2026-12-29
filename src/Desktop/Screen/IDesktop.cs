@@ -1,4 +1,5 @@
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 
 namespace TheKrystalShip.Desktop.Screen;
 
@@ -109,6 +110,15 @@ public interface IDesktop
 
     /// <summary>Where the system tells of windows and menus as they come and go; null where it does not, and they have to be looked for.</summary>
     WindowSignals? Signals => null;
+
+    /// <summary>The system's clipboard; null where the assistant has none of its own.</summary>
+    IClipboard? Clipboard => null;
+
+    /// <summary>The text that is selected in a window, empty when none is; null when its program does not say, and never what a password field holds. It takes as long as <see cref="Controls"/>.</summary>
+    string? Selected(WindowInfo window) => null;
+
+    /// <summary>Whether the cursor of a window stands before the first word of a text that has words, with nothing selected, as it does in a document just opened. It takes as long as <see cref="Controls"/>.</summary>
+    bool CursorAtStart(WindowInfo window) => false;
 
     /// <summary>Whether the system knows what plays on the computer, and can ask it to pause or go on.</summary>
     bool KnowsMedia => false;

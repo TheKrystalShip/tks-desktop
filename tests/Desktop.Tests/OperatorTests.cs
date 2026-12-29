@@ -342,14 +342,16 @@ public class OperatorTests
     }
 
     [Fact]
-    public async Task A_copy_that_shows_nothing_is_not_said_to_have_failed()
+    public async Task A_copy_that_shows_nothing_is_said_to_have_come_or_not()
     {
         using var bench = new Bench();
         bench.Desktop.Put("Notes", "notepad");
         var call = await bench.LookedAsync();
 
         (await bench.Hands.PressAsync(call, "Ctrl+C", null, default)).Content.Should().Be(
-            "Pressed Ctrl+C. The screen did not change. Copying and saving often show nothing.");
+            "Pressed Ctrl+C. Nothing was copied. The screen did not change. Copying and saving often show nothing.");
+        bench.Desktop.OnInput = what => { if (what == "c down") bench.Desktop.Board.Copy(new() { Text = "Rent 640" }); };
+        (await bench.Hands.PressAsync(bench.Ask("t2"), "Ctrl+C", null, default)).Content.Should().StartWith("Pressed Ctrl+C. In your clipboard as 1, 8 characters: \"Rent 640\".");
     }
 
     [Fact]

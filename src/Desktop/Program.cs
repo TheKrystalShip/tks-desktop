@@ -6,6 +6,7 @@ using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -54,7 +55,9 @@ var captures = outline is null ? null : new CaptureParts(
     Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
 if (outline is not null)
     stop.Pulled += () => outline.Close(atOnce: true);
-using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock, captures);
+var clipboard = platform.Desktop.Clipboard is null ? null
+    : new ClipboardHistory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant", "clipboard"), clock);
+using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock, captures, clipboard);
 
 var host = new LocalToolHost(new AgentToolSet { Json = DesktopJson.Default }.AddGeneratedTools(), new LocalOwner(Environment.UserName), clock);
 if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Name != name)) is { } unknown)
@@ -69,11 +72,12 @@ var options = new McpServerOptions
     ServerInfo = new Implementation { Name = "tks-desktop", Version = typeof(DesktopSettings).Assembly.GetName().Version!.ToString(3) },
     ServerInstructions = Instructions.For(
         ComputerState.System(),
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), clipboard is not null),
     // What this system cannot do the model is not offered.
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Desktop.Arranges || t.ProtocolTool.Name != ArrangeWindowTool.Name)
         && (platform.Desktop.KnowsMedia || t.ProtocolTool.Name != MediaTool.Name)
-        && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name))],
+        && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
+        && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name))],
 };
 // What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
 const int learnsAfter = 3;

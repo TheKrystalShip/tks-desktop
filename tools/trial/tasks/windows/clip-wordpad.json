@@ -1,0 +1,33 @@
+{
+  "ask": "Put a picture of the windmill on this page in a new WordPad document.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"--new-window\",\"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "WordPad holds a picture",
+        "run": "Pictured",
+        "has": "^pictures: [1-9]"
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::new(60, 40); Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Clipboard]::SetImage($b)",
+      "Start-Process wordpad",
+      "Keys \"Document - WordPad\" \"^v\"",
+      "Set-Clipboard -Value \"of the person\""
+    ]
+  }
+}

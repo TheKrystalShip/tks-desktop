@@ -4,6 +4,7 @@ using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -36,7 +37,8 @@ internal sealed class Bench : IDisposable
         Stop.Pulled += Work.Stopped;
         _watch = platform.Watch(Stop);
         Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), new PageSignals(), TimeProvider.System,
-            platform.Outline is null ? null : new CaptureParts(_outline = new OutlineThread(platform.Outline), _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(_bubble, new DesktopSettings().Accent)), Folder, Folder));
+            platform.Outline is null ? null : new CaptureParts(_outline = new OutlineThread(platform.Outline), _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(_bubble, new DesktopSettings().Accent)), Folder, Folder),
+            Desktop.Clipboard is null ? null : new ClipboardHistory(Path.Combine(Folder, "clipboard"), TimeProvider.System));
     }
 
     public string Folder { get; }

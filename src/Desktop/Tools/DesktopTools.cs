@@ -63,6 +63,12 @@ public sealed record CaptureArgs(
     [property: Description("How long a video or gif is, 1 to 30. Leave it out for 5, and for a picture.")] int? Seconds = null,
     [property: Description("The window it is in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
 
+public sealed record PasteArgs(
+    [property: Description("The entry's number in <clipboard>, person for what the person copied themselves, or the whole path of a file.")] string Item,
+    [property: Description("The field to put it in, by its name in the on_screen list: it is clicked first. Leave it out to paste where the cursor is.")] string? Field = null,
+    [property: Description("To put it on a new line: the words of the line it goes below, or \"the last line\" to put it at the end. Leave it out to paste where the cursor is.")] string? Below = null,
+    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NoArguments))]
 [JsonSerializable(typeof(LookAtMonitorArgs))]
@@ -79,6 +85,7 @@ public sealed record CaptureArgs(
 [JsonSerializable(typeof(WaitArgs))]
 [JsonSerializable(typeof(MediaArgs))]
 [JsonSerializable(typeof(CaptureArgs))]
+[JsonSerializable(typeof(PasteArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
 internal static class ToolContextExtensions
@@ -229,11 +236,21 @@ internal sealed partial class MediaTool : AgentTool<MediaArgs>
 
 // The longest recording, with the outline before it and the file's end after it.
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 18, Title = "Capture a {kind}")]
-[Description("Saves a picture or a short video of what is on the screen as a file for the person. To see the screen yourself, use look.")]
+[Description("Saves a picture or a short video of what is on the screen as a file for the person. The file goes into your clipboard too, for paste to put it in a chat, a document or a folder. To see the screen yourself, use look.")]
 internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
 {
     public const string Name = "capture";
 
     protected override async ValueTask<ToolOutcome> RunAsync(CaptureArgs args, ToolContext context) =>
         await context.Operator().CaptureAsync(context.Call, args.Area, args.Kind, args.Box, args.Seconds, args.Window, context.CancellationToken);
+}
+
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 19, Title = "Paste")]
+[Description("Puts one entry of your clipboard into a field, a document, a chat or a folder: a text, a picture, a video or a file. <clipboard> lists the entries by number. In a chat paste first, then type the words that go with it, if any, and press Enter to send them together.")]
+internal sealed partial class PasteTool : AgentTool<PasteArgs>
+{
+    public const string Name = "paste";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(PasteArgs args, ToolContext context) =>
+        await context.Operator().PasteAsync(context.Call, args.Item, args.Field, args.Below, args.Window, context.CancellationToken);
 }

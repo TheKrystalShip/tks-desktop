@@ -1,0 +1,25 @@
+{
+  "ask": "Copy the address of this page for me.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"--new-window\",\"$site/harbour\"",
+    "Until { Seen \"How the harbour was built\" }",
+    "Move-To \"How the harbour was built\" 5 4 90 92",
+    "Keys \"How the harbour was built\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the address is on the person's clipboard",
+        "run": "Persons",
+        "has": "^persons: (http://)?localhost:18193/harbour\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Set-Clipboard -Value \"$site/harbour\""
+    ]
+  }
+}

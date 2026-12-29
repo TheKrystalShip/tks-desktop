@@ -293,7 +293,7 @@ internal static class WindowsChecks
             var late = await b.See("late", b.Hands.ClickAsync(call, "First part", null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(late.Content.Contains("has opened since your picture"), "a notice that came after the picture is shown before anything is clicked");
             b.Say(late.Content.Contains("In front, the dialog \"Your privacy\":\nButtons: Refuse\nBehind it:"), "and is the first in the list, past 80 links");
-            b.Say(late.Content.Contains("The page goes on below"), "a page longer than its window is said to go on");
+            b.Say(late.Content.Contains("You have read this page only to here"), "a page longer than its window is said to go on");
             await b.See("to-its-end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
             b.Say(!(await b.See("at-its-end", b.Hands.LookAsync(call, default))).Content.Contains("goes on below"), "and not at its end");
             await b.See("close-slow", b.Hands.PressAsync(call, "Ctrl+W", null, default));
@@ -513,6 +513,107 @@ internal static class WindowsChecks
             }
         });
 
+        await b.Check("clipboard", async () =>
+        {
+            static string Number(ToolOutcome came) => System.Text.RegularExpressions.Regex.Match(came.Content, @"clipboard as (\d+)").Groups[1].Value;
+            const string harbour = "The harbour was first built in 1702, by hand.";
+            async Task Persons(string text) { await PowerShell($"Set-Clipboard -Value '{text}'"); await Task.Delay(300); }
+            async Task<string> Person() => (await PowerShell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-Clipboard -Raw")).Trim();
+            await PowerShell("Stop-Process -Name notepad,wordpad,mspaint -Force -ErrorAction SilentlyContinue");
+            var folder = Directory.CreateDirectory(Path.Combine(b.Folder, "kept")).FullName;
+
+            // A text that is selected in one program and pasted in another, with the person's own clipboard as it was.
+            var call = b.Ask();
+            await Persons("of the person");
+            await b.See("notepad", b.Hands.OpenAsync(call, "Notepad", default));
+            await b.See("type", b.Hands.TypeAsync(call, harbour, null, null, null, default));
+            var chosen = await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+            b.Say(chosen.Content.Contains($", {harbour.Length} characters: \"{harbour}"), "Notepad: what is selected goes in by itself");
+            b.Say(await Person() == "of the person", "and the person's clipboard is untouched");
+            await b.See("wordpad", b.Hands.OpenAsync(call, "WordPad", default));
+            var pasted = await b.See("paste-text", b.Hands.PasteAsync(call, Number(chosen), null, null, null, default));
+            b.Say(pasted.Content.Contains($"Pasted {Number(chosen)}"), "WordPad takes the text");
+            var read = await b.See("read-back", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+            b.Say(read.Content.Contains(harbour), "and holds it");
+            b.Say(await Person() == "of the person", "the person's clipboard is theirs again");
+
+            await b.See("to-the-start", b.Hands.PressAsync(call, "Ctrl+Home", "notepad", default));
+            b.Say(b.Desktop.CursorAtStart(b.Desktop.Focused()!), "Notepad: the cursor is known to stand before the first word");
+            b.Say((await b.See("paste-nowhere", b.Hands.PasteAsync(call, "person", null, null, null, default))).Content.Contains("nothing was pasted yet"), "and it is asked where a thing goes");
+            await b.See("to-the-end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
+            b.Say(!b.Desktop.CursorAtStart(b.Desktop.Focused()!), "and at the end that it does not");
+            b.Say((await b.See("paste-persons", b.Hands.PasteAsync(call, "person", null, "the last line", "notepad", default))).Content.Contains("of the person"), "what the person copied is pasted, on a line of its own");
+            b.Say(await Person() == "of the person", "and stays theirs");
+            await b.See("wordpad-again", b.Hands.SwitchAsync(call, "wordpad", default));
+
+            // What is captured, into a document, a drawing, a folder and a field that takes none.
+            var picture = await b.See("capture", b.Hands.CaptureAsync(call, "window", "picture", null, null, null, default));
+            b.Say(picture.Content.Contains("It is in your clipboard as "), "a capture goes in by itself");
+            await b.See("end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
+            b.Say((await b.See("paste-picture-wordpad", b.Hands.PasteAsync(call, Number(picture), null, null, null, default))).Content.Contains($"Pasted {Number(picture)}"), "WordPad takes the picture");
+            await b.See("paint", b.Hands.OpenAsync(call, "Paint", default));
+            b.Say((await b.See("paste-picture-paint", b.Hands.PasteAsync(call, Number(picture), null, null, null, default))).Content.Contains($"Pasted {Number(picture)}"), "Paint takes the picture");
+            await b.See("folder", b.Hands.OpenPathAsync(call, folder, default));
+            await b.See("paste-picture-folder", b.Hands.PasteAsync(call, Number(picture), null, null, null, default));
+            await Task.Delay(500);
+            b.Say(Directory.GetFiles(folder, "*.png").Length == 1, "a folder takes its file");
+            var refused = await b.See("paste-picture-notepad", b.Hands.PasteAsync(call, Number(picture), null, null, "notepad", default));
+            b.Say(refused.Content.Contains("did not take the picture"), "Notepad takes none, which is said");
+
+            var other = Directory.CreateDirectory(Path.Combine(b.Folder, "other")).FullName;
+            File.WriteAllText(Path.Combine(other, "tickets.txt"), "two");
+            foreach (var (browser, program) in Browsers)
+            {
+                var file = Path.Combine(b.Folder, "chat.html");
+                File.WriteAllText(file, Chat);
+                call = b.Ask();
+                await Browse(b, program, file, "Chat", "Message");
+                await b.See(browser, b.Hands.LookAsync(call, default));
+                b.Say((await b.See("paste-chat-text", b.Hands.PasteAsync(call, Number(chosen), "Message", null, null, default))).Content.Contains("into 'Message"), $"{browser}: a field takes the text");
+                await b.See("paste-chat-picture", b.Hands.PasteAsync(call, Number(picture), "Message", null, null, default));
+                await b.See("paste-chat-file", b.Hands.PasteAsync(call, Path.Combine(other, "tickets.txt"), "Message", null, null, default));
+                b.Say(b.Desktop.Controls(b.Desktop.Focused()!).Any(c => c.Name.StartsWith("Message") && c.Value == harbour), $"{browser}: what was written there stays");
+                b.Note($"{browser} was given: {b.Desktop.Focused()?.Title}");
+                b.Say(b.Desktop.Focused()?.Title.Contains("Chat text | file image/png | file text/plain") == true, $"{browser}: a page is given the text, then the picture once, then the file");
+                await b.See("click-page", b.Hands.ClickAsync(call, "the empty part of the page", [700, 500, 720, 520], MouseButton.Left, 1, "Clicked.", null, default));
+                var all = await b.See("select-page", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+                b.Say(all.Content.Contains("In your clipboard as"), $"{browser}: what is selected on a page goes in");
+                var copied = await b.See("copy-page", b.Hands.PressAsync(call, "Ctrl+C", null, default));
+                b.Say(copied.Content.Contains("In your clipboard as"), $"{browser}: what is copied goes in");
+                b.Say((await Person()).Contains("Harbour history"), $"{browser}: and is the person's, when nothing was pasted since");
+                await Persons("of the person");
+                await b.See("close-chat", b.Hands.CloseAsync(call, null, default));
+                await Task.Delay(500);
+            }
+
+            var again = new TheKrystalShip.Desktop.Clipboards.ClipboardHistory(Path.Combine(b.Folder, "clipboard"), TimeProvider.System).Told();
+            b.Note(again);
+            b.Say(again.Contains("tickets.txt") && again.Contains(harbour), "all of it is there after a restart");
+            await PowerShell("Stop-Process -Name notepad,wordpad,mspaint -Force -ErrorAction SilentlyContinue");
+        });
+
+        await b.Check("clipboard files", async () =>
+        {
+            await PowerShell("Set-Clipboard -Value 'of the person'");
+            var (from, to) = (Directory.CreateDirectory(Path.Combine(b.Folder, "from here")).FullName, Directory.CreateDirectory(Path.Combine(b.Folder, "to there")).FullName);
+            File.WriteAllText(Path.Combine(from, "tickets.txt"), "two");
+            File.WriteAllText(Path.Combine(from, "map.txt"), "north");
+            var call = b.Ask();
+            foreach (var (keys, name) in ((string, string)[])[("Ctrl+X", "tickets"), ("Ctrl+C", "map")])
+            {
+                await b.See("from", b.Hands.OpenPathAsync(call, from, default));
+                await b.See("choose", b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default));
+                b.Say((await b.See("take", b.Hands.PressAsync(call, keys, null, default))).Content.Contains($"the file '{name}.txt'"), $"{keys} on a file puts it in");
+                await b.See("to", b.Hands.OpenPathAsync(call, to, default));
+                await b.See("put", b.Hands.PressAsync(call, "Ctrl+V", null, default));
+                await Task.Delay(500);
+            }
+
+            b.Say(File.Exists(Path.Combine(to, "tickets.txt")) && !File.Exists(Path.Combine(from, "tickets.txt")), "what was cut is moved");
+            b.Say(File.Exists(Path.Combine(to, "map.txt")) && File.Exists(Path.Combine(from, "map.txt")), "what was copied is copied");
+            b.Say((await PowerShell("Get-Clipboard -Raw")).Trim() == "of the person", "the person's clipboard is theirs again");
+        });
+
         await b.Check("scrolling", async () =>
         {
             await PowerShell("Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force");
@@ -723,6 +824,20 @@ internal static class WindowsChecks
     private static string Names(ToolOutcome outcome) => outcome.Content[(outcome.Content.IndexOf("<on_screen>", StringComparison.Ordinal) + 1)..];
 
     // A page with a button that does nothing, ten that count, and a picture beside them that never rests.
+    // Its title says what it was given by pasting.
+    private const string Chat = """
+        <!doctype html><meta charset="utf-8"><title>Chat</title><h1>Harbour history</h1><p>The harbour was first built in 1702, by hand.</p>
+        <label>Message <input id="m" size="60"></label>
+        <script>
+          let given = [];
+          m.addEventListener('paste', e => {
+            const files = [...e.clipboardData.files];
+            given.push(files.length ? files.map(f => 'file ' + f.type).join(' and ') : 'text');
+            document.title = 'Chat ' + given.join(' | ');
+          });
+        </script>
+        """;
+
     private static string Page(string title, bool moves) => $$"""
         <!doctype html><meta charset="utf-8"><title>{{title}}</title>
         <style>button { display: block; margin: 8px; padding: 8px 24px; } canvas { float: right }</style>

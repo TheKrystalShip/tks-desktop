@@ -4,6 +4,7 @@ using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -68,6 +69,59 @@ internal sealed class Scroller(string name, Area area, int total, int notch)
     public int Loads { get; init; }
 }
 
+/// <summary>The computer's one clipboard. A program reads what is offered when Ctrl+V is pressed, or a menu clicked, and copies when the test says.</summary>
+internal sealed class FakeClipboard : IClipboard
+{
+    private Offered? _offer;
+
+    /// <summary>What stands there now.</summary>
+    public ClipboardContent Holds { get; private set; } = new();
+
+    public uint Changes { get; private set; } = 1;
+
+    /// <summary>Whether the program in front takes what is pasted.</summary>
+    public bool Takes { get; set; } = true;
+
+    /// <summary>What was pasted, whoever put it there.</summary>
+    public List<ClipboardContent> Pasted { get; } = [];
+
+    public string? Sort => Holds.Text is not null ? "a text" : Holds.Files.Count > 0 ? "files" : null;
+
+    public ClipboardContent? Read() => Holds;
+
+    /// <summary>A program or the person copies something.</summary>
+    public void Copy(ClipboardContent content) => (Holds, Changes, _offer) = (content, Changes + 1, null);
+
+    public void Paste()
+    {
+        if (!Takes) return;
+        Pasted.Add(Holds);
+        _offer?.Read();
+    }
+
+    public IClipboardOffer? Offer(ClipboardContent content, WindowInfo to)
+    {
+        (Holds, Changes) = (content, Changes + 1);
+        return _offer = new Offered(Changes);
+    }
+
+    public bool Restore(ClipboardContent content, uint ifStill)
+    {
+        if (Changes != ifStill) return false;
+        (Holds, Changes, _offer) = (content, Changes + 1, null);
+        return true;
+    }
+
+    private sealed class Offered(uint changes) : IClipboardOffer
+    {
+        private readonly TaskCompletionSource _taken = new();
+        public uint Changes => changes;
+        public Task Taken => _taken.Task;
+        public int Reads { get; private set; }
+        public void Read() { Reads++; _taken.TrySetResult(); }
+    }
+}
+
 /// <summary>A desktop of scripted windows that writes down every input, in words.</summary>
 internal sealed class FakeDesktop : IDesktop
 {
@@ -86,6 +140,20 @@ internal sealed class FakeDesktop : IDesktop
     public WindowSignals? Signals { get; set; }
 
     public bool KnowsMedia { get; set; } = true;
+
+    public FakeClipboard Board { get; } = new();
+
+    IClipboard? IDesktop.Clipboard => Board;
+
+    /// <summary>The text that is selected; null when the program does not say.</summary>
+    public string? Marked { get; set; }
+
+    public string? Selected(WindowInfo window) => Marked;
+
+    /// <summary>Whether the cursor stands before the first word.</summary>
+    public bool AtStart { get; set; }
+
+    public bool CursorAtStart(WindowInfo window) => AtStart;
 
     /// <summary>What plays, asked for each time.</summary>
     public List<Playing> Plays { get; } = [];
@@ -365,13 +433,14 @@ internal sealed class FakeDesktop : IDesktop
         }
     }
 
-    public bool HasKey(string key) => key.Length == 1 || key is "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4" or "delete" or "del";
+    public bool HasKey(string key) => key.Length == 1 || key is "left" or "right" or "ctrl" or "shift" or "alt" or "enter" or "tab" or "escape" or "end" or "f4" or "delete" or "del";
 
     public void Key(string key, bool down)
     {
         lock (_gate)
             if (down ? !_held.Add(key) : !_held.Remove(key)) return;
         Did($"{key} {(down ? "down" : "up")}");
+        if (key == "v" && down && Held.Contains("ctrl")) Board.Paste();
     }
 
     public void Type(Rune character) => Did($"type {character}");
@@ -453,11 +522,14 @@ internal sealed class Bench : IDisposable
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
         Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock,
-            new CaptureParts(Seen, _ => Task.FromResult<ICaptureTalk>(Seen), Path.Combine(Saved, "Pictures"), Path.Combine(Saved, "Videos")));
+            new CaptureParts(Seen, _ => Task.FromResult<ICaptureTalk>(Seen), Path.Combine(Saved, "Pictures"), Path.Combine(Saved, "Videos")), Clipboard = new ClipboardHistory(Path.Combine(Saved, "clipboard"), Clock));
     }
 
     /// <summary>What the person sees of a capture, and where its files go.</summary>
     public FakeOutline Seen { get; } = new();
+
+    /// <summary>The assistant's own clipboard.</summary>
+    public ClipboardHistory Clipboard { get; }
 
     public string Saved { get; } = Path.Combine(Path.GetTempPath(), "captures-" + Guid.NewGuid().ToString("N"));
 

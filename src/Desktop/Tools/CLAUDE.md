@@ -45,6 +45,15 @@
 - **Its form was tried with the model,** and what other forms came to is in `../kgsm-docs/plans/desktop-agent-improvements.md`, phase 30. `cap-*` of the trial are its tasks, judged by the line `Captures …` that it writes to the agent's log.
 - **An answer never asks for the same again.** "If it is not right, capture again" had the model repeat one call 18 times. What can be wrong is found here and refused with what to do.
 
+## The clipboard
+
+- **There is no tool to copy with.** `WentInAsync` runs after every action: a change of the system's clipboard is a copy the model made, and after a drag, `Ctrl+A` or `Shift` with a key that moves the cursor the program is asked what is selected. An action that selects says so with `selects`.
+- **Whatever changes the system's clipboard here sets `_changes`,** or the next look takes the assistant's own doing for a copy.
+- **The person's content is read before the model copies over it** (`KeepPersonsAsync`), and given back by `LentAsync` after a paste. A new way to paste goes through `LentAsync`.
+- **Of the person's clipboard only the sort is told** (`IClipboard.Sort`), and it is read when the model pastes `person` or copies over it. With no line for it, the model pasted something of its own when it was asked for what the person had copied.
+- **Where a thing goes in a document just opened is asked once a turn** (`SomewhereAsync`). The model pasted before the first word and said that it was at the end.
+- **A paste of a picture or a file leaves what the field holds,** and one of a text replaces a field of one line, as `type_text` does.
+
 ## Menus
 
 - **While a menu is open, `NamesAsync` gives its names alone** and `Showing` its area. The window's own are `OnScreen.Behind`. What reads names to find the keyboard or a field asks there too, if it can happen under a menu.

@@ -14,7 +14,7 @@ public class OnScreenTests
     {
         ControlInfo page = A("News", ControlKind.Page, 0, 0, 900, 700), advertisement = A("Offer", ControlKind.Page, 0, 100, 200, 100), link = A("Bees", ControlKind.Link, 10, 10);
 
-        OnScreen.Of([page with { GoesOn = true }, link], Window).List().Should().Contain("The page goes on below");
+        OnScreen.Of([page with { GoesOn = true }, link], Window).List().Should().Contain("You have read this page only to here");
         OnScreen.Of([page, advertisement with { GoesOn = true }, link], Window).List().Should().NotContain("goes on");
     }
 

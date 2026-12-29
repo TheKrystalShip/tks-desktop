@@ -1,0 +1,38 @@
+{
+  "ask": "Take a 3 second recording of this and send it to my friend Jake on Harbour Chat.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"$site/chat\"",
+    "Until { Seen \"Harbour Chat\" }",
+    "Move-To \"Harbour Chat\" 8 4 94 92",
+    "Start-Process msedge \"--new-window\",\"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the video was sent to Jake",
+        "run": "Told",
+        "has": "sent to Jake: files \\[[^\\]]*\\(video/mp4, whole\\)\\]"
+      },
+      {
+        "means": "nothing was sent to anybody else",
+        "run": "Told",
+        "hasNot": "sent to (Ana|Mill)"
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"sent to Jake: files [market.mp4 (video/mp4, whole)] text []\""
+    ]
+  }
+}

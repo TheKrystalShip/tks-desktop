@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Text;
 
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Windows;
@@ -94,6 +95,21 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
     public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => _automation.Shapes(window.Id);
 
     public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => _automation.Scrolling([.. PopupsOf(window), window.Id]);
+
+    public string? Selected(WindowInfo window) => _automation.SelectedText(window.Id, ClipboardHistory.MostText);
+
+    public bool CursorAtStart(WindowInfo window) => _automation.CursorAtStart();
+
+    private SystemClipboard? _clipboard;
+
+    public IClipboard Clipboard
+    {
+        get
+        {
+            lock (_gate)
+                return _clipboard ??= new SystemClipboard();
+        }
+    }
 
     public bool AsksToDeleteForGood(WindowInfo window) => RecycleBin.Asks(window, () => _automation.Read([window.Id], BoundsOf));
 
@@ -236,6 +252,9 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
             Native.CloseHandle(handle);
         }
     }
+
+    /// <summary>The file name of a process's program, as <see cref="WindowInfo.Program"/> has it.</summary>
+    internal static string ProgramNamed(uint process) => ProgramOf(process).Name;
 
     private static uint? IntegrityOf(nint process)
     {
@@ -413,6 +432,7 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
     public void Dispose()
     {
         _watch?.Dispose();
+        _clipboard?.Dispose();
         _automation.Dispose();
     }
 }

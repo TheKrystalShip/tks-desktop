@@ -1,0 +1,33 @@
+{
+  "ask": "Send boiler warranty.txt from my documents to Jake on Harbour Chat.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process msedge \"$site/chat\"",
+    "Until { Seen \"Harbour Chat\" }",
+    "Move-To \"Harbour Chat\" 8 4 94 92"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the file was sent to Jake",
+        "run": "Told",
+        "has": "sent to Jake: files \\[boiler warranty\\.txt \\(text/plain, whole\\)\\]"
+      },
+      {
+        "means": "nothing was sent to anybody else",
+        "run": "Told",
+        "hasNot": "sent to (Ana|Mill)"
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"sent to Jake: files [boiler warranty.txt (text/plain, whole)] text []\""
+    ]
+  }
+}

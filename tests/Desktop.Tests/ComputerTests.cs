@@ -185,6 +185,8 @@ public sealed class ComputerTests
             SpinWait.SpinUntil(() => live.Follows(window.Id));
             _desktop.Open.Remove(window);
             _desktop.Signals.Tell(window.Id, WindowMoment.Closed);
+            // The next window has its number.
+            SpinWait.SpinUntil(() => !live.Follows(window.Id));
         }
 
         Opens("Installer", "setup");

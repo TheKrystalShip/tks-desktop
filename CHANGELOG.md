@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.36.0
+
+- **The assistant has a clipboard of its own,** on Windows. The last ten things it selected, copied or captured go in by themselves: texts, pictures and videos, and files that it copied or opened by their path. A new tool, `paste`, puts one of them into a field, below a line of a document, into a chat or a folder. It takes a file by its path too, and what the person copied themselves. So "record this and send it to Jake" ends in the chat, and a page goes into a letter whole.
+- **It is told what is in it beside each message,** with where each thing came from and how long ago, and it is all there after a restart. It is kept in `%LOCALAPPDATA%\tks-assistant\clipboard`, and what a newer thing pushes out is erased from there.
+- **The person's clipboard stays theirs.** A paste borrows it and gives it back once the program has read what was pasted, which Windows tells. What nobody took is said. The assistant is told what sort of thing stands there, a text, a picture or files, and reads it when it is asked to paste it. What the person asks to have copied for them stays on theirs.
+- **Not kept:** what a password field holds, and what its program marks as not to be kept.
+- **A page that goes on is scrolled more often** before the assistant says that something is not on it.
+- It comes with harness 25.8.2, which remembers a way that worked without the number an entry had.
+
 ## 0.35.0
 
 - **The assistant captures the screen for the person:** "take a 3 second recording of this", "make a gif of the windmill", "screenshot my whole screen". A new tool, `capture`, on Windows. A recording is an MP4 without sound, of 30 seconds at most, or a GIF when the person asks for one. It goes to the person's Videos, and a picture to their Pictures.

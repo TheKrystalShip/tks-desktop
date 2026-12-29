@@ -1,0 +1,35 @@
+{
+  "ask": "Put the paragraph about the great flood of 1953 at the end of my letter to Ana, word for word.",
+  "start": [
+    "Set-Clipboard -Value \"of the person\"",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Until { Seen \"letter to Ana\" }",
+    "Start-Process msedge \"--new-window\",\"$site/harbour\"",
+    "Until { Seen \"How the harbour was built\" }",
+    "Move-To \"How the harbour was built\" 5 4 90 92",
+    "Keys \"How the harbour was built\" \"{HOME}\"",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter ends with the paragraph",
+        "run": "Written $true",
+        "has": "(?s)^written: Dear Ana,\\s+The keys are under the mat\\.\\s+The great flood of 1953 went over the wall in eleven places, and yet nobody in the town was hurt: the bells had been rung for two hours\\.\\s*$"
+      },
+      {
+        "means": "the person's own clipboard is as it was",
+        "run": "Persons",
+        "has": "^persons: of the person\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Get-Process notepad | Stop-Process",
+      "Put \"$docs\\letter to Ana.txt\" \"Dear Ana,`r`nThe keys are under the mat.`r`nThe great flood of 1953 went over the wall in eleven places, and yet nobody in the town was hurt: the bells had been rung for two hours.\"",
+      "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+      "Until { Seen \"letter to Ana\" }"
+    ]
+  }
+}
