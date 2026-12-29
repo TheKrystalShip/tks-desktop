@@ -65,7 +65,7 @@ for whisper.cpp, or a Smart Turn model with the input of version 3. When one doe
 | [OpenCode](https://opencode.ai/v2/docs/), its command line program | what the person connected to it, or OpenCode | 2.4.4 | nothing | grey |
 | [OpenRouter](https://openrouter.ai) | OpenRouter | no program | a key of the account | lime |
 
-OpenCode has no installer for Windows, so there is no *Install* for it: `npm install -g @opencode/cli`, or its `opencode.exe` in a folder of the search path. It answers with what the person has connected in their own OpenCode. Its free models answer in OpenCode alone and are not offered here.
+OpenCode has no installer for Windows, so there is no *Install* for it: `npm install -g @opencode/cli`, or its `opencode.exe` in a folder of the search path. It answers with what the person has connected in their own OpenCode. Its free models are in the list, and OpenCode decides whether they answer another app than its own.
 
 **OpenRouter** is no agent: tks-assistant asks one of its models as it asks the one of this computer, with its own instructions. Every model the account may use is in the list, which is searched. The free ones stand first, each other one with what a million tokens cost, and those that see no pictures or call no tools at the end, where they cannot be
 picked. A step of a task is a request, and an account that never bought credits has 50 free ones a day. A free model is often overloaded; the card then offers another. The key is encrypted by Windows for this person (`homes\openrouter\key`).

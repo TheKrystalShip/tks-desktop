@@ -64,7 +64,7 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
             OutsideTold.Spent when told.Lacks == OutsideTold.NoCredits => $"{agent.Name} has no credits left",
             OutsideTold.Spent => $"{agent.Name} has nothing left to use{until}",
             OutsideTold.Busy => $"{told.Model ?? agent.Name} is overloaded",
-            OutsideTold.NoModels => $"Your {agent.Name} account has no paid models",
+            OutsideTold.NoModels => $"Your {agent.Name} account has no models",
             OutsideTold.Unreachable => $"{agent.Name} cannot be reached",
             OutsideTold.Down => $"{agent.Name} does not start",
             OutsideTold.Refused => $"{agent.Name} does not work, the logs say more",

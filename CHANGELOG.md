@@ -2,7 +2,8 @@
 
 ## 0.30.1
 
-- **An OpenCode account without a plan or credits is told as that,** and whoever answered before goes on. It was told as not signed in, whatever the person did. It takes a harness from 25.5.0.
+- **OpenCode shows every model it has, the free ones too.** When it refuses one, the card says that no free requests are left and offers another model.
+- **An OpenCode without any model is told as that,** and whoever answered before goes on. It was told as not signed in, whatever the person did. It takes a harness from 25.5.0.
 
 ## 0.30.0
 

@@ -461,7 +461,7 @@ public sealed class ModelsTests : IDisposable
         (gone.Words, gone.Acts[0]).Should().Be(("Claude Code is not installed", new PageAct("install", "Install")));
 
         var open = Here with { Online = "opencode" };
-        Cannot.Of(open, there, new OutsideTold("no-models"), now)!.Should().BeEquivalentTo(new Cannot("Your OpenCode account has no paid models", [new("settings", "Settings")]));
+        Cannot.Of(open, there, new OutsideTold("no-models"), now)!.Should().BeEquivalentTo(new Cannot("Your OpenCode account has no models", [new("settings", "Settings")]));
         Cannot.Of(open, Installed.Not, null, now)!.Acts.Should().Equal([new PageAct("settings", "Settings")], "its maker has no installer to send anybody to");
 
         var router = Here with { Online = "openrouter" };

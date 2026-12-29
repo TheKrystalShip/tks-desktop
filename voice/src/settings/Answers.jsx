@@ -57,7 +57,7 @@ const cannot = (standing, model) => {
       : `${standing.lacks === "free-requests" ? "No free requests left" : "Nothing left to use"}${standing.until ? ` until ${when(standing.until)}` : ""}`;
     // What stands before the colon is its maker.
     case "busy": return `${model ? model.split(": ").at(-1) : "The model"} is overloaded`;
-    case "no-models": return "Your account has no paid models";
+    case "no-models": return "Your account has no models";
     case "unreachable": return "Cannot be reached";
     case "down": return "Its program does not start";
     case "refused": return "Does not work, the logs say more";
