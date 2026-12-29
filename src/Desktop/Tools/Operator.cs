@@ -41,6 +41,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private static readonly TimeSpan LoadsWithin = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan OpensWithin = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan ComesForwardWithin = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan TabsFoundWithin = TimeSpan.FromMilliseconds(600);
     private static readonly TimeSpan LetsGoWithin = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BetweenCharacters = TimeSpan.FromMilliseconds(8);
     private static readonly TimeSpan Hover = TimeSpan.FromMilliseconds(40);
@@ -1050,18 +1051,123 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             }
         }, new Vain($"open {text}", " It has shown no window yet: wait for it before opening it again."));
 
-    public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken) =>
-        ActAsync(call, "Opened it in the browser.", cancellationToken, async (pass, token) =>
+    /// <summary>Shows a web address: in the tab that has it open, or in a new one.</summary>
+    public Task<ToolOutcome> OpenAddressAsync(CallMeta call, string address, CancellationToken cancellationToken)
+    {
+        var there = false;
+        return ActAsync(call, "Opened it in the browser.", cancellationToken, async (pass, token) =>
         {
             var full = address.Contains("://", StringComparison.Ordinal) ? address : "https://" + address;
             if (!Uri.TryCreate(full, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.Host.Length == 0)
                 throw new NotDone($"'{address}' is not a web address.");
+            there = await ToItsTabAsync(pass, uri, token);
+            if (there)
+                return;
             var before = desktop.Focused();
             pass.Check();
             if (!await Task.Run(() => desktop.OpenAddress(uri), token))
                 throw new NotDone("This computer has nothing set to open web addresses with. Open a browser with open_app and type the address there.");
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
-        }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."), page: true);
+        }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."),
+            came: _ => there ? "It was open in a tab already, which is in front now." : null, page: true, unseen: () => there);
+    }
+
+    // Brings the tab to the front that has an address open; false when no browser has one.
+    private async Task<bool> ToItsTabAsync(EmergencyStop.Pass pass, Uri address, CancellationToken token)
+    {
+        var browsers = desktop.Windows().Where(w => TabSearch.Of(w.Program) is not null && offLimits.Reason(w) is null)
+            .DistinctBy(w => w.Program, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var browser in browsers)
+        {
+            // One that is minimized says nothing of itself.
+            if (!browser.Minimized && !HasBar(await SaysAsync(browser)))
+                continue;
+            if (browser.Id != desktop.Focused()?.Id)
+            {
+                pass.Check();
+                desktop.Bring(browser);
+                // The address opens all the same where the system keeps another window in front.
+                if (!await UntilAsync(() => desktop.Focused()?.Id == browser.Id, ComesForwardWithin, token))
+                    continue;
+            }
+
+            var before = await SaysAsync(browser);
+            if (before.Any(c => IsBar(c) && TabSearch.Shows(c.Value, address)))
+                return true;
+            if (HasBar(before) && await SearchTabsAsync(pass, browser, TabSearch.Of(browser.Program)!, address, before, token))
+                return true;
+        }
+
+        return false;
+
+        async Task<IReadOnlyList<ControlInfo>> SaysAsync(WindowInfo window) =>
+            await Task.Run(() => desktop.Controls(window), CancellationToken.None).WaitAsync(token);
+    }
+
+    private static bool IsBar(ControlInfo control) => control is { Kind: ControlKind.Field or ControlKind.Choice, Value: not null, Dialog: null };
+
+    private static bool HasBar(IReadOnlyList<ControlInfo> controls) => controls.Any(IsBar);
+
+    private async Task<bool> SearchTabsAsync(EmergencyStop.Pass pass, WindowInfo browser, TabSearch search, Uri address, IReadOnlyList<ControlInfo> before, CancellationToken token)
+    {
+        await HandsOffAsync("nothing was opened", token);
+        var wanted = TabSearch.Short(address.AbsoluteUri);
+        await ChordAsync(pass, ["ctrl", "l"], token);
+        await WriteAsync(search.Words);
+        if (search.Tab)
+            await ChordAsync(pass, ["tab"], token);
+        await WriteAsync(wanted);
+
+        // The list follows the typing: it is believed once it says the same twice.
+        var known = before.Where(c => c.Kind == ControlKind.Item).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+        List<string>? last = null;
+        var found = false;
+        for (var until = clock.GetUtcNow() + TabsFoundWithin; !found && clock.GetUtcNow() < until;)
+        {
+            await Task.Delay(Poll, clock, token);
+            List<string> now = [.. (await Controls()).Where(c => c.Kind == ControlKind.Item && !known.Contains(c.Name)
+                && (!search.NamesAddress || c.Name.Contains(wanted, StringComparison.OrdinalIgnoreCase))).Select(c => c.Name)];
+            found = now.Count > 0 && last is not null && now.SequenceEqual(last);
+            last = now;
+        }
+
+        if (found)
+        {
+            await ChordAsync(pass, ["down"], token);
+            await ChordAsync(pass, ["enter"], token);
+            for (var until = clock.GetUtcNow() + ComesForwardWithin; clock.GetUtcNow() < until;)
+            {
+                // The list is gone once a tab was chosen. The keyboard says nothing: a tab that was left from its address bar has it there again.
+                var now = await Controls();
+                if (!now.Any(c => c.Kind == ControlKind.Item && last!.Contains(c.Name)) && now.Any(c => IsBar(c) && TabSearch.Shows(c.Value, address)))
+                    return true;
+                await Task.Delay(Poll, clock, token);
+            }
+
+            return false;
+        }
+
+        // Once for the list and once for what was typed.
+        await ChordAsync(pass, ["escape"], token);
+        await ChordAsync(pass, ["escape"], token);
+        return false;
+
+        async Task<IReadOnlyList<ControlInfo>> Controls() => await Task.Run(() => desktop.Controls(browser), CancellationToken.None).WaitAsync(token);
+
+        async Task WriteAsync(string text)
+        {
+            foreach (var rune in text.EnumerateRunes())
+            {
+                pass.Do(() =>
+                {
+                    if (desktop.Focused()?.Id != browser.Id)
+                        throw new NotDone("The focus left the browser, so the address was not opened.", look: true);
+                    desktop.Type(rune);
+                });
+                await Task.Delay(BetweenCharacters, clock, token);
+            }
+        }
+    }
 
     // ---- what plays ----------------------------------------------------------------------------
 

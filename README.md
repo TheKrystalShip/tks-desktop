@@ -105,6 +105,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
   was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
 - **Windows tells it when a window opens, closes, comes to the front or changes its title, and when a menu does.** What it waits for goes on then, and what is open is asked of Windows
   anew each time. Windows has no word for a program that has finished drawing, so the picture is still looked at until it rests.
+- **An address that is open in a tab is shown there** and not opened a second time, in Firefox, Edge and Chrome on Windows: the agent searches the browser's open tabs for it from the address bar.
 - **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
 - **It asks what plays to pause, to go on or to skip**, through Windows and without the program's window (`media`), and answers with what the program says then. What plays stands beside
   each message of the person's. What Windows is not told of, it clicks.

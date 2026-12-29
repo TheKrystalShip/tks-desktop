@@ -50,6 +50,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
   reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.
+- `src/Desktop/Tools/TabSearch.cs`: how each browser is asked for a tab by its address. A tab that was left from its address bar has the keyboard there when it comes back, so that says nothing of whether it was reached.
 - `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.

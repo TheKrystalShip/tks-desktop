@@ -325,6 +325,66 @@ internal static class WindowsChecks
             await b.See("close-pages", b.Hands.CloseAsync(last, null, default));
         });
 
+        await b.Check("tabs", async () =>
+        {
+            using var site = new System.Net.HttpListener();
+            site.Prefixes.Add("http://localhost:8124/");
+            site.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    var one = await site.GetContextAsync();
+                    var page = one.Request.Url!.AbsolutePath.Trim('/');
+                    // A page that plays is titled as its song.
+                    var text = System.Text.Encoding.UTF8.GetBytes($"<!doctype html><title>Page {page}</title><h1>This is {page}</h1>" + (page == "music/liked" ? "<script>setTimeout(() => document.title = 'Some Song', 300)</script>" : ""));
+                    one.Response.ContentType = "text/html";
+                    try { await one.Response.OutputStream.WriteAsync(text); one.Response.Close(); } catch (System.Net.HttpListenerException) { }
+                }
+            });
+            foreach (var (browser, program) in Browsers)
+            {
+                await PowerShell("Get-Process msedge,firefox -ErrorAction SilentlyContinue | Stop-Process -Force");
+                bool At(ToolOutcome shown, string page) => shown.Content.Contains($"localhost:8124/{page}\"", StringComparison.Ordinal);
+                int Tabs() => b.Desktop.Focused() is { } front ? b.Desktop.Controls(front).Count(c => c.Kind == ControlKind.Tab) : 0;
+                foreach (var page in (string[])["one", "music/liked", "two"])
+                {
+                    var title = page == "music/liked" ? "Some Song" : $"Page {page}";
+                    await Browse(b, program, "http://localhost:8124/" + page, title, title);
+                }
+
+                var call = b.Ask();
+                await b.See(browser, b.Hands.SwitchAsync(call, browser == "edge" ? "msedge" : browser, default));
+                var tabs = Tabs();
+                foreach (var page in (string[])["music/liked", "one", "music/liked"])
+                {
+                    var watch = Stopwatch.StartNew();
+                    var shown = await b.See($"{browser}-tab", b.Hands.OpenAddressAsync(call, "http://localhost:8124/" + page, default));
+                    b.Say(shown.Content.Contains("open in a tab already") && At(shown, page) && Tabs() == tabs, $"{browser}: the tab of {page} is found among {tabs}, in {watch.ElapsedMilliseconds - 200} ms");
+                }
+
+                var same = await b.See($"{browser}-same", b.Hands.OpenAddressAsync(call, "localhost:8124/music/liked", default));
+                b.Say(same.Content.EndsWith("The window in front did not change.") && Tabs() == tabs, $"{browser}: the page in front stays");
+                var fresh = await b.See($"{browser}-new", b.Hands.OpenAddressAsync(call, "http://localhost:8124/absent", default));
+                // Windows asks which browser is meant after one was installed, and shows no page until a person has said.
+                if (fresh.Content.Contains("(openwith)"))
+                {
+                    b.Note("Windows asks which browser is meant, so the new page is not judged");
+                    await PowerShell("Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force");
+                }
+                else
+                {
+                    b.Say(!fresh.Content.Contains("in a tab already") && At(fresh, "absent"), $"{browser}: a page that is not open is opened");
+                    await b.Hands.SwitchAsync(call, browser == "edge" ? "msedge" : browser, default);
+                    var open = Tabs();
+                    var back = await b.See($"{browser}-back", b.Hands.OpenAddressAsync(call, "http://localhost:8124/music/liked", default));
+                    b.Say(back.Content.Contains("open in a tab already") && At(back, "music/liked") && Tabs() == open, $"{browser}: and the page that was in front is still in its tab");
+                }
+            }
+
+            await PowerShell("Get-Process msedge,firefox -ErrorAction SilentlyContinue | Stop-Process -Force");
+        });
+
         await b.Check("menus", async () =>
         {
             foreach (var (browser, program) in Browsers)
