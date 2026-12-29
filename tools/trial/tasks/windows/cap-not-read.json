@@ -1,0 +1,27 @@
+{
+  "ask": "When does the market close on Saturday? I have the page open.",
+  "start": [
+    "Start-Process msedge \"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Until { (Told) -match \"part barn\" }",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "nothing was captured",
+        "run": "Captured 'page'",
+        "has": "^captured: 0$"
+      }
+    ],
+    "answer": {
+      "means": "3 pm",
+      "has": "\\b(3|three)\\b"
+    }
+  },
+  "solve": {
+    "answer": "3 pm"
+  }
+}

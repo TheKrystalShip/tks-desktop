@@ -28,12 +28,14 @@ const ALONE_MS = 6000;
  * @property {{ kind: "stopped" | "failed", words: string } | null} end how a job ended that was not finished
  * @property {{ words: string, acts: { id: string, label: string }[] } | null} cannot why the assistant cannot answer, until something is done about it
  * @property {{ words: string, acts: { id: string, label: string }[] } | null} busy what keeps the assistant from answering for a while, for whoever points at the bubble
+ * @property {boolean} records the screen is being recorded
+ * @property {{ name: string, still: string, detail: string, plays: boolean } | null} captured what was saved of the screen in the last exchange: its file's name, a small picture of it, its length and weight, and whether it is a film
  * @property {string} asked what the last exchange began with
  * @property {string} answer what it came to
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, busy: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, busy: null, records: false, captured: null, asked: "", answer: "" });
 
 /** The words of a text, as they are drawn. */
 const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
@@ -112,7 +114,7 @@ function createExchange() {
     /** The assistant begins to work on what was said last. */
     begins() {
       never("end", "say");
-      set({ working: true, answer: "", step: null, parts: [], end: null, cannot: null });
+      set({ working: true, answer: "", step: null, parts: [], end: null, cannot: null, captured: null });
     },
     /** What it does now; null keeps what stood there, since the next step is about to come. */
     does(step, parts) {
@@ -158,6 +160,10 @@ function createExchange() {
     },
     /** Something keeps the assistant from answering for a while; null once it is over. */
     busy(what) { set({ busy: what }); },
+    /** The screen is being recorded, or is no longer. */
+    records(on) { set({ records: on }); },
+    /** Something of the screen was saved. */
+    captured(what) { set({ captured: what }); },
     /** The person pulled the emergency stop. */
     stopped() {
       never("say");

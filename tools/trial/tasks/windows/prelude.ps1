@@ -106,3 +106,32 @@ function Move-To($title, $l, $t, $r, $b, $other = $false) {
     [void]$move::MoveWindow($handle, $work.X + $work.Width * $l / 100, $work.Y + $work.Height * $t / 100, $work.Width * ($r - $l) / 100, $work.Height * ($b - $t) / 100, $true)
     Start-Sleep -Milliseconds 300
 }
+# The lines of the agent's log that say what it captured. Another program writes it at the same time.
+function Captures {
+    $stream = [IO.File]::Open('C:\trial\agent.log', 'OpenOrCreate', 'Read', 'ReadWrite'); $reader = [IO.StreamReader]::new($stream)
+    try { @($reader.ReadToEnd() -split "`r?`n" | Where-Object { $_ -match '^Captures ' }) } finally { $reader.Dispose() }
+}
+# What was captured since the task began: how often, the last one's kind and seconds, which of the things on the screen it is nearest to, and how much it and the wanted one are the same, 0 to 1.
+function Captured($wanted) {
+    $lines = @(Captures | Select-Object -Skip ([int](Get-Content "$env:TEMP\captures-before")))
+    if (-not $lines) { return 'captured: 0' }
+    if ($lines[-1] -notmatch '^Captures (\w+) (\d*) at (-?\d+) (-?\d+) (\d+) (\d+) in (\w+):') { return "captured: $($lines[-1])" }
+    $kind = @{ png = 'picture'; mp4 = 'video'; gif = 'gif' }[$Matches[1]]; $seconds = $Matches[2]; $program = $Matches[7]; $saved = [double[]]@($Matches[3], $Matches[4], $Matches[5], $Matches[6])
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+    $rect = { param($r) , [double[]]@($r.X, $r.Y, $r.Width, $r.Height) }
+    $is = @{ screen = & $rect ([Windows.Forms.Screen]::PrimaryScreen.Bounds) }
+    # UI Automation counts the border a window is resized by, which nobody sees.
+    $seen = Add-Type -PassThru -Name Seen -Namespace Trial -MemberDefinition '[DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(IntPtr window, int what, int[] rect, int size);'
+    $title = if ($program -eq 'notepad') { 'letter to Ana' } else { 'Mill Lane Market' }
+    $window = Seen $title; $edge = [int[]]::new(4); [void]$seen::DwmGetWindowAttribute([IntPtr]$window.Current.NativeWindowHandle, 9, $edge, 16)
+    $is.window = [double[]]@($edge[0], $edge[1], ($edge[2] - $edge[0]), ($edge[3] - $edge[1]))
+    $document = $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))
+    if ($document -and $program -ne 'notepad') {
+        $is.page = & $rect $document.Current.BoundingRectangle
+        foreach ($line in (Told).Substring(6).Trim() -split "`n") { $w = $line.Trim() -split ' '; if ($w[0] -eq 'part') { $is[$w[1]] = [double[]]@(($is.page[0] + $w[2]), ($is.page[1] + $w[3]), $w[4], $w[5]) } }
+    }
+    $alike = { param($a, $b) $x = [math]::Min($a[0] + $a[2], $b[0] + $b[2]) - [math]::Max($a[0], $b[0]); $y = [math]::Min($a[1] + $a[3], $b[1] + $b[3]) - [math]::Max($a[1], $b[1])
+        if ($x -le 0 -or $y -le 0) { return 0 }; $both = $x * $y; $both / ($a[2] * $a[3] + $b[2] * $b[3] - $both) }
+    $nearest = $is.Keys | Sort-Object { -(& $alike $saved $is[$_]) } | Select-Object -First 1
+    "captured: $($lines.Count), $kind, seconds $seconds, in $program, nearest $nearest, saved $((& $alike $saved $is[$wanted]).ToString('0.00'))"
+}

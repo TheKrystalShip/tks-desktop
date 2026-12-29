@@ -206,6 +206,12 @@ internal sealed partial class DesktopApp
             case PageAct.Local:
                 AnswerHere();
                 break;
+            case PageAct.OpenCapture when _captured is { } file && File.Exists(file):
+                Programs.Start(file);
+                break;
+            case PageAct.ShowCapture when _captured is { } file && File.Exists(file):
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{file}\"").Dispose();
+                break;
             case PageAct.StopIndexing:
                 _ = AskHarnessAsync(HttpMethod.Delete, "/knowledge/index");
                 break;

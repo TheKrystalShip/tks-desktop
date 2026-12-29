@@ -19,3 +19,6 @@ Clear-RecycleBin -Force -ErrorAction SilentlyContinue
 Set-ItemProperty $theme AppsUseLightTheme 1
 Set-ItemProperty $theme SystemUsesLightTheme 1
 Tell 'reset'
+@(Captures).Count | Set-Content "$env:TEMP\captures-before"
+$pictures, $videos = [Environment]::GetFolderPath('MyPictures'), [Environment]::GetFolderPath('MyVideos')
+Get-ChildItem -LiteralPath $pictures, $videos -File | Where-Object Name -ne 'desktop.ini' | Remove-Item -Force

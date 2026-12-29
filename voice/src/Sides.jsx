@@ -74,7 +74,7 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
     const watch = new ResizeObserver(tell);
     [left, right, card].forEach((r) => r.current && watch.observe(r.current));
     return () => watch.disconnect();
-  }, [app, you, end, says, step, parts, showsCard, cannot, busy, now.answer, theme, showsVoice, showsStop]);
+  }, [app, you, end, says, step, parts, showsCard, cannot, busy, now.answer, now.records, now.captured, theme, showsVoice, showsStop]);
 
   const acts = (/** @type {{ id: string, label: string }[]} */ list) => (
     <footer className="exchange__foot exchange__acts">
@@ -99,8 +99,9 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
           <div className="side__line">
             {end?.kind === "failed" && <span className="side__mark side__mark--failed"><Icon name="circle-alert" size={14} /></span>}
             {end?.kind === "stopped" && <span className="side__mark"><Icon name="square" size={14} /></span>}
-            {step && <span className="side__mark side__mark--working"><Spinner size={14} /></span>}
-            <p className="side__words">{end ? end.words : says || step?.label}{step?.at && <span className="side__at"> · {step.at}</span>}</p>
+            {step && !now.records && <span className="side__mark side__mark--working"><Spinner size={14} /></span>}
+            {step && now.records && <span className="side__records" />}
+            <p className="side__words">{end ? end.words : says || (now.records ? "Recording" : step?.label)}{step?.at && !now.records && <span className="side__at"> · {step.at}</span>}</p>
           </div>
           {!says && end?.kind !== "failed" && parts.length > 1 && (
             <SegmentBar className="side__parts" label="Parts of the job" segments={parts.map((p) => ({ tone: SEGMENT[p.status] }))} />
@@ -143,9 +144,19 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
             </>
           ) : (
             <>
-              <div className="exchange__answer">{renderMarkdown(now.answer)}</div>
+              <div className={"exchange__answer" + (now.captured ? " exchange__answer--short" : "")}>{renderMarkdown(now.answer)}</div>
+              {now.captured && (
+                <>
+                  <Button variant="bare" className="exchange__still" aria-label={now.captured.plays ? `Play ${now.captured.name}` : `Open ${now.captured.name}`} onClick={() => app.tell({ kind: "act", text: "openCapture" })}>
+                    <img src={now.captured.still} alt="" />
+                    {now.captured.plays && <span className="exchange__play"><Icon name="play" size={16} /></span>}
+                  </Button>
+                  <div className="exchange__about"><span>{now.captured.name}</span><span>{now.captured.detail}</span></div>
+                </>
+              )}
               <footer className="exchange__foot">
                 <Button variant="secondary" size="sm" icon={copied ? "check" : "copy"} onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+                {now.captured && <Button variant="secondary" size="sm" icon="folder" onClick={() => app.tell({ kind: "act", text: "showCapture" })}>Show in folder</Button>}
               </footer>
             </>
           )}

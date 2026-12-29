@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
+using TheKrystalShip.Desktop.Captures;
 
 namespace TheKrystalShip.Desktop.App;
 
@@ -22,7 +25,8 @@ public sealed record PagePlace(double X, double Y, double Width, double Height);
 
 /// <summary>What the app tells the voice page.</summary>
 public sealed record ToPage(
-    string Kind, bool Muted = false, string? Over = null, double? X = null, double? Y = null, string? Words = null, IReadOnlyList<PageAct>? Acts = null, bool? Failed = null)
+    string Kind, bool Muted = false, string? Over = null, double? X = null, double? Y = null, string? Words = null, IReadOnlyList<PageAct>? Acts = null, bool? Failed = null,
+    bool? On = null, string? Still = null, string? Detail = null)
 {
     /// <summary>The person pulled the emergency stop: what is being said is no longer wanted either.</summary>
     public static readonly ToPage Hush = new("hush");
@@ -49,6 +53,17 @@ public sealed record ToPage(
 
     /// <summary>What keeps the assistant from answering for a while, shown to whoever points at the bubble; null once it is over.</summary>
     public static ToPage Busy(string? words) => new("busy", Words: words, Acts: words is null ? null : [new(PageAct.StopIndexing, "Stop indexing")]);
+
+    /// <summary>The screen is being recorded, or is no longer.</summary>
+    public static ToPage Records(bool on) => new("records", On: on);
+
+    /// <summary>What was captured, for whoever points at the bubble: the file's name, a small picture of it, how long it is and what it weighs.</summary>
+    public static ToPage Captured(CaptureTold told)
+    {
+        var weight = told.Bytes < 1_000_000 ? $"{Math.Max(1, told.Bytes / 1000)} KB" : (told.Bytes / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+        return new("captured", Words: Path.GetFileName(told.Path), Still: told.Still is null ? null : "data:image/png;base64," + Convert.ToBase64String(told.Still),
+            Detail: told.Seconds is { } seconds ? $"{Math.Max(1, (int)Math.Round(seconds))} s, {weight}" : weight, On: told.Seconds is not null);
+    }
 
     /// <summary>Something was done about why it did not answer.</summary>
     public static readonly ToPage Can = new("cannot");

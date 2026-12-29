@@ -5,6 +5,7 @@ using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -46,7 +47,14 @@ stop.Pulled += work.Stopped;
 stop.Pulled += () => Console.Error.WriteLine("The person pulled the emergency stop.");
 using var keyboard = platform.Watch(stop);
 using var button = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? new StopSignal(stop) : null;
-using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock);
+using var outline = platform.Outline is { } surface ? new OutlineThread(surface) : null;
+var captures = outline is null ? null : new CaptureParts(
+    // Where the app shows the bubble, it is told, and else the agent's own is.
+    outline, drawn is null ? token => CaptureTalk.OpenAsync(token) : _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(drawn, settings.Accent)),
+    Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+if (outline is not null)
+    stop.Pulled += () => outline.Close(atOnce: true);
+using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock, captures);
 
 var host = new LocalToolHost(new AgentToolSet { Json = DesktopJson.Default }.AddGeneratedTools(), new LocalOwner(Environment.UserName), clock);
 if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Name != name)) is { } unknown)
@@ -64,7 +72,8 @@ var options = new McpServerOptions
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
     // What this system cannot do the model is not offered.
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Desktop.Arranges || t.ProtocolTool.Name != ArrangeWindowTool.Name)
-        && (platform.Desktop.KnowsMedia || t.ProtocolTool.Name != MediaTool.Name))],
+        && (platform.Desktop.KnowsMedia || t.ProtocolTool.Name != MediaTool.Name)
+        && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name))],
 };
 // What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
 const int learnsAfter = 3;

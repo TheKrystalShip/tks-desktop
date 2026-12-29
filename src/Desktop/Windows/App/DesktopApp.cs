@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 
 using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
@@ -40,6 +41,8 @@ internal sealed partial class DesktopApp : IDisposable
     private readonly BubbleMouse _mouse;
     private readonly EmergencyStop _stop;
     private readonly KeyboardWatch _keyboard;
+    private readonly CaptureEar _captures;
+    private string? _captured;
     private Stack? _stack;
     private WebView? _voice;
     private SettingsWindow? _settings;
@@ -132,6 +135,25 @@ internal sealed partial class DesktopApp : IDisposable
         _stop = new EmergencyStop(TimeProvider.System, () => { });
         _stop.Pulled += () => _window.Do(Hush);
         _keyboard = new KeyboardWatch(_stop);
+        _captures = new CaptureEar(() => Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, told => _window.Do(() => Capturing(told)));
+    }
+
+    // The agent, a program of its own, captures the screen: here it is seen that it does, and what came of it.
+    private void Capturing(CaptureTold told)
+    {
+        switch (told.Kind)
+        {
+            case CaptureTold.Records or CaptureTold.Ends:
+                var on = told.Kind == CaptureTold.Records;
+                _bubble.Records(on);
+                Say(ToPage.Records(on));
+                break;
+            case CaptureTold.Saved:
+                Log("Captured " + Path.GetFileName(told.Path));
+                _captured = told.Path;
+                Say(ToPage.Captured(told));
+                break;
+        }
     }
 
     private void Start()
@@ -615,6 +637,7 @@ internal sealed partial class DesktopApp : IDisposable
     {
         Log("Closing");
         _ending.Cancel();
+        _captures.Dispose();
         _downloads.Pause();
         StopSigningIn();
         _away = true;

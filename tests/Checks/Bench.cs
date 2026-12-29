@@ -3,6 +3,7 @@ using System.Diagnostics;
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -17,6 +18,7 @@ internal sealed class Bench : IDisposable
     private readonly StreamWriter _log;
     private readonly BubbleThread _bubble;
     private readonly IDisposable _watch;
+    private readonly OutlineThread? _outline;
     private int _turn;
     private int _picture;
 
@@ -33,7 +35,8 @@ internal sealed class Bench : IDisposable
         Work = new Work(Harness, _bubble, TimeProvider.System);
         Stop.Pulled += Work.Stopped;
         _watch = platform.Watch(Stop);
-        Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), new PageSignals(), TimeProvider.System);
+        Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), new PageSignals(), TimeProvider.System,
+            platform.Outline is null ? null : new CaptureParts(_outline = new OutlineThread(platform.Outline), _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(_bubble, new DesktopSettings().Accent)), Folder, Folder));
     }
 
     public string Folder { get; }
@@ -185,6 +188,7 @@ internal sealed class Bench : IDisposable
         _log.WriteLine(Failed == 0 ? "ALL GOOD" : $"{Failed} FAILED");
         _watch.Dispose();
         Hands.Dispose();
+        _outline?.Dispose();
         _bubble.Dispose();
         (Desktop as IDisposable)?.Dispose();
         _log.Dispose();

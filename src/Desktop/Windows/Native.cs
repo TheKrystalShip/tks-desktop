@@ -101,6 +101,12 @@ internal static unsafe partial class Native
     [LibraryImport("user32", SetLastError = true)] public static partial int SetWindowDisplayAffinity(nint window, uint affinity);
     [LibraryImport("user32", SetLastError = true)] public static partial int SetLayeredWindowAttributes(nint window, uint key, byte alpha, uint flags);
     [LibraryImport("user32", SetLastError = true)] public static partial int SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] public static partial nint FindWindowW(string type, string title);
+    [LibraryImport("user32")] public static partial nint BeginDeferWindowPos(int count);
+    [LibraryImport("user32")] public static partial nint DeferWindowPos(nint all, nint window, nint after, int x, int y, int width, int height, uint flags);
+    [LibraryImport("user32")] public static partial int EndDeferWindowPos(nint all);
+    [LibraryImport("winmm")] public static partial uint timeBeginPeriod(uint milliseconds);
+    [LibraryImport("winmm")] public static partial uint timeEndPeriod(uint milliseconds);
     [LibraryImport("gdi32")] public static partial nint CreateRectRgn(int left, int top, int right, int bottom);
     [LibraryImport("dwmapi")] public static partial int DwmEnableBlurBehindWindow(nint window, in BlurBehind blur);
 

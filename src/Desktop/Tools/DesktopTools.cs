@@ -56,6 +56,13 @@ public sealed record MediaArgs(
     [property: Description("play, pause, next or previous.")] string Action,
     [property: Description("The program it plays in, only when several play and the person named one.")] string? Program = null);
 
+public sealed record CaptureArgs(
+    [property: Description("How much: this, window, monitor or part. this is what the person looks at: a website without the browser's tabs and address bar, or the window of any other program. window is a whole window with all its bars. monitor is everything on it, every window and the bars. part is one thing in it, such as a picture, a chart or a table.")] string Area,
+    [property: Description("picture, video or gif. gif only when the person asks for one.")] string Kind,
+    [property: JsonPropertyName("box_2d"), Description("Only for a part: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[]? Box = null,
+    [property: Description("How long a video or gif is, 1 to 30. Leave it out for 5, and for a picture.")] int? Seconds = null,
+    [property: Description("The window it is in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NoArguments))]
 [JsonSerializable(typeof(LookAtMonitorArgs))]
@@ -71,6 +78,7 @@ public sealed record MediaArgs(
 [JsonSerializable(typeof(CloseArgs))]
 [JsonSerializable(typeof(WaitArgs))]
 [JsonSerializable(typeof(MediaArgs))]
+[JsonSerializable(typeof(CaptureArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
 internal static class ToolContextExtensions
@@ -217,4 +225,15 @@ internal sealed partial class MediaTool : AgentTool<MediaArgs>
 
     protected override async ValueTask<ToolOutcome> RunAsync(MediaArgs args, ToolContext context) =>
         await context.Operator().MediaAsync(context.Call, args.Action, args.Program, context.CancellationToken);
+}
+
+// The longest recording, with the outline before it and the file's end after it.
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 18, Title = "Capture a {kind}")]
+[Description("Saves a picture or a short video of what is on the screen as a file for the person. To see the screen yourself, use look.")]
+internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
+{
+    public const string Name = "capture";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(CaptureArgs args, ToolContext context) =>
+        await context.Operator().CaptureAsync(context.Call, args.Area, args.Kind, args.Box, args.Seconds, args.Window, context.CancellationToken);
 }

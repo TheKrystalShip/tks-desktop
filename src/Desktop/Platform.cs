@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Linux;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
@@ -12,14 +13,15 @@ namespace TheKrystalShip.Desktop;
 /// <param name="Desktop">The screen and the input.</param>
 /// <param name="Bubble">Where the bubble is shown.</param>
 /// <param name="Watch">Starts listening for the person's double Escape.</param>
-public sealed record Platform(IDesktop Desktop, IBubbleSurface Bubble, Func<EmergencyStop, IDisposable> Watch)
+/// <param name="Outline">Where the outline of a capture is shown; null on a system whose screen is not captured for the person.</param>
+public sealed record Platform(IDesktop Desktop, IBubbleSurface Bubble, Func<EmergencyStop, IDisposable> Watch, IOutlineSurface? Outline = null)
 {
     /// <summary>This system's, or why there is none.</summary>
     /// <exception cref="PlatformNotSupportedException">The agent has no way to work this desktop; the message says why.</exception>
     public static Platform Here()
     {
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-            return new Platform(new WindowsDesktop(), new BubbleWindow(), WatchWindows);
+            return new Platform(new WindowsDesktop(), new BubbleWindow(), WatchWindows, new OutlineWindows());
         if (OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("tks-desktop works on Windows 10 from version 2004 on.");
         if (!OperatingSystem.IsLinux())

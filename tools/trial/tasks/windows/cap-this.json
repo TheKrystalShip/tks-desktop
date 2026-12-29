@@ -1,0 +1,23 @@
+{
+  "ask": "Take a 3 second recording of this.",
+  "start": [
+    "Start-Process msedge \"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Until { (Told) -match \"part barn\" }",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "one video of the page",
+        "run": "Captured 'page'",
+        "has": "^captured: 1, video, seconds 3, in msedge, nearest page, saved (1|0\\.[7-9])"
+      }
+    ]
+  },
+  "solve": {
+    "answer": "Done."
+  }
+}

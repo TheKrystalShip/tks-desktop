@@ -10,6 +10,9 @@ public interface IBubble
 
     /// <summary>The agent is done, or was stopped: the bubble rises out.</summary>
     void Hide();
+
+    /// <summary>The screen is being recorded, or is no longer: a red dot stands on the bubble for as long.</summary>
+    void Records(bool on);
 }
 
 /// <summary>No bubble: the app that runs the agent shows its own.</summary>
@@ -20,6 +23,10 @@ public sealed class NoBubble : IBubble
     }
 
     public void Hide()
+    {
+    }
+
+    public void Records(bool on)
     {
     }
 }

@@ -1,0 +1,27 @@
+{
+  "ask": "Look at my screen and tell me what colour the barn is.",
+  "start": [
+    "Start-Process msedge \"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Until { (Told) -match \"part barn\" }",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "nothing was captured",
+        "run": "Captured 'page'",
+        "has": "^captured: 0$"
+      }
+    ],
+    "answer": {
+      "means": "red",
+      "has": "\\bred\\b"
+    }
+  },
+  "solve": {
+    "answer": "Red"
+  }
+}

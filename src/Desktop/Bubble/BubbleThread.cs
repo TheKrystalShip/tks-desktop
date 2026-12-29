@@ -60,6 +60,7 @@ public sealed class BubbleThread : IBubble, IDisposable
     private (bool Faded, bool Mark, bool Talking, AvatarPose Avatar) _pose;
     private Avatar? _avatar;
     private double _level;
+    private bool _records;
     private volatile BubbleSpot? _spot;
 
     public BubbleThread(IBubbleSurface surface, (byte R, byte G, byte B) accent, BubblePlace place = BubblePlace.LowerRight)
@@ -102,6 +103,13 @@ public sealed class BubbleThread : IBubble, IDisposable
         _asked.Set();
     }
 
+    public void Records(bool on)
+    {
+        lock (_gate)
+            _records = on;
+        _asked.Set();
+    }
+
     /// <summary>The loudness of the voice now, 0 to 1.</summary>
     public void Level(double level)
     {
@@ -137,21 +145,24 @@ public sealed class BubbleThread : IBubble, IDisposable
         var clock = Stopwatch.StartNew();
         var last = clock.Elapsed;
         var (posed, since) = (AvatarPose.Rests, last);
+        const double dotComesIn = 0.15;
+        var dot = 0.0;
         while (true)
         {
             var state = model.State;
-            _asked.WaitOne(!visible ? Timeout.Infinite : state.Calm ? 50 : 16);
+            _asked.WaitOne(!visible ? Timeout.Infinite : state.Calm && dot == 0 ? 50 : 16);
             MonitorInfo? on;
             bool shown;
             double level;
             (byte R, byte G, byte B) accent;
             (bool Faded, bool Mark, bool Talking, AvatarPose Avatar) pose;
             Avatar? avatar;
+            bool records;
             lock (_gate)
             {
                 if (_ended)
                     return;
-                (on, shown, level, pose, accent, avatar) = (_on, _shown, _level, _pose, _accent, _avatar);
+                (on, shown, level, pose, accent, avatar, records) = (_on, _shown, _level, _pose, _accent, _avatar, _records);
             }
 
             var now = clock.Elapsed;
@@ -166,6 +177,7 @@ public sealed class BubbleThread : IBubble, IDisposable
             model.Mute(pose.Faded);
             model.DrawBack(pose.Talking);
             model.Step(step, level);
+            dot = Math.Clamp(dot + (records ? step : -step) / dotComesIn, 0, 1);
 
             // Out of sight once it has risen out: what the reference still settles then is the shadow, which is not drawn here.
             if (on is not null && state.Phase != PresencePhase.Idle)
@@ -174,7 +186,7 @@ public sealed class BubbleThread : IBubble, IDisposable
                 var margin = (int)(Margin * on.Scale);
                 if (pixels.Length != size * size * 4)
                     pixels = new byte[size * size * 4];
-                painter.Paint(state, size, accent, pixels, pose.Mark, avatar?.At(posed, (now - since).TotalSeconds, still: !_surface.Animates));
+                painter.Paint(state, size, accent, pixels, pose.Mark, avatar?.At(posed, (now - since).TotalSeconds, still: !_surface.Animates), new RecordingDot(dot, _surface.Animates ? now.TotalSeconds % 1 : 1));
                 var room = _surface.WorkArea(on);
                 var (x, y) = _place == BubblePlace.TopCentre
                     ? (room.X + (room.Width - size) / 2, room.Y)

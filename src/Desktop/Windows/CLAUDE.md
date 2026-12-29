@@ -32,3 +32,11 @@ machine.
 - **Firefox tells Windows only of what is heard,** so on a computer without a sound card it plays nothing as far as this knows. The test machine has one that plays to nobody.
 - **`WindowWatch` does not ask for `EVENT_OBJECT_LOCATIONCHANGE`:** it comes for every move of the pointer. What waits for a window to be moved looks for it.
 - **A browser says that a menu of its page opened by the same event as a menu of Windows',** and one that stands in a page all the time says so once, as the page loads. Hence `Operator.OpenMenus`.
+
+## Captures
+
+- **A window is in no capture only when `SetWindowDisplayAffinity` says so and its transparency is set for the whole of it** (`BubbleWindow.OpenOverlay`). A new window of the agent's or the app's that is shown over others is opened there, or it stands in every recording.
+- **The outline stands under the bubble by the bubble's class and title** (`BubbleWindow.Kind`, `Name`), since the app that shows the bubble is another process. The words beside it raise themselves once a second.
+- **`ScreenCopy` gives nothing for a monitor that is turned, and no more once a monitor changes its size.** `ScreenFilm` then goes on off the screen, at about half the pace.
+- **`VideoFile` writes no word on its colours,** so `Nv12` makes them by the rule players guess for the picture's height. Another rule turns red into crimson, and only a player shows it.
+- **`tests/Checks/run.sh windows <folder>` with `CHECKS_ONLY=capture`** records a clock. It leaves the MP4 and the GIF, and a picture of the machine's display taken from outside, where the outline has to be seen.

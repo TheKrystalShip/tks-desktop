@@ -16,6 +16,10 @@ public sealed class BubblePainter
     private static readonly (byte R, byte G, byte B) Ground = (0x0B, 0x0E, 0x13);
     private const double GroundOpacity = 0.75;
 
+    // The red dot of a recording, at the upper right of the core: its middle belongs to who sits in the bubble, and its foot to what is pressed there.
+    private static readonly (byte R, byte G, byte B) Red = Captures.OutlineShape.Red;
+    private const double DotX = 25.5, DotY = -28, Dot = 9, DotEdge = 3, DotRing = 3;
+
     private readonly float[] _field = new float[BubbleShape.Side * BubbleShape.Side];
 
     /// <summary>
@@ -23,7 +27,7 @@ public sealed class BubblePainter
     /// of the bubble in <paramref name="state"/>, the box scaled to the square and the bubble's own scale and opacity applied.
     /// With <paramref name="mark"/> the crossed microphone stands over a muted one, in place of its <paramref name="avatar"/>.
     /// </summary>
-    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels, bool mark = true, AvatarFrame? avatar = null)
+    public void Paint(PresenceState state, int size, (byte R, byte G, byte B) accent, Span<byte> pixels, bool mark = true, AvatarFrame? avatar = null, RecordingDot recording = default)
     {
         var marked = mark ? state.Mark : 0;
         BubbleShape.Field(state, _field);
@@ -61,6 +65,22 @@ public sealed class BubblePainter
                     (red, green, blue, alpha) = (red + Ground.R * ground, green + Ground.G * ground, blue + Ground.B * ground, alpha + ground);
                     var ink = marked * MicOff.Cover(bx - c, by - c, unit);
                     (red, green, blue, alpha) = (red * (1 - ink) + Ink.R * ink, green * (1 - ink) + Ink.G * ink, blue * (1 - ink) + Ink.B * ink, Over(alpha, ink));
+                }
+
+                if (recording.Opacity > 0)
+                {
+                    // Of one size and strength, whatever the bubble does.
+                    var (dx, dy) = ((x + 0.5 - size / 2.0) * SpeakingPresence.Box / size - DotX, (y + 0.5 - size / 2.0) * SpeakingPresence.Box / size - DotY);
+                    var (from, one) = (Math.Sqrt(dx * dx + dy * dy), SpeakingPresence.Box / size);
+                    Lay(Red, (1 - recording.Ring) * 0.9 * Math.Clamp(0.5 - (Math.Abs(from - Dot * (1 + 1.3 * recording.Ring)) - DotRing / 2) / one, 0, 1));
+                    Lay(Ground, Math.Clamp(0.5 - (from - Dot - DotEdge) / one, 0, 1));
+                    Lay(Red, Math.Clamp(0.5 - (from - Dot) / one, 0, 1));
+
+                    void Lay((byte R, byte G, byte B) ink, double cover)
+                    {
+                        cover *= recording.Opacity;
+                        (red, green, blue, alpha) = (red * (1 - cover) + ink.R * cover, green * (1 - cover) + ink.G * cover, blue * (1 - cover) + ink.B * cover, Over(alpha, cover));
+                    }
                 }
 
                 var at = (y * size + x) * 4;
@@ -104,3 +124,8 @@ public sealed class BubblePainter
             : Math.Clamp((value - BubbleShape.Edge) / (slope * unit) + 0.5, 0, 1);
     }
 }
+
+/// <summary>The red dot that says the screen is being recorded.</summary>
+/// <param name="Opacity">0 for none.</param>
+/// <param name="Ring">How far the ring that goes out from it has come, 0 to 1.</param>
+public readonly record struct RecordingDot(double Opacity, double Ring);

@@ -55,6 +55,13 @@ internal static class WindowsChecks
         m.onclick=()=>{m.hidden=true;document.querySelector('button').textContent='Muted'}</script>
         """;
 
+    // A bar that crosses the page in two seconds, with the time beside it: a recording that runs at another speed shows it.
+    private const string Clock = """
+        <!doctype html><meta charset=utf-8><title>Clock</title><style>body{margin:0;font:40px sans-serif;background:#fff}#b{position:absolute;top:300px;width:60px;height:200px;background:#c33}</style>
+        <p style="margin:40px">Runs: <span id=s></span></p><img alt="The card" width=600 height=300 style="position:absolute;top:560px;left:120px" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='300'><rect width='600' height='300' fill='steelblue'/><circle cx='300' cy='150' r='100' fill='gold'><animate attributeName='cx' values='120;480;120' dur='2s' repeatCount='indefinite'/></circle></svg>"><div id=b></div>
+        <script>const t0=performance.now();(function f(){const t=performance.now()-t0;b.style.left=(t%2000)/2000*1200+'px';s.textContent=(t/1000).toFixed(2);requestAnimationFrame(f)})()</script>
+        """;
+
     private const string Songs = """
         <!doctype html><meta charset=utf-8><title>Songs</title><button onclick="a.play()">Start the music</button><audio id=a loop></audio><script>
         const r=8000,n=r*20,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));
@@ -449,6 +456,61 @@ internal static class WindowsChecks
             }
 
             b.Say((await b.See("nothing-plays", b.Hands.MediaAsync(b.Ask(), "pause", null, default))).Content.Contains("Nothing on this computer plays"), "with nothing playing it says so");
+        });
+
+        await b.Check("capture", async () =>
+        {
+            foreach (var (browser, program) in Browsers)
+            {
+                var file = Path.Combine(b.Folder, "clock.html");
+                File.WriteAllText(file, Clock);
+                var call = b.Ask();
+                await Browse(b, program, file, "Clock", "Runs");
+                var window = b.Desktop.Focused()!;
+                await b.See(browser, b.Hands.LookAsync(call, default));
+                b.Note($"shapes: {string.Join("; ", b.Desktop.Shapes(window))}");
+
+                using (var film = b.Desktop.Film(window.Bounds, 1920, 1080))
+                {
+                    // Fresh pictures of a page that never rests.
+                    film.Take(window.Bounds);
+                    const int many = 40;
+                    var watch = Stopwatch.StartNew();
+                    for (var i = 0; i < many; i++)
+                    {
+                        film.Take(window.Bounds);
+                        await Task.Delay(1);
+                    }
+
+                    b.Note($"a picture of {window.Bounds.Width}x{window.Bounds.Height} takes {watch.Elapsed.TotalMilliseconds / many:0.0} ms");
+                }
+
+                // From outside a person sees the outline and the red dot; the recording has neither.
+                var recording = b.Hands.CaptureAsync(call, "this", "video", null, 6, null, default);
+                await Task.Delay(1500);
+                b.Signal($"screen-{browser}");
+                var video = await b.See("video", recording);
+                b.Say(video.Content.Contains("Recorded 6 seconds of the page 'Clock'") && new FileInfo(Saved(video)).Length > 20_000, $"{browser}: the page is recorded");
+                File.Copy(Saved(video), Path.Combine(b.Folder, browser + ".mp4"));
+
+                var card = await b.See("card", b.Hands.CaptureAsync(call, "part", "gif", BoxOf(b, window, "The card", 40), 2, null, default));
+                b.Say(card.Content.Contains("'The card'"), $"{browser}: a box with its top off is the picture it was meant for");
+                if (card.Content.Contains(".gif"))
+                    File.Copy(Saved(card), Path.Combine(b.Folder, browser + ".gif"));
+                b.Say((await b.See("window", b.Hands.CaptureAsync(call, "window", "picture", null, null, null, default))).Content.Contains("the window 'Clock"), $"{browser}: its window is captured");
+                b.Say((await b.See("monitor", b.Hands.CaptureAsync(call, "monitor", "picture", null, null, null, default))).Content.Contains("the whole monitor"), $"{browser}: so is the monitor");
+                await b.See("close-clock", b.Hands.CloseAsync(call, null, default));
+                await Task.Delay(500);
+            }
+
+            static string Saved(ToolOutcome came) => System.Text.RegularExpressions.Regex.Match(came.Content, @": (\w:\\.*?\.(mp4|gif|png)), ").Groups[1].Value;
+
+            // A box on the picture of the window, with its top further down than it is.
+            static int[] BoxOf(Bench b, WindowInfo window, string name, int down)
+            {
+                var (at, whole) = (b.Desktop.Shapes(window).First(s => s.Name == name).Area, window.Bounds);
+                return [(at.Y - whole.Y) * 1000 / whole.Height + down, (at.X - whole.X) * 1000 / whole.Width, (at.Bottom - whole.Y) * 1000 / whole.Height, (at.Right - whole.X) * 1000 / whole.Width];
+            }
         });
 
         await b.Check("scrolling", async () =>

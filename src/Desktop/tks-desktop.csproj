@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.34.1</Version>
+    <Version>0.35.0</Version>
     <!-- What Task Manager calls the program. -->
     <AssemblyTitle>TKS Assistant</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -40,6 +40,29 @@ internal sealed unsafe partial class Automation : IDisposable
             Read(with, window, window == windows[^1] ? null : bounds(window), found);
     });
 
+    /// <summary>The pictures, tables and groups of a window; empty when nobody answers in time.</summary>
+    public IReadOnlyList<ShapeInfo> Shapes(nint window) => Ask<ShapeInfo>((with, found) =>
+    {
+        nint root;
+        if (((delegate* unmanaged<nint, nint, nint*, int>)Call(with.Automation, 6))(with.Automation, window, &root) != 0 || root == 0) // ElementFromHandle
+            return;
+        foreach (var element in Find(root, with.Condition, with.Request))
+        {
+            ShapeKind? kind = Number(element, Type) switch
+            {
+                50006 => ShapeKind.Picture,
+                50028 or 50036 => ShapeKind.Table, // of rows that are worked with too
+                50025 or 50026 => ShapeKind.Group, // and what has no type of its own
+                _ => null,
+            };
+            if (kind is { } it && AreaOf(element) is { IsEmpty: false } area)
+                found.Add(new ShapeInfo(it, area, Text(element, Name) ?? ""));
+            Release(element);
+        }
+
+        Release(root);
+    });
+
     /// <summary>What scrolls up and down in the windows; empty when nobody answers in time.</summary>
     public IReadOnlyList<ScrollPart> Scrolling(nint[] windows) => Ask<ScrollPart>((with, found) =>
     {

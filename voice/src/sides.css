@@ -81,6 +81,16 @@ body {
   color: var(--fg-3);
 }
 
+/* The screen is being recorded: the dot on the bubble, beside its words. */
+.side__records {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  background: var(--danger);
+  border-radius: 50%;
+}
+
 .side__mark--working { color: var(--krystal-teal); }
 .side__mark--failed { color: var(--danger-fg); }
 .side__at { color: var(--fg-3); }
@@ -120,6 +130,52 @@ body {
   padding: 6px 14px var(--s-3);
   overflow: hidden;
 }
+
+.exchange__answer--short { max-height: 80px; }
+
+/* What was captured, as wide as the card, whatever its shape: a press opens it. */
+.exchange__still {
+  position: relative;
+  display: block;
+  width: calc(100% - 28px);
+  height: 160px;
+  margin: 0 14px var(--s-2);
+  overflow: hidden;
+  background: var(--canvas);
+  border-radius: var(--r-sm);
+}
+
+.exchange__still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.exchange__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: auto;
+  background: var(--surface-1);
+  border-radius: 50%;
+  color: var(--fg-1);
+}
+
+.exchange__about {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 0 14px var(--s-2);
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+
+.exchange__about > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exchange__about > :last-child { flex: none; }
 
 .exchange__foot {
   display: flex;

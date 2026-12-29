@@ -23,25 +23,34 @@ public sealed class BubbleWindow : IBubbleSurface
     /// <summary>A window that stands right over the bubble, with what is to be pressed at its edge; none by itself.</summary>
     public nint Under { get; init; }
 
-    public void Open() => _window = OpenOverlay();
+    /// <summary>The bubble's window by its class and its title, for another of this program's processes to stand under it.</summary>
+    internal const string Kind = "STATIC", Name = "TKS Assistant bubble";
+
+    public void Open() => _window = OpenOverlay(Kind, Name);
 
     /// <summary>
     /// Makes a window over every other, not yet shown, that is see-through where nothing is drawn, takes no focus and no click, and is in no
     /// screenshot. It belongs to the thread that asks for it.
     /// </summary>
     /// <param name="kind">The window's class.</param>
-    internal static nint OpenOverlay(string kind = "STATIC")
+    /// <param name="title">Its title, which nobody sees.</param>
+    /// <param name="seeThrough">Whether each pixel says how much it lets through. Without it the whole window does alike.</param>
+    internal static nint OpenOverlay(string kind = Kind, string? title = null, bool seeThrough = true)
     {
         const uint popup = 0x80000000;
         const uint topMost = 0x8, transparent = 0x20, toolWindow = 0x80, layered = 0x80000, noActivate = 0x08000000;
         const uint excludeFromCapture = 0x11;
-        var window = Native.CreateWindowExW(topMost | transparent | toolWindow | layered | noActivate, kind, null, popup, 0, 0, 1, 1, 0, 0, 0, 0);
+        var window = Native.CreateWindowExW(topMost | transparent | toolWindow | layered | noActivate, kind, title, popup, 0, 0, 1, 1, 0, 0, 0, 0);
         // Windows keeps a layered window out of captures only when its transparency is set for the whole of it. What each pixel
         // lets through then comes from the compositor, which reads the alpha of a window whose blur has an empty region.
         const uint wholeAlpha = 2, enabled = 1, region = 2;
-        var nothing = Native.CreateRectRgn(0, 0, -1, -1);
-        Native.DwmEnableBlurBehindWindow(window, new Native.BlurBehind { Flags = enabled | region, Enable = 1, Region = nothing });
-        Native.DeleteObject(nothing);
+        if (seeThrough)
+        {
+            var nothing = Native.CreateRectRgn(0, 0, -1, -1);
+            Native.DwmEnableBlurBehindWindow(window, new Native.BlurBehind { Flags = enabled | region, Enable = 1, Region = nothing });
+            Native.DeleteObject(nothing);
+        }
+
         if (window == 0 || Native.SetLayeredWindowAttributes(window, 0, 255, wholeAlpha) == 0
             || Native.SetWindowDisplayAffinity(window, excludeFromCapture) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());

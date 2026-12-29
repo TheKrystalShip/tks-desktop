@@ -140,51 +140,8 @@ public sealed class Frame(int width, int height, byte[] pixels)
 
         var (w, h) = (Math.Max(1, (int)(Width * scale)), Math.Max(1, (int)(Height * scale)));
         var result = new byte[w * h * 4];
-        var columns = Weights(Width, w);
-        var rows = Weights(Height, h);
-        Parallel.For(0, h, y =>
-        {
-            Span<float> sum = stackalloc float[3];
-            for (var x = 0; x < w; x++)
-            {
-                sum.Clear();
-                foreach (var (sy, wy) in rows[y])
-                {
-                    var row = sy * Width * 4;
-                    foreach (var (sx, wx) in columns[x])
-                    {
-                        var weight = wx * wy;
-                        var at = row + sx * 4;
-                        sum[0] += Pixels[at] * weight;
-                        sum[1] += Pixels[at + 1] * weight;
-                        sum[2] += Pixels[at + 2] * weight;
-                    }
-                }
-
-                var to = (y * w + x) * 4;
-                for (var c = 0; c < 3; c++)
-                    result[to + c] = (byte)Math.Min(255, sum[c] + 0.5f);
-                result[to + 3] = 255;
-            }
-        });
+        new Scaler(Width, Height, w, h).Scale(Pixels, result);
         return new Frame(w, h, result);
-    }
-
-    // The source pixels each target pixel covers, with the share of it each has.
-    private static (int Source, float Weight)[][] Weights(int source, int target)
-    {
-        var ratio = (double)source / target;
-        var result = new (int, float)[target][];
-        for (var i = 0; i < target; i++)
-        {
-            var (from, to) = (i * ratio, Math.Min(source, (i + 1) * ratio));
-            var parts = new List<(int, float)>();
-            for (var s = (int)from; s < to; s++)
-                parts.Add((s, (float)((Math.Min(to, s + 1) - Math.Max(from, s)) / (to - from))));
-            result[i] = [.. parts];
-        }
-
-        return result;
     }
 
     /// <summary>The most a picture may weigh: under the 8 MB past which the harness shows the model none.</summary>

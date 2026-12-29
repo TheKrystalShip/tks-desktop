@@ -1,3 +1,5 @@
+using TheKrystalShip.Desktop.Captures;
+
 namespace TheKrystalShip.Desktop.Screen;
 
 /// <summary>A rectangle of the whole desktop, in physical pixels. A monitor left of or above the primary has negative coordinates.</summary>
@@ -129,6 +131,16 @@ public interface IDesktop
         var one = Capture(area);
         return (one, one);
     }
+
+    /// <summary>The pictures, the tables and the groups of a window, as its program tells of them. Empty when it says nothing. It takes as long as <see cref="Controls"/>.</summary>
+    IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => [];
+
+    /// <summary>Films areas of the desktop as pictures of one size. A film takes many a second, so it keeps what it needs for that.</summary>
+    IFilm Film(Area area, int width, int height) => new PlainFilm(this, width, height);
+
+    /// <summary>Writes an MP4 with no sound.</summary>
+    /// <exception cref="PlatformNotSupportedException">This system has nothing to write one with; the message says what is missing.</exception>
+    IClipWriter Video(string path, int width, int height, int perSecond) => throw new PlatformNotSupportedException("This computer has nothing to write a video with.");
 
     /// <summary>Asks the system to bring a window to the front, from wherever it is out of sight.</summary>
     void Bring(WindowInfo window);

@@ -35,6 +35,7 @@ for _ in $(seq 1 "${CHECKS_TRIES:-300}"); do
     files="$(on "$list" 2>/dev/null || true)"
     if [[ "$files" == *bubble.txt* && "$seen" != *bubble* ]]; then seen+=bubble; "$vm/screen.sh" "$out/bubble.png"; fi
     if [[ "$files" == *press.txt* && "$seen" != *press* ]]; then seen+=press; monitor 'sendkey esc 40'; sleep 0.12; monitor 'sendkey esc 40'; fi
+    for screen in $(grep -oE 'screen-[a-z]+' <<<"$files" || true); do [[ "$seen" == *"$screen"* ]] || { seen+=" $screen"; "$vm/screen.sh" "$out/$screen.png"; }; done
     [[ "$files" == *done.txt* ]] && break
     sleep 1
 done

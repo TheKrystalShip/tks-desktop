@@ -187,3 +187,23 @@ it("says what keeps the assistant busy to whoever points at the bubble, and to n
   tell(() => exchange.busy(null));
   expect(screen.queryByText(/Indexing your files/)).toBeNull();
 });
+
+it("says that the screen is recorded for as long as it is, in place of the step", () => {
+  tell(() => { exchange.begins(); exchange.does({ label: "Capture a video", at: "Lake Sailing" }, []); exchange.records(true); });
+  expect(side("it")).toBe("Recording");
+  tell(() => exchange.records(false));
+  expect(side("it")).toBe("Capture a video · Lake Sailing");
+});
+
+it("has a still of what was captured under the bubble until the next request, which opens it and shows it in its folder", () => {
+  tell(() => { exchange.heard("Take a recording of this.", false, "anew"); exchange.begins(); });
+  tell(() => { exchange.captured({ name: "Lake Sailing.mp4", still: "data:image/png;base64,AA==", detail: "3 s, 1.8 MB", plays: true }); exchange.ends("Saved in your videos."); });
+  toPage({ kind: "point", over: "bubble" });
+  screen.getByText("3 s, 1.8 MB");
+  act(() => screen.getByRole("button", { name: "Play Lake Sailing.mp4" }).click());
+  act(() => screen.getByRole("button", { name: "Show in folder" }).click());
+  expect(told.filter((m) => m.kind === "act").map((m) => m.text)).toEqual(["openCapture", "showCapture"]);
+
+  tell(() => { exchange.heard("Thanks.", false, "anew"); exchange.begins(); exchange.ends("You are welcome."); });
+  expect(screen.queryByText("3 s, 1.8 MB")).toBeNull();
+});

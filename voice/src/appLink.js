@@ -14,6 +14,9 @@
 //   app → page   { kind: "cannot", words, acts, failed }    why it cannot, with what there is to press, each { id, label }; without words the
 //                                                         request failed by itself, or something was done about it when `failed` is false
 //                { kind: "busy", words, acts }              what keeps it from answering for a while, shown to whoever points at the bubble; without words it is over
+//                { kind: "records", on }                    the screen is being recorded, or is no longer
+//                { kind: "captured", words, still, detail, on }   what was saved of the screen: the file's name, a small picture as a data address, its length and
+//                                                         weight, and whether it is a film; pressed, the page answers with `act`: "openCapture" or "showCapture"
 //                { kind: "mute", muted }                    the person muted or unmuted
 //                { kind: "hush" }                           the person pulled the emergency stop
 //                { kind: "point", over }                    what the person's mouse is on: "bubble", "side", "card", "voice", "stop" or ""

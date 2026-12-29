@@ -1,0 +1,26 @@
+{
+  "ask": "Record the Notepad window for 6 seconds.",
+  "start": [
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\"",
+    "Move-To \"letter to Ana\" 20 20 70 75",
+    "Start-Process msedge \"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Until { (Told) -match \"part barn\" }",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "one video of the window",
+        "run": "Captured 'window'",
+        "has": "^captured: 1, video, seconds 6, in notepad, nearest window, saved (1|0\\.[7-9])"
+      }
+    ]
+  },
+  "solve": {
+    "answer": "Done."
+  }
+}

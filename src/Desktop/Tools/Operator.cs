@@ -13,7 +13,8 @@ namespace TheKrystalShip.Desktop.Tools;
 /// The agent's eyes and hands: every tool runs through here, one at a time. It passes the emergency stop before each input,
 /// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
 /// </summary>
-public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock) : IDisposable
+public sealed partial class Operator(
+    IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock, CaptureParts? captures = null) : IDisposable
 {
     /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
     public const int Scale = 1000;
@@ -1242,7 +1243,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (_turn != call.TurnId)
                 Choices();
             if (_turn != call.TurnId)
-                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared) = (null, call.TurnId, null, null, null, null, null, null, null, false, false);
+                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared, _captured, _cut) = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));

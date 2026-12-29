@@ -109,7 +109,8 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 ## What the agent does
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
-  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media` (on Windows). Every action answers with
+  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media` (on Windows),
+  `capture` (on Windows). Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
   was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
@@ -121,6 +122,8 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
 - **It asks what plays to pause, to go on or to skip**, through Windows and without the program's window (`media`), and answers with what the program says then. What plays stands beside
   each message of the person's. What Windows is not told of, it clicks.
+- **It captures the screen for the person** (`capture`), as a picture, an MP4 without sound or a GIF, into their Pictures or Videos. The model says how much: what the person looks at, the whole window, the monitor or a part. Only for a part does it give a box, which is taken for the picture or the table that shares its edges. An outline
+  round it, the rest of the monitor darker and a red dot on the bubble show the person what is taken, and are in no capture.
 - **It waits for a web page that is loading**, as the browser says it is, for five seconds at most. A page that never ends loading is waited for once.
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.

@@ -55,6 +55,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Pages`: `PageSignals`, where the moments of web pages (loading, loaded, a dialog opened or closed) are told and heard. The window's names tell
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
+- `src/Desktop/Captures`: what is captured for the person: which area a box means (`CaptureArea`), the recording's pace (`Clip`), the GIF, the outline's measures and times (`Outline`, drawn by `Windows/OutlineWindows.cs`) and the agent's link to the app (`CaptureLink`), which has the red dot and the still. `Tools/Operator.Capture.cs` is the tool. On Windows `ScreenCopy` takes
+  the pictures from the graphics card and `VideoFile` writes the MP4. How it looks is sheet 64 of the canvas `9fnzKMUVRt1yTggvpfRXGK`.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.
 - `src/Desktop/Windows`, `src/Desktop/Linux`: those of each. A new system is a third folder and a line in `Platform`.

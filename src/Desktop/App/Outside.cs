@@ -42,7 +42,8 @@ public sealed record OutsideUseTold(string Window, double Percent, DateTimeOffse
 /// <summary>Something to press under why the assistant cannot answer.</summary>
 public sealed record PageAct(string Id, string Label)
 {
-    public const string SignIn = "signIn", Install = "install", Local = "local", Settings = "settings", Models = "models", StopIndexing = "stopIndexing";
+    public const string SignIn = "signIn", Install = "install", Local = "local", Settings = "settings", Models = "models", StopIndexing = "stopIndexing",
+        OpenCapture = "openCapture", ShowCapture = "showCapture";
 }
 
 /// <summary>Why the agent does not answer, as the person is told it, and what they can do about it.</summary>

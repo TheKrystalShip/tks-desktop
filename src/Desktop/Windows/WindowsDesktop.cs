@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Windows;
@@ -89,6 +90,8 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
     public IReadOnlyList<Area> Popups(WindowInfo window) => [.. PopupsOf(window).Select(BoundsOf)];
 
     public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id], BoundsOf);
+
+    public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => _automation.Shapes(window.Id);
 
     public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => _automation.Scrolling([.. PopupsOf(window), window.Id]);
 
@@ -331,6 +334,10 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         bitmap.TakeScreen(area.X, area.Y);
         return new Frame(area.Width, area.Height, bitmap.Pixels.ToArray());
     }
+
+    public IFilm Film(Area area, int width, int height) => new ScreenFilm(area, width, height);
+
+    public IClipWriter Video(string path, int width, int height, int perSecond) => new VideoFile(path, width, height, perSecond);
 
     // ---- the pointer ---------------------------------------------------------------------------
 

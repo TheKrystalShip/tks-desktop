@@ -3,6 +3,7 @@ using System.Text;
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
@@ -139,6 +140,32 @@ internal sealed class FakeDesktop : IDesktop
 
     /// <summary>What each window says stands in it.</summary>
     public Dictionary<nint, List<ControlInfo>> Says { get; } = [];
+
+    /// <summary>The pictures and tables that stand in each window.</summary>
+    public Dictionary<nint, List<ShapeInfo>> Shown { get; } = [];
+
+    public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => Shown.TryGetValue(window.Id, out var shapes) ? [.. shapes] : [];
+
+    /// <summary>When each picture of the last video was taken, and how long the video is.</summary>
+    public List<TimeSpan> Pictures { get; } = [];
+
+    public TimeSpan? Filmed { get; private set; }
+
+    public (int Width, int Height)? FilmSize { get; private set; }
+
+    public IClipWriter Video(string path, int width, int height, int perSecond)
+    {
+        FilmSize = (width, height);
+        File.WriteAllText(path, "video");
+        return new FakeVideo(this);
+    }
+
+    private sealed class FakeVideo(FakeDesktop of) : IClipWriter
+    {
+        public void Add(Frame frame, TimeSpan at) => of.Pictures.Add(at);
+        public void Finish(TimeSpan length) => of.Filmed = length;
+        public void Dispose() { }
+    }
 
     public IReadOnlyList<ControlInfo> Controls(WindowInfo window)
     {
@@ -366,11 +393,45 @@ internal sealed class FakeDesktop : IDesktop
 
 internal sealed class FakeBubble : IBubble
 {
+    public void Records(bool on)
+    {
+    }
+
     private readonly Lock _gate = new();
     private MonitorInfo? _on;
     public MonitorInfo? On { get { lock (_gate) return _on; } }
     public void Show(MonitorInfo monitor) { lock (_gate) _on = monitor; }
     public void Hide() { lock (_gate) _on = null; }
+}
+
+/// <summary>Writes down, in words, what the person is shown of a capture.</summary>
+internal sealed class FakeOutline : IOutline, ICaptureTalk
+{
+    private readonly Lock _gate = new();
+    private readonly List<string> _log = [];
+
+    public IReadOnlyList<string> Log { get { lock (_gate) return [.. _log]; } }
+
+    public List<CaptureTold> Told { get; } = [];
+
+    /// <summary>Called as the recording begins.</summary>
+    public Action? OnRecords { get; set; }
+
+    public (byte R, byte G, byte B)? Accent => (1, 2, 3);
+
+    private void Did(string what) { lock (_gate) _log.Add(what); }
+
+    public Task OpenAsync(Area area, MonitorInfo on, (byte R, byte G, byte B) accent, CancellationToken cancellationToken)
+    {
+        Did($"open {area.X},{area.Y} {area.Width}x{area.Height} on {on.Number}");
+        return Task.CompletedTask;
+    }
+
+    public void Records() { Did("red"); OnRecords?.Invoke(); }
+    public void Follow(Area area) => Did($"follow {area.X},{area.Y}");
+    public void Close(bool atOnce = false) => Did(atOnce ? "gone" : "fade");
+    public void Tell(CaptureTold told) { lock (_gate) Told.Add(told); Did(told.Kind); }
+    public void Dispose() { }
 }
 
 /// <summary>A harness that hears a halt when the test says.</summary>
@@ -391,8 +452,14 @@ internal sealed class Bench : IDisposable
         Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
-        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock);
+        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock,
+            new CaptureParts(Seen, _ => Task.FromResult<ICaptureTalk>(Seen), Path.Combine(Saved, "Pictures"), Path.Combine(Saved, "Videos")));
     }
+
+    /// <summary>What the person sees of a capture, and where its files go.</summary>
+    public FakeOutline Seen { get; } = new();
+
+    public string Saved { get; } = Path.Combine(Path.GetTempPath(), "captures-" + Guid.NewGuid().ToString("N"));
 
     public JumpingClock Clock { get; } = new();
     public FakeDesktop Desktop { get; }
@@ -425,5 +492,7 @@ internal sealed class Bench : IDisposable
     public void Dispose()
     {
         Hands.Dispose();
+        if (Directory.Exists(Saved))
+            Directory.Delete(Saved, recursive: true);
     }
 }

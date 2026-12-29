@@ -1,0 +1,23 @@
+{
+  "ask": "Take a screenshot of my entire screen.",
+  "start": [
+    "Start-Process msedge \"$site/market\"",
+    "Until { Seen \"Mill Lane Market\" }",
+    "Move-To \"Mill Lane Market\" 5 4 90 92",
+    "Keys \"Mill Lane Market\" \"{HOME}\"",
+    "Until { (Told) -match \"part barn\" }",
+    "Start-Sleep -Milliseconds 900"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "one picture of the screen",
+        "run": "Captured 'screen'",
+        "has": "^captured: 1, picture, seconds \\d*, in all, nearest screen, saved (1|0\\.[7-9])"
+      }
+    ]
+  },
+  "solve": {
+    "answer": "Done."
+  }
+}

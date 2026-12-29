@@ -40,6 +40,11 @@
 - **Asking a program something can take over a second:** `Controls`, `Scrolling`, `AsksToDeleteForGood` and `DeletesUnasked`.
   They run in `Task.Run` and never inside `pass.Do`, where the emergency stop would wait for the answer.
 
+## `capture`
+
+- **Its form was tried with the model,** and what other forms came to is in `../kgsm-docs/plans/desktop-agent-improvements.md`, phase 30. `cap-*` of the trial are its tasks, judged by the line `Captures …` that it writes to the agent's log.
+- **An answer never asks for the same again.** "If it is not right, capture again" had the model repeat one call 18 times. What can be wrong is found here and refused with what to do.
+
 ## Menus
 
 - **While a menu is open, `NamesAsync` gives its names alone** and `Showing` its area. The window's own are `OnScreen.Behind`. What reads names to find the keyboard or a field asks there too, if it can happen under a menu.

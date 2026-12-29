@@ -12,8 +12,8 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal sealed unsafe class PageWindow : IDisposable
 {
-    // Room for a side at its widest and the shadow around it, twice, and for the card below the bubble.
-    private const int Width = 800, Height = 460;
+    // Room for a side at its widest and the shadow around it, twice, and for the card below the bubble with an answer and what was captured.
+    private const int Width = 800, Height = 600;
 
     private const string Kind = "TksDesktopPage";
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0
+
+- **The assistant captures the screen for the person:** "take a 3 second recording of this", "make a gif of the windmill", "screenshot my whole screen". A new tool, `capture`, on Windows. A recording is an MP4 without sound, of 30 seconds at most, or a GIF when the person asks for one. It goes to the person's Videos, and a picture to their Pictures.
+- **"This" is the page of a website,** without the tabs and the address, and the whole window of any other program. A part of a page is taken with its own edges, where the program tells of them.
+- **It is seen what is captured.** A dashed outline opens round it, everything else is darker until it ends, the line is red while it records, and a red dot stands on the bubble. None of it is in the file.
+- **A still of it stands under the bubble** afterwards, for whoever points there. A press opens the file, and *Show in folder* shows where it is.
+- **Nothing is kept of a recording that was stopped,** by two presses of Escape or the stop on the bubble. A protected video comes out black, so the assistant says that it cannot be captured.
+
 ## 0.34.1
 
 - **The slider for how well a file has to match keeps the keyboard** after each step, and goes on from where it was moved to.

@@ -28,7 +28,8 @@ internal static class Serve
             using var client = await listener.AcceptTcpClientAsync();
             await using var stream = client.GetStream();
             using var agent = Process.Start(new ProcessStartInfo(program, "agent") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
-            await using var log = File.Create(Path.Combine(Path.GetDirectoryName(program)!, "agent.log"));
+            // With nothing held back, since the trial reads it while the agent runs.
+            await using var log = new FileStream(Path.Combine(Path.GetDirectoryName(program)!, "agent.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
             var errors = agent.StandardError.BaseStream.CopyToAsync(log);
             var output = agent.StandardOutput.BaseStream.CopyToAsync(stream);
             await PumpAsync(stream, agent.StandardInput.BaseStream);
