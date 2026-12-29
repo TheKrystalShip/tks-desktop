@@ -72,7 +72,7 @@
 
 ## Names
 
-- **A desktop without `INames` is worked from pictures alone,** as X11 is. There `OnScreen.IsEmpty` is true for every window. What rests on names needs a way for that case too, with an answer that
+- **A desktop without `INames` is worked from pictures alone,** and so is any program that says nothing of itself. There `OnScreen.IsEmpty` is true for every window. What rests on names needs a way for that case too, with an answer that
   names something the model can do there.
 - **An empty list may also mean that nobody answered in time.** Do not take it for a window with nothing in it.
 

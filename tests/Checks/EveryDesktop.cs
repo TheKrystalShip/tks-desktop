@@ -99,6 +99,58 @@ internal static class EveryDesktop
         });
         await on.CloseAll();
 
+        await b.Check("page", async () =>
+        {
+            if (b.Desktop.Names is not { } names)
+                return;
+            var file = Path.Combine(b.Folder, "harbour.html");
+            File.WriteAllText(file, Harbour);
+            var call = b.Ask();
+            await b.See("page", b.Hands.OpenPathAsync(call, file, default));
+            IReadOnlyList<ControlInfo> Now() => b.Desktop.Windows.Focused() is { } front ? names.Controls(front) : [];
+            for (var i = 0; i < 60 && Now().All(c => c.Name != "Refuse"); i++)
+                await Task.Delay(100);
+            ControlInfo? Of(string name) => Now().Where(c => c.Name == name).OrderBy(c => c.Kind == ControlKind.Text).FirstOrDefault();
+            b.Say(Of("Refuse")?.Dialog is not null, $"a dialog holds what is its own ({Of("Refuse")})");
+            await b.See("refuse", b.Hands.ClickAsync(call, "Refuse", null, MouseButton.Left, 1, "Clicked.", null, default));
+            b.Say(Of("Refuse") is null, "a click by name hits its button, and it closes");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var told = Now();
+            b.Note($"{told.Count} things in {watch.ElapsedMilliseconds} ms: {string.Join("; ", told.Select(c => $"{c.Kind} {c.Name} {c.Area.X},{c.Area.Y} {c.Area.Width}x{c.Area.Height}"))}");
+            b.Say(Of("Book a seat") is { Dialog: null }, "what is behind it is told now, and stands in none");
+            b.Say(Of("Return") is { Kind: ControlKind.Check, On: true }, "a box is told as ticked");
+            b.Say(Of("Name") is { Kind: ControlKind.Field, Value: "Ana" }, $"a field is told with what it holds ({Of("Name")})");
+            b.Say(told.Any(c => c is { Kind: ControlKind.Page, GoesOn: true }), "a page that goes on says so");
+            await b.See("book", b.Hands.ClickAsync(call, "Book a seat", null, MouseButton.Left, 1, "Clicked.", null, default));
+            b.Say(Of("Said")?.Value == "Booked 1", $"a click by name hits a button of the page ({Of("Said")})");
+            await b.See("write", b.Hands.TypeAsync(call, "Bo", "Name", null, null, default));
+            b.Say(Of("Name")?.Value == "Bo", $"a text goes into the field that is named ({Of("Name")})");
+            await b.See("page-blank", b.Hands.ClickAsync(call, "the empty part of the page", [600, 900, 600, 900], MouseButton.Left, 1, "Clicked.", null, default));
+            await b.See("page-all", b.Hands.PressAsync(call, "Ctrl+A", null, default));
+            var selected = names.Selected(b.Desktop.Windows.Focused()!);
+            b.Say(selected?.Contains("The ferry leaves at nine.") == true && selected.Contains("Line 80"), $"the selected text of a page is told, what is out of sight too ({selected?.Length} characters: {selected?[..Math.Min(120, selected.Length)].ReplaceLineEndings(" / ")})");
+            await b.See("close-page", b.Hands.CloseAsync(call, null, default));
+        });
+
+        await b.Check("music", async () =>
+        {
+            if (b.Desktop.Media is not { } media || b.Desktop.Names is null)
+                return;
+            var file = Path.Combine(b.Folder, "songs.html");
+            File.WriteAllText(file, Songs);
+            var call = b.Ask();
+            await b.See("songs", b.Hands.OpenPathAsync(call, file, default));
+            await b.See("start", b.Hands.ClickAsync(call, "Start the music", null, MouseButton.Left, 1, "Clicked.", null, default));
+            for (var i = 0; i < 40 && media.Now().Count == 0; i++)
+                await Task.Delay(100);
+            b.Computer("Playing: 'Song 1' by Tester, in ");
+            foreach (var (act, said) in ((string, string)[])[("next", "Now playing 'Song 2'"), ("previous", "Now playing 'Song 1'"), ("pause", "Paused 'Song 1'"), ("play", "Now playing 'Song 1'")])
+                b.Say((await b.See(act, b.Hands.MediaAsync(call, act, null, default))).Content.Contains(said), $"{act}: {said}");
+            await b.See("close-songs", b.Hands.CloseAsync(call, null, default));
+            await Task.Delay(500);
+            b.Say((await b.See("nothing-plays", b.Hands.MediaAsync(b.Ask(), "pause", null, default))).Content.Contains("Nothing on this computer plays"), "with nothing playing it says so");
+        });
+
         await b.Check("off limits", async () =>
         {
             var call = b.Ask();
@@ -120,4 +172,22 @@ internal static class EveryDesktop
     }
 
     private static bool Ends(string said) => said.Contains("nothing further") || said.Contains("Nothing scrolls");
+
+    // What is told of a page in every browser: a dialog in front, a field, a box, and lines below what shows.
+    private static readonly string Harbour = $$"""
+        <!doctype html><meta charset=utf-8><title>Harbour</title><style>body{font:18px sans-serif;margin:30px}dialog{position:fixed;top:40%}</style>
+        <h1>Harbour office</h1><p>The ferry leaves at nine.</p><button onclick="said.value='Booked '+ ++n">Book a seat</button> <a href="#x">Timetable</a>
+        <label>Name <input value="Ana"></label> <label><input type=checkbox checked>Return</label> <input id=said aria-label=Said>
+        <dialog id=ask aria-label=Cookies>Do you take cookies? <button onclick="ask.close()">Refuse</button></dialog>
+        {{string.Concat(Enumerable.Range(1, 80).Select(i => $"<p>Line {i}</p>"))}}<script>let n=0;ask.showModal()</script>
+        """;
+
+    internal const string Songs = """
+        <!doctype html><meta charset=utf-8><title>Songs</title><button onclick="a.play()">Start the music</button><audio id=a loop></audio><script>
+        const r=8000,n=r*20,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));
+        w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,r,true);b.setUint32(28,r*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
+        for(let i=0;i<n;i++)b.setInt16(44+i*2,8000*Math.sin(i/6),true);
+        a.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));let t=1;const s=navigator.mediaSession,m=()=>s.metadata=new MediaMetadata({title:'Song '+t,artist:'Tester'});
+        s.setActionHandler('play',()=>a.play());s.setActionHandler('pause',()=>a.pause());s.setActionHandler('nexttrack',()=>{t++;m()});s.setActionHandler('previoustrack',()=>{t--;m()});m()</script>
+        """;
 }

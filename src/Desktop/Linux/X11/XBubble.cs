@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Bubble;
+using TheKrystalShip.Desktop.Linux.Common;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Linux.X11;
@@ -10,7 +11,7 @@ namespace TheKrystalShip.Desktop.Linux.X11;
 /// window is cut to the bubble's own outline and stands without its glow.
 /// </summary>
 [SupportedOSPlatform("linux")]
-internal sealed unsafe class XBubble(Cover cover) : IBubbleSurface
+internal sealed unsafe class XBubble(Cover cover, Motion motion) : IBubbleSurface
 {
     private const int ShapeBounding = 0, ShapeInput = 2;
 
@@ -21,7 +22,7 @@ internal sealed unsafe class XBubble(Cover cover) : IBubbleSurface
     private XProperties? _properties;
     private Area _at;
 
-    public bool Animates => true;
+    public bool Animates => motion.Wanted;
 
     public void Open()
     {

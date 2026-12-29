@@ -14,6 +14,8 @@ internal static class X11Desktop
         var cover = new Cover();
         var eyes = new XEyes();
         var hands = new XHands();
+        var session = Bus.Session();
+        var names = session is null ? null : new AtSpiNames(session);
         return new Platform
         {
             Name = "X11",
@@ -23,8 +25,10 @@ internal static class X11Desktop
             Hands = hands,
             Programs = new MenuPrograms(),
             Watch = stop => new XWatch(stop),
-            Bubble = new XBubble(cover),
-            Holds = [hands],
+            Bubble = new XBubble(cover, new Motion(session)),
+            Names = names,
+            Media = session is null ? null : new Mpris(session),
+            Holds = [hands, .. names is null ? (IDisposable[])[] : [names, session!]],
         };
     }
 }

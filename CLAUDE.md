@@ -62,7 +62,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: a desktop as the list of its parts. One that is null is not there, and the model is not offered what rests on it.
 - `src/Desktop/Windows`: the parts on Windows; `WindowsDesktop.cs` puts them together.
-- `src/Desktop/Linux`: `Common` is the same on every Linux, `X11` what every desktop of X11 shares, and `LinuxDesktops.cs` the list of desktops the session is looked up in. **A new desktop is a folder of its own, one file in it that puts its parts together, and a line in that list.** It uses `Common` and `X11` or `Wayland`, never another desktop: what a second one needs moves down a layer. `PlatformTests` fails otherwise.
+- `src/Desktop/Linux`: `Common` is the same on every Linux (names by AT-SPI in `AtSpiNames.cs`, and what is made of them in `Accessible.cs`; what plays by MPRIS; all over `Bus.cs`), `X11` what every desktop of X11 shares, and `LinuxDesktops.cs` the list of desktops the session is looked up in. **A new desktop is a folder of its own, one file in it that puts its parts together, and a line in that list.** It uses `Common` and `X11` or `Wayland`, never another desktop: what a second one needs moves down a layer. `PlatformTests` fails otherwise.
 
 ## Rules
 

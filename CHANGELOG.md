@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.0
+
+- **On Linux the assistant knows what stands in a window by name,** as on Windows: buttons, menus, fields with what they hold, the dialog in front, whether a page goes on below, and the text that is selected. It clicks and writes by name, and works from the picture where a program says nothing, as some file managers do of their files. A program that was open before the assistant started may stay silent until it is opened again.
+- **What plays is known and controlled on Linux,** by MPRIS: "next song", "pause".
+- **The bubble keeps still on Linux** for a person who told their desktop so.
+
 ## 0.37.1
 
 - **The desktops are kept apart in the code,** so that each one of Linux can be added without touching the others. Nothing the assistant does on Windows or on X11 is another.

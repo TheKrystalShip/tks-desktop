@@ -34,6 +34,7 @@ internal sealed unsafe class XWindows(XEyes eyes) : IWindows
     {
         if (eyes.Properties.Place(window) is not var (area, shown, _))
             return null;
+        var inside = area;
         // The title bar is part of the window, and stands in the frame its manager put around it.
         if (eyes.Properties.Numbers(window, "_NET_FRAME_EXTENTS") is [var left, var right, var top, var bottom])
             area = new Area(area.X - (int)left, area.Y - (int)top, area.Width + (int)(left + right), area.Height + (int)(top + bottom));
@@ -42,7 +43,10 @@ internal sealed unsafe class XWindows(XEyes eyes) : IWindows
         var kinds = eyes.Properties.Numbers(window, "_NET_WM_WINDOW_TYPE");
         var bar = kinds.Contains(eyes.Properties.Atom("_NET_WM_WINDOW_TYPE_DOCK")) || kinds.Contains(eyes.Properties.Atom("_NET_WM_WINDOW_TYPE_DESKTOP"));
         var program = ProgramOf(type.LastOrDefault() ?? "");
-        return new WindowInfo(window, title, program, type.FirstOrDefault() ?? "", area, Minimized: !shown, Shell: bar) { Sort = Sorts.Of(program) };
+        return new WindowInfo(window, title, program, type.FirstOrDefault() ?? "", area, Minimized: !shown, Shell: bar)
+        {
+            Sort = Sorts.Of(program), Process = (uint)eyes.Properties.Numbers(window, "_NET_WM_PID").FirstOrDefault(), Inside = inside,
+        };
     }
 
     // A program names its windows after itself, or after its address read backwards: org.xfce.mousepad is mousepad.

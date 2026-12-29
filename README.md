@@ -109,7 +109,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 ## What the agent does
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
-  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media` (on Windows),
+  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media`,
   `capture` and `paste` (both on Windows). Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
@@ -120,7 +120,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **What fits a message out of the person's folders stands beside it,** each passage under its file's whole path, which `open_item` takes.
 - **What worked is remembered:** after a request of three actions or more the harness asks for the shortest way and saves it as a line of the person's memory, which they see and delete in the settings.
 - **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
-- **It asks what plays to pause, to go on or to skip**, through Windows and without the program's window (`media`), and answers with what the program says then. What plays stands beside
+- **It asks what plays to pause, to go on or to skip**, through the system and without the program's window (`media`), and answers with what the program says then. What plays stands beside
   each message of the person's. What Windows is not told of, it clicks.
 - **It captures the screen for the person** (`capture`), as a picture, an MP4 without sound or a GIF, into their Pictures or Videos. The model says how much: what the person looks at, the whole window, the monitor or a part. Only for a part does it give a box, which is taken for the picture or the table that shares its edges. An outline
   round it, the rest of the monitor darker and a red dot on the bubble show the person what is taken, and are in no capture.
@@ -139,7 +139,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **It scrolls by a page**, which it measures: the part of the window that scrolls, how far a notch of the wheel goes there, and how much is left. A page is a little less than what shows, so no line is missed.
 - **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
-  has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A description that is no name is taken for what stands in its box, when they have a word in common and nothing else fits it better. A window that
+  has no name is clicked in a box from 0 to 1000 across and down the newest picture. A description that is no name is taken for what stands in its box, when they have a word in common and nothing else fits it better. A window that
   is off limits is not asked, and a password is never read.
 - **It opens a folder or a document by its path**, and never a program, a script or a shortcut that way.
 - **It asks nothing.** There is no confirmation of any kind.

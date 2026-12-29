@@ -62,15 +62,6 @@ internal static class WindowsChecks
         <script>const t0=performance.now();(function f(){const t=performance.now()-t0;b.style.left=(t%2000)/2000*1200+'px';s.textContent=(t/1000).toFixed(2);requestAnimationFrame(f)})()</script>
         """;
 
-    private const string Songs = """
-        <!doctype html><meta charset=utf-8><title>Songs</title><button onclick="a.play()">Start the music</button><audio id=a loop></audio><script>
-        const r=8000,n=r*20,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));
-        w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,r,true);b.setUint32(28,r*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
-        for(let i=0;i<n;i++)b.setInt16(44+i*2,8000*Math.sin(i/6),true);
-        a.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));let t=1;const s=navigator.mediaSession,m=()=>s.metadata=new MediaMetadata({title:'Song '+t,artist:'Tester'});
-        s.setActionHandler('play',()=>a.play());s.setActionHandler('pause',()=>a.pause());s.setActionHandler('nexttrack',()=>{t++;m()});s.setActionHandler('previoustrack',()=>{t--;m()});m()</script>
-        """;
-
     public static Machine Machine { get; } = new()
     {
         Editor = "Notepad", EditorIs = "notepad", Files = "File Explorer", FilesIs = "explorer", Terminal = "Command Prompt", TerminalIs = "cmd",
@@ -416,7 +407,7 @@ internal static class WindowsChecks
             foreach (var (browser, program) in Browsers)
             {
                 var file = Path.Combine(b.Folder, "songs.html");
-                File.WriteAllText(file, Songs);
+                File.WriteAllText(file, EveryDesktop.Songs);
                 var call = b.Ask();
                 await Browse(b, program, file, "Songs", "Start the music");
                 await b.See(browser, b.Hands.LookAsync(call, default));

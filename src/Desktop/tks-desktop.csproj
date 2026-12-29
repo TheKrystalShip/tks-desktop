@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.37.1</Version>
+    <Version>0.38.0</Version>
     <!-- What Task Manager calls the program. -->
     <AssemblyTitle>TKS Assistant</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -39,6 +39,8 @@
   <ItemGroup>
     <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.13.0" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <!-- The D-Bus of Linux, by which programs tell what stands in them and what they play. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <!-- The loader of Edge's web view alone, linked into the program; the view itself comes with Windows. -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" ExcludeAssets="all" GeneratePathProperty="true" />
   </ItemGroup>

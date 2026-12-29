@@ -5,6 +5,15 @@
 `dotnet test` runs only the parts of this folder that ask nothing of an X server. The rest is tried by
 `tests/Checks/run.sh linux <new folder>` in the test machine.
 
+## `Common`
+
+- **AT-SPI is asked over D-Bus itself (`Bus`), many questions at once.** One at a time, a page of a few hundred things takes seconds. A question that fails is answered by `Bus.Or` with a default, so a wrong name of a method or a wrong signature shows as a thing that says nothing.
+- **Where a thing stands is counted in one of two ways** (`CountedAsync`): from the desktop, or from the corner of its window (`WindowInfo.Inside`). GTK 4 answers the first with 0, 0 for everything and no error, and under Wayland nobody knows it.
+- **A program is found by its process and a window by its title.** A desktop whose `WindowInfo` has no `Process` gets no names.
+- **Many programs look once, as they start, whether anybody listens** (`org.a11y.Status`). One that was open before stays silent, Chromium among them.
+- **Firefox tells nothing of what is behind a modal dialog of a page,** and gives no place for the page itself: it fills what it stands in.
+- **AT-SPI knows no parts that scroll,** so `Scrolling` is empty and the picture says how far a page went.
+
 ## `X11`
 
 - **There are two connections, each with a lock:** `XEyes` for reading, and the one in `XHands` for input. An

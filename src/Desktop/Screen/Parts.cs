@@ -50,6 +50,12 @@ public sealed record WindowInfo(
     nint Id, string Title, string Program, string Class, Area Bounds, bool Minimized = false, bool Elevated = false, bool Shell = false,
     bool Maximized = false, bool KeepsSize = false)
 {
+    /// <summary>The process of its program; 0 where nobody asks for it.</summary>
+    public uint Process { get; init; }
+
+    /// <summary>Where its program draws in it: without the title bar its desktop puts around it.</summary>
+    public Area Inside { get => field.IsEmpty ? Bounds : field; init; }
+
     /// <summary>What sort of window it is, as the desktop it stands on tells one.</summary>
     public WindowSort Sort { get; init; }
 
