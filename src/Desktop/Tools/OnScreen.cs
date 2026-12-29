@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 using TheKrystalShip.Desktop.Screen;
 
@@ -8,7 +9,7 @@ namespace TheKrystalShip.Desktop.Tools;
 /// The things of a window under the names the model reads and says them by. Two of one name are told apart by a number, in the
 /// order their program gives them.
 /// </summary>
-internal sealed class OnScreen
+internal sealed partial class OnScreen
 {
     /// <summary>The most names the model is given with one picture; the others are found by name all the same.</summary>
     public const int MostListed = 70;
@@ -72,6 +73,10 @@ internal sealed class OnScreen
     /// <summary>Whether the wheel would change what stands at a point, as it does a list of choices, and not scroll.</summary>
     public bool ChangesByWheel(int x, int y) => _things.Any(t => t.Control.Kind is ControlKind.Choice or ControlKind.Slider && t.Control.Area.Contains(x, y));
 
+    // Edge says of a tab what memory it takes, after its title: it changes, and a tab is called by its title.
+    [GeneratedRegex(@" - Memory usage - [\d.,]+ [KMGT]?B$")]
+    private static partial Regex MemoryOfTab();
+
     /// <summary>Takes what a program says stands in its window, as far as it is within <paramref name="shown"/>.</summary>
     /// <param name="behind">What stands behind them, when they are a menu's.</param>
     public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown, OnScreen? behind = null)
@@ -83,6 +88,8 @@ internal sealed class OnScreen
             var name = OneLine(control.Name, LongestName);
             if (name.Length > 1 && name[0] == '&')
                 name = name[1..];
+            if (control.Kind == ControlKind.Tab)
+                name = MemoryOfTab().Replace(name, "");
             var area = control.Area.Within(shown);
             if (!area.IsEmpty && (name.Length > 0 || control.Kind is ControlKind.Field or ControlKind.Page))
                 // A menu is told of by its own window and by the one it is open in, and is one all the same.

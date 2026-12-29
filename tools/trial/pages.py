@@ -1,6 +1,6 @@
 """The trial's own web site: pages that stay as they are, and a list of what was done on them. The pages stand in site/.
 
-GET /<page>    a page of site/
+GET /<page>    a page of site/, for what stands under it too: /music/liked is music.html
 POST /told     writes down a line, as the pages do when something is chosen or sent; "reset" empties the list
 GET /told      the lines"""
 import http.server, pathlib, threading
@@ -32,7 +32,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == '/told':
             with self.server.gate:
                 return self.answer(200, '\n'.join(self.server.told).encode(), 'text/plain')
-        page = PAGES / (self.path.strip('/') + '.html')
+        page = PAGES / (self.path.strip('/').split('/')[0] + '.html')
         if page.parent != PAGES or not page.is_file():
             return self.answer(404, b'There is no such page.', 'text/plain')
         self.answer(200, page.read_bytes(), 'text/html')

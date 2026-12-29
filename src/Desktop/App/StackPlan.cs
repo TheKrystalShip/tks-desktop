@@ -61,6 +61,10 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Assistant__Agents__desktop__Environment__" + DesktopSettings.BubbleVariable] = "off",
             // The agent refuses a turn nobody started, so it goes without the tool that starts them.
             ["Harness__Tools__Defaults__monitor"] = "false",
+            // Nobody sees its list here, and it costs two rounds of the model where a task has one step.
+            ["Harness__Tools__Defaults__todowrite"] = "false",
+            // A line that was saved changes what the next request begins with: it is read before the person speaks again.
+            ["Llm__Scheduler__WarmConversations"] = "true",
             ["Front__PageDirectory"] = At("voice-page"),
             ["Front__Agents__desktop__Origin"] = Front,
         };

@@ -55,6 +55,8 @@ if [[ "$system" == windows ]]; then
     dotnet publish "$repo/tests/Checks" "${self[@]}" -o "$root/serve"
     there 'mkdir C:\trial' >/dev/null 2>&1 || true
     scp -q "${opts[@]/-p/-P}" "$root/serve/desktop-checks.exe" "${files[@]}" tester@127.0.0.1:C:/trial/
+    # Windows looks through a program that is new to it as it first starts, which can take longer than the harness waits for the agent.
+    [[ -n "$prove" ]] || there 'C:\trial\tks-desktop.exe agent <NUL' >/dev/null 2>&1 || true
     # The browser shows the page it is asked for and nothing of its own: no welcome, no tab of news, no question about its last end.
     edge='HKLM\SOFTWARE\Policies\Microsoft\Edge'
     there "reg add $edge /f /v HideFirstRunExperience /t REG_DWORD /d 1 & reg add $edge /f /v PromotionalTabsEnabled /t REG_DWORD /d 0 & reg add $edge /f /v HideRestoreDialogEnabled /t REG_DWORD /d 1 & reg add $edge /f /v ShowRecommendationsEnabled /t REG_DWORD /d 0 & reg add $edge /f /v RestoreOnStartup /t REG_DWORD /d 5" >/dev/null
@@ -85,7 +87,7 @@ if [[ -n "$prove" ]]; then python3 -Bu "$here/trial.py" "$system" "$out" "$@"; e
     for name in $(compgen -e); do unset "$name" 2>/dev/null || true; done
     export PATH="$path" USER="$user" HOME="$root/home"; mkdir -p "$HOME"
     export Harness__Listen="http://127.0.0.1:$port" Llm__Endpoint="$endpoint" Llm__LlamaCpp__ApiKey="$key" Llm__Family=gemma4 Llm__Variant=12b
-    export Harness__Tools__Defaults__monitor=false # as beside the agent on a person's computer
+    export Harness__Tools__Defaults__monitor=false Harness__Tools__Defaults__todowrite=false Llm__Scheduler__WarmConversations=true # as beside the agent on a person's computer
     export Assistant__Agents__desktop__Name="This computer" Assistant__Agents__desktop__Command="$here/wire.sh"
     i=0; for a in "$out" ssh "${opts[@]}" "${reach[@]}"; do export "Assistant__Agents__desktop__Arguments__$i=$a"; i=$((i + 1)); done
     cd "$bin"; exec ./tks-assistant

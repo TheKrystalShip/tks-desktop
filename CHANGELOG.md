@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+
+- **What worked is remembered.** After a request that took three actions or more, whoever answered is asked in the background for the shortest way, which becomes a line of the person's memory: what it is for and the steps, never a position on the screen or a text that was typed. The next time the model goes that way. The lines are on the settings' memory page. It takes a harness from 25.7.1.
+- **An address that is open in a tab is shown there** and not opened a second time, in Firefox, Edge and Chrome, whatever the tab's title says.
+- **A tab of Edge is called by its title,** without the memory it takes.
+- **The local model writes itself no to-do list,** which nobody saw and which cost two rounds, and reads its memory anew before the person speaks again.
+
 ## 0.32.0
 
 - **What plays is paused, played and skipped at once,** whatever window it is in (`media`, on Windows): the program is asked through Windows, as a keyboard's keys do, and what it says then is the answer. What plays stands beside each message.

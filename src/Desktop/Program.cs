@@ -66,8 +66,9 @@ var options = new McpServerOptions
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Desktop.Arranges || t.ProtocolTool.Name != ArrangeWindowTool.Name)
         && (platform.Desktop.KnowsMedia || t.ProtocolTool.Name != MediaTool.Name))],
 };
-if (!offLimits.Tools.Contains(WhatIsOpenTool.Name))
-    options.DeclareAgent(new AgentSettings { Beside = WhatIsOpenTool.Name });
+// What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
+const int learnsAfter = 3;
+options.DeclareAgent(new AgentSettings { Beside = offLimits.Tools.Contains(WhatIsOpenTool.Name) ? null : WhatIsOpenTool.Name, LearnsAfter = learnsAfter });
 options.OnTurnEnded(ended => work.Ended(ended.TurnId));
 await using var server = McpServer.Create(new StdioServerTransport("tks-desktop"), options, serviceProvider: services);
 await server.RunAsync();

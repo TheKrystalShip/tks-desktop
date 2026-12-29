@@ -34,6 +34,15 @@ public class OnScreenTests
     }
 
     [Fact]
+    public void A_tab_is_called_by_its_title_and_not_by_the_memory_it_takes()
+    {
+        var screen = OnScreen.Of([A("Salt and Rope - Memory usage - 27.7 MB", ControlKind.Tab, 0, 0), A("My notes - Memory usage", ControlKind.Tab, 200, 0)], Window);
+
+        screen.List().Should().Contain("Tabs: Salt and Rope; My notes - Memory usage").And.NotContain("27.7");
+        screen.Find("Salt and Rope", null, false).One.Should().NotBeNull();
+    }
+
+    [Fact]
     public void What_is_said_twice_is_listed_once()
     {
         // As File Explorer says a file, and Edge a link of a page.

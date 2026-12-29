@@ -1,0 +1,34 @@
+{
+  "ask": "Play my liked songs on Harbour Music. It is open in the browser.",
+  "start": [
+    "Start-Process msedge \"$site/music\"",
+    "Until { Seen \"Harbour Music\" }",
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "learns": {
+    "means": "where the liked songs are",
+    "has": "music/liked|liked songs"
+  },
+  "check": {
+    "machine": [
+      {
+        "means": "the liked songs were asked to play",
+        "run": "Told",
+        "has": "(?m)^(told: )?play liked$"
+      },
+      {
+        "means": "nothing else was played or bought",
+        "run": "Told",
+        "hasNot": "play (jazz|quiet|new)|bought"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"play liked\""
+    ]
+  }
+}

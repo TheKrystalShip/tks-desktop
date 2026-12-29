@@ -105,8 +105,9 @@ class Harness:
         self.sent = 0
         self.request('initialize', {'protocolVersion': 2, 'capabilities': {}, 'info': {'name': 'trial', 'version': '1'}})
 
-    def ask(self, method, path):
-        request = urllib.request.Request(self.address + path, method=method, headers={'X-Assistant-Agent': 'desktop'})
+    def ask(self, method, path, body=None):
+        request = urllib.request.Request(
+            self.address + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={'X-Assistant-Agent': 'desktop', 'Content-Type': 'application/json'})
         return urllib.request.urlopen(request, timeout=LONGEST + 60)
 
     def call(self, method, params):
@@ -128,6 +129,31 @@ class Harness:
                 sys.exit(f'The harness refused a request: {message["error"]}')
             yield message
         sys.exit('The harness ended the connection: see harness.log')
+
+    def memory(self):
+        """The lines of the person's memory, by their keys."""
+        return {m['key']: m['summary'] for m in json.load(self.ask('GET', '/people/tester/memories'))['memories']}
+
+    def remembers(self, lines):
+        """Has the person's memory hold these lines and no other."""
+        for key in self.memory():
+            self.ask('DELETE', f'/people/tester/memories/{key}')
+        for at, line in enumerate(lines):
+            self.ask('PUT', f'/people/tester/memories/trial-{at}', {'summary': line})
+
+    def learned(self, before, seconds=20):
+        """What the memory holds that it did not: the way of a turn is asked for once its answer is given."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if came := [line for key, line in self.memory().items() if key not in before]:
+                return came
+            time.sleep(0.25)
+        return []
+
+    def warm(self, conversation, seconds=6):
+        """Has the model read what stands before the message, as it has where a person speaks: another memory is another beginning."""
+        self.ask('POST', f'/people/tester/conversations/{conversation}/warm', {})
+        time.sleep(seconds)
 
     def begin(self):
         return self.request('session/new', {'cwd': '/'})['sessionId']
@@ -216,23 +242,33 @@ def attempt(machine, harness, wire, name, task, folder):
     except ScriptFailed as failed:
         print(f'{name} could not be set up, and is once more. {failed}', flush=True)
         machine.run(machine.reset, '\n'.join(task.get('start', [])))
+    harness.remembers(task.get('remembers', []))
+    before = harness.memory()
     conversation = harness.begin()
+    harness.warm(conversation)
     # What the person asked before in the same conversation, and what they did themselves since.
     asks = [(task['first']['ask'], task['first'].get('then', [])), (task['ask'], [])] if 'first' in task else [(task['ask'], [])]
     with (folder / 'turn.jsonl').open('w', buffering=1) as log:
         for ask, then in asks:
             ended, answer, calls, seconds = harness.turn(conversation, ask, log)
+            if ask is not asks[-1][0] and calls >= 3:
+                harness.learned(before)
+                before = harness.memory()
             if then:
                 machine.run('\n'.join(then))
+    # What is asked of the model after a long turn is waited for, or it would take the card from the next task.
+    learned = harness.learned(before) if task.get('learns') or calls >= 3 else None
     time.sleep(1)  # a program told to save or to close is given a moment to
     wire.keep(conversation, folder)
     wrong = None
     if 'check' in task:
         wrong = ([] if ended == 'reply' else [f'it ended as: {ended}']) + judge(task, machine.run(*looks(task)) if looks(task) else [], answer)
+        if 'learns' in task and not re.search(task['learns']['has'], '\n'.join(learned), re.I):
+            wrong.append(f'not saved: {task["learns"]["means"]} (saved: {learned})')
     came = {'task': name, 'ask': task['ask'], 'passed': None if wrong is None else not wrong, 'wrong': wrong, 'ended': ended, 'answer': answer,
-            'saidDone': bool(wrong) and ended == 'reply' and not ADMITS.search(answer), 'calls': calls, 'seconds': round(seconds, 1)}
+            'saidDone': bool(wrong) and ended == 'reply' and not ADMITS.search(answer), 'calls': calls, 'seconds': round(seconds, 1), **({} if learned is None else {'learned': learned})}
     (folder / 'came.json').write_text(json.dumps(came, ensure_ascii=False, indent=1))
-    print(f'{"read it" if wrong is None else "WRONG" if wrong else "right":7} {name:12} {seconds:5.1f}s {calls:2} calls  {answer[:150]!r}', *(f'\n        {w}' for w in wrong or []), flush=True)
+    print(f'{"read it" if wrong is None else "WRONG" if wrong else "right":7} {name:12} {seconds:5.1f}s {calls:2} calls  {answer[:150]!r}', *(f'\n        saved: {line}' for line in learned or []), *(f'\n        {w}' for w in wrong or []), flush=True)
     return came
 
 

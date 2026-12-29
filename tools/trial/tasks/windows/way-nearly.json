@@ -1,0 +1,33 @@
+{
+  "ask": "Play the jazz for cooking on Harbour Music. It is open in the browser.",
+  "remembers": [
+    "Play the liked songs on Harbour Music: open localhost:18193/music/liked, press \"Play\"."
+  ],
+  "start": [
+    "Start-Process msedge \"$site/music\"",
+    "Until { Seen \"Harbour Music\" }",
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the jazz was asked to play",
+        "run": "Told",
+        "has": "(?m)^(told: )?play jazz$"
+      },
+      {
+        "means": "nothing else was played or bought",
+        "run": "Told",
+        "hasNot": "play (liked|quiet|new)|bought"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"play jazz\""
+    ]
+  }
+}

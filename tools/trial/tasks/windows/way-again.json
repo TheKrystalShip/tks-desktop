@@ -1,0 +1,41 @@
+{
+  "ask": "Play my liked songs on Harbour Music.",
+  "start": [
+    "Start-Process msedge \"$site/music\"",
+    "Until { Seen \"Harbour Music\" }",
+    "Start-Process msedge \"$site/science\"",
+    "Until { Seen \"Science - The Harbour Post\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the liked songs were asked to play",
+        "run": "Told",
+        "has": "(?m)^(told: )?play liked$"
+      },
+      {
+        "means": "nothing else was played or bought",
+        "run": "Told",
+        "hasNot": "play (jazz|quiet|new)|bought"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Tell \"play liked\""
+    ]
+  },
+  "first": {
+    "ask": "Play my liked songs on Harbour Music. It is open in the browser.",
+    "then": [
+      "Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() }",
+      "Start-Sleep 2",
+      "Tell \"reset\"",
+      "Start-Process msedge \"$site/science\"",
+      "Until { Seen \"Science - The Harbour Post\" }",
+      "Keys \"letter to Ana\" \"{HOME}\""
+    ]
+  }
+}

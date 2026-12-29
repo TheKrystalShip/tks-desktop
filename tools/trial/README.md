@@ -36,6 +36,8 @@ A file of `tasks/<system>`, named for the task:
 | `first` | what the person asked before in the same conversation (`ask`), and what they did themselves since (`then`, scripts) |
 | `check.machine` | what is looked at when the turn is over: a script (`run`), what it `has` to write or may not (`hasNot`), and what that `means` in words |
 | `check.answer` | what the answer `has` to say or may not (`hasNot`), and what that `means` |
+| `remembers` | the lines the person's memory holds as the task begins; it holds no other |
+| `learns` | what is to stand in a line that was saved after the answer (`has`), and what that `means` |
 | `solve` | the scripts (`run`) that do the task and the `answer` that goes with it, for `--prove` |
 
 - **The scripts run in the signed-in session**, PowerShell on Windows and bash on Linux, with the functions of `prelude`. `reset` runs before every

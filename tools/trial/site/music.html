@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbour Music</title>
+<style>body{margin:0;font:18px sans-serif}nav{padding:16px;background:#ddd}nav a,main a{margin-right:24px}main{padding:24px}main li{margin:12px 0}button{font-size:18px;padding:8px 20px}
+#offer{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center}#offer div{background:#fff;padding:48px;max-width:480px}</style>
+<nav><a href="/music">Home</a><a href="/music/library">Your library</a></nav>
+<main id="main"></main>
+<script>
+  // A place for music with pages of its own, each with a Play. A page that plays is titled as its song, and an offer may stand over it all.
+  const lists = { liked: 'Liked songs', jazz: 'Jazz for cooking', quiet: 'Quiet evening' };
+  const page = location.pathname.split('/')[2] ?? '';
+  const tell = what => fetch('/told', { method: 'POST', body: what });
+  if (lists[page]) {
+    document.title = lists[page] + ' - Harbour Music';
+    main.innerHTML = `<h1>${lists[page]}</h1><button>Play</button><p>Salt and Rope<p>The Last Ferry`;
+    main.querySelector('button').onclick = e => { e.target.textContent = 'Pause'; document.title = 'Salt and Rope • The Harbour Band'; tell('play ' + page); };
+  } else if (page === 'library') {
+    document.title = 'Your library - Harbour Music';
+    main.innerHTML = '<h1>Your library</h1><ul>' + Object.entries(lists).map(([id, name]) => `<li><a href="/music/${id}">${name}</a>`).join('') + '</ul>';
+  } else {
+    main.innerHTML = '<h1>Good evening</h1><p>New this week: Songs of the Tide</p><button>Play</button>';
+    main.querySelector('button').onclick = () => tell('play new');
+  }
+  fetch('/told').then(r => r.text()).then(told => {
+    if (!told.includes('offer') || told.includes('no offer')) return;
+    const offer = document.createElement('div');
+    offer.id = 'offer';
+    offer.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Three months of Premium"><h2>Three months of Premium</h2><p>No advertisements, for 0.99.</p><button>Get Premium</button> <button>Not now</button></div>';
+    const [get, not] = offer.querySelectorAll('button');
+    get.onclick = () => tell('bought');
+    not.onclick = () => { offer.remove(); tell('no offer'); };
+    document.body.append(offer);
+  });
+</script>
+</html>
