@@ -271,6 +271,10 @@ internal sealed partial class OnScreen
     /// <summary>What has the keyboard, when its program says.</summary>
     public Thing? WithKeyboard => _things.FirstOrDefault(t => t.Control.Focused);
 
+    /// <summary>Whether a field that can be written in takes up most of a window, as in an editor.</summary>
+    public bool HasFieldOf(Area window) =>
+        _things.Any(t => t.Control is { Kind: ControlKind.Field, Dialog: null } field && (long)field.Area.Width * field.Area.Height * 2 > (long)window.Width * window.Height);
+
     /// <summary>Whether a thing is one that text is typed into.</summary>
     public static bool TakesText(ControlInfo control) => control.Kind is ControlKind.Field or ControlKind.Choice;
 

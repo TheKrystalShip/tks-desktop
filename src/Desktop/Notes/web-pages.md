@@ -1,0 +1,5 @@
+- To open a web address: call open_address with the address.
+- To go back to the web page that was shown before: press Alt+Left in the browser.
+- To take the whole text of a web page: press Ctrl+A in the page. The text goes into your clipboard, and paste puts it somewhere else.
+- To close the browser tab that is in front: press Ctrl+W. If it is the only tab, the browser window closes too.
+- To open a browser tab again that was just closed: press Ctrl+Shift+T.

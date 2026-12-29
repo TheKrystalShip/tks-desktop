@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0
+
+- **The model is told how common things are done in the window it works in,** on Windows: moving, copying and renaming a file, going back a page, the end of a document. A note of a few lines comes the first time a file manager, a browser or a text document is shown in a request. Each line was done on Windows as it says.
+- **Every instruction stands on its own,** as if it were the only one the model reads.
+- **A file is pasted into the folder that was clicked:** the assistant opens it for that, where the file landed beside itself. What is cut or copied and not pasted yet is said as another folder is shown.
+- **A window is found by the name it is told with,** its program behind it.
+- **A second click opens a file only right after the first.** One that was clicked, pasted elsewhere and clicked there was opened.
+
 ## 0.36.1
 
 - **The assistant's instructions and the descriptions of its tools are in plain words, and shorter:** the instructions by a third.

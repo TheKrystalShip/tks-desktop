@@ -33,6 +33,12 @@ public sealed partial class Operator
     // Whether the model was asked in this turn where in a document a thing goes.
     private bool _where;
 
+    // Whether it was told in this turn that a file is in the folder already where it was to be pasted.
+    private bool _beside;
+
+    // Whether the newest thing that went in was pasted since.
+    private bool _pasted;
+
     // What the action that runs has to say of the clipboard.
     private string? _went;
 
@@ -79,8 +85,11 @@ public sealed partial class Operator
             : null;
     }
 
-    private ClipboardEntry Add(ClipboardEntry entry, bool grows = false) =>
-        _newest = clipboard!.Add(entry, grows && _newest is { Text: not null } last && last.Title == entry.Title);
+    private ClipboardEntry Add(ClipboardEntry entry, bool grows = false)
+    {
+        _pasted = false;
+        return _newest = clipboard!.Add(entry, grows && _newest is { Text: not null } last && last.Title == entry.Title);
+    }
 
     private static string WentIn(ClipboardEntry entry) =>
         entry.Text is { } text
@@ -148,8 +157,9 @@ public sealed partial class Operator
     public Task<ToolOutcome> PasteAsync(CallMeta call, string item, string? field, string? below, string? window, CancellationToken cancellationToken)
     {
         ClipboardEntry? pasted = null;
+        window = ButTheChosen(window);
         below = string.IsNullOrWhiteSpace(below) ? null : Folded(Meant(below));
-        string? file = null;
+        string? file = null, opened = null;
         return ActAsync(call, "Pasted it.", cancellationToken, async (pass, token) =>
         {
             var clicked = _clicked;
@@ -167,13 +177,13 @@ public sealed partial class Operator
             entry ??= Add(new ClipboardEntry { Kind = Directory.Exists(file) ? EntryKind.File : ClipboardEntry.KindOf(file!), Files = [file!] });
             if (below is not null)
                 await ToLineAsync(pass, below, token);
-            await PasteAsync(pass, entry, ["ctrl", "v"], token);
+            opened = await PasteAsync(pass, entry, ["ctrl", "v"], token);
             pasted = entry;
         }, new Vain($"paste {item} {field} {below} {window}", ""), now =>
         {
             if (pasted is null)
                 return null;
-            var what = pasted.Number == 0 ? "Pasted what the person copied" : $"Pasted {pasted.Number}, the {pasted.Called}";
+            var what = opened + (pasted.Number == 0 ? "Pasted what the person copied" : $"Pasted {pasted.Number}, the {pasted.Called}");
             return now.WithKeyboard is not { } at || !OnScreen.TakesText(at.Control) ? $"{what}."
                 : pasted.Text is { } text && at.Control.Value is { } held && !Holds(held, text) ? $"{what}, and '{at.Called}' does not hold it as it is there."
                 : $"{what}, into '{at.Called}'.";
@@ -225,14 +235,61 @@ public sealed partial class Operator
         string Holding() => clipboard!.Told() is { Length: > 0 } all ? $"What is in it:\n{all}" : "It is empty.";
     }
 
-    private async Task PasteAsync(EmergencyStop.Pass pass, ClipboardEntry entry, IReadOnlyList<string> chord, CancellationToken token)
+    // Gives what was done on the way, for the answer; null when nothing was.
+    private async Task<string?> PasteAsync(EmergencyStop.Pass pass, ClipboardEntry entry, IReadOnlyList<string> chord, CancellationToken token)
     {
+        string? opened = null;
         if (Front() is not { Shell: false } into)
             throw new NotDone("No window has the focus, so nothing was pasted. Name its window in window.");
+        // A folder that was clicked is selected and not open, and what is pasted would land beside it. Whoever clicks it and pastes means the folder.
+        var stays = entry.Files.Count > 0 && into.Program == entry.Program && into.Title == entry.Title && into.Class == HowTo.FolderWindow;
+        if (stays && ChosenFolder(entry) is { } chosen)
+        {
+            await ChordAsync(pass, ["enter"], token);
+            if (await UntilAsync(() => desktop.Focused() is { Class: HowTo.FolderWindow } now && now.Title != into.Title, ComesForwardWithin, token))
+            {
+                (into, stays) = (desktop.Focused()!, false);
+                opened = $"Opened the folder '{ComputerState.Plain(chosen)}'. ";
+            }
+        }
+
+        // Nobody but the person knows whether a second copy in the same place is meant.
+        if (stays && !_beside)
+        {
+            _beside = true;
+            throw new NotDone($"This is the folder '{ComputerState.Plain(into.Title)}', where {(entry.Files.Count == 1 ? $"the {entry.Called} {NameOf(entry.Files[0])} is" : $"the {entry.Called} are")} already, so nothing was pasted. "
+                + "To put it into another folder: open the other folder with open_item, then press Ctrl+V." + (entry.Cut ? "" : " If the person wants a second copy in this same folder, press Ctrl+V once more."));
+        }
+
         if (!await LentAsync(entry, into, TakesWithin, () => ChordAsync(pass, chord, token), token))
             throw new NotDone($"{Named(into)} did not take the {entry.Called}, so nothing was pasted. "
                 + (entry.Text is not null ? "The cursor is in no field there: name the field in field." : $"The cursor may be in no field there, or the program takes no {(entry.Kind == EntryKind.Picture ? "pictures" : "files")} by pasting."), look: true);
         // Nothing of it is to be taken for a copy.
         _changes = Board!.Changes;
+        _pasted |= entry.Number == _newest?.Number;
+        return opened;
     }
+
+    // A paste into "the window Trip" just after Trip was clicked in a folder means that folder, which is opened for it: no window has its name yet.
+    private string? ButTheChosen(string? window) =>
+        window is not null && _selected is { } chosen && desktop.Focused() is { Class: HowTo.FolderWindow } && Unnumbered(chosen).Equals(window.Trim(), StringComparison.OrdinalIgnoreCase)
+        && !desktop.Windows().Any(w => w.Title.Contains(window.Trim(), StringComparison.OrdinalIgnoreCase)) ? null : window;
+
+    // Of several things with one name each is told with a number behind it.
+    private static string Unnumbered(string called) => called.LastIndexOf(" #", StringComparison.Ordinal) is > 0 and var number ? called[..number] : called;
+
+    // The folder that the click before this action selected, beside the files that are pasted.
+    private string? ChosenFolder(ClipboardEntry entry)
+    {
+        if (_selectedBefore is not { } called || Path.GetDirectoryName(entry.Files[0]) is not { } home)
+            return null;
+        var name = Unnumbered(called);
+        return name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && Directory.Exists(Path.Combine(home, name)) ? name : null;
+    }
+
+    // What the model took to put somewhere, told as another folder is shown: it goes on as if it were done.
+    private string? Waits(WindowInfo window) =>
+        !_pasted && window.Class == HowTo.FolderWindow && _newest is { Captured: false, Files.Count: > 0, Program: "explorer" } taken && taken.Title != window.Title
+            ? $"{(taken.Files.Count == 1 ? $"The {taken.Called} {NameOf(taken.Files[0])} is" : $"The {taken.Called} are")} {(taken.Cut ? "cut" : "copied")} and not pasted yet: press Ctrl+V to put {(taken.Files.Count == 1 ? "it" : "them")} into the folder '{ComputerState.Plain(window.Title)}'."
+            : null;
 }

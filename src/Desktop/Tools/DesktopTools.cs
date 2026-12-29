@@ -12,8 +12,8 @@ namespace TheKrystalShip.Desktop.Tools;
 /// <summary>What several tools say of the same argument.</summary>
 internal static class Words
 {
-    public const string Window = "The window to use: its title, a part of it, or its program's name. It comes to the front by itself. Leave it out for the one in front.";
-    public const string Box = "Only for what is not in the list: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.";
+    public const string Window = "The window to use: its title, a part of its title, or its program's name. The tool brings that window to the front. Leave window out to use the window in front.";
+    public const string Box = "Only when on_screen does not list the thing: the box around the thing in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.";
 }
 
 public sealed record LookAtMonitorArgs([property: Description("The monitor's number, 1 for the main one.")] int Monitor);
@@ -46,8 +46,8 @@ public sealed record ScrollArgs(
 
 public sealed record TypeArgs(
     [property: Description("The text to type. A line break presses Enter.")] string Text,
-    [property: Description("The field to type in: its name in the on_screen list. Leave it out to type at the cursor.")] string? Field = null,
-    [property: Description("To add a new line: the words of the line it goes below, or \"the last line\" for the end. Leave it out to type at the cursor.")] string? Below = null,
+    [property: Description("The field to type in: its name in the on_screen list. Leave field out to type at the cursor.")] string? Field = null,
+    [property: Description("To add a new line: the words of the line it goes below, or \"the last line\" for the end. Leave below out to type at the cursor.")] string? Below = null,
     [property: Description(Words.Window)] string? Window = null);
 
 public sealed record KeysArgs(
@@ -76,9 +76,9 @@ public sealed record CaptureArgs(
     [property: Description(Words.Window)] string? Window = null);
 
 public sealed record PasteArgs(
-    [property: Description("Its number in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
-    [property: Description("The field to paste into: its name in the on_screen list. Leave it out to paste at the cursor.")] string? Field = null,
-    [property: Description("To paste on a new line: the words of the line it goes below, or \"the last line\" for the end. Leave it out to paste at the cursor.")] string? Below = null,
+    [property: Description("The number of the thing in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
+    [property: Description("The field to paste into: its name in the on_screen list. Leave field out to paste at the cursor.")] string? Field = null,
+    [property: Description("To paste on a new line: the words of the line it goes below, or \"the last line\" for the end. Leave below out to paste at the cursor.")] string? Below = null,
     [property: Description(Words.Window)] string? Window = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
@@ -107,7 +107,7 @@ internal static class ToolContextExtensions
 }
 
 [AgentTool("look", ToolClass.Read, Parallel = false, Order = 1, Title = "Look at the screen")]
-[Description("Shows you the window in front, or another open one that you name. Use it to begin: every action shows you the screen afterwards.")]
+[Description("Shows you the window in front, or another open window that you name. Call look to begin a task: after that, every action shows you the screen by itself.")]
 internal sealed partial class LookTool : AgentTool<LookArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(LookArgs args, ToolContext context) =>
@@ -136,7 +136,7 @@ internal sealed partial class WhatIsOpenTool : AgentTool<NoArguments>
 }
 
 [AgentTool("open_app", ToolClass.Write, Parallel = false, Replay = false, Order = 5, Title = "Open {name}")]
-[Description("Opens a program by its name, with no need to look for it on the screen.")]
+[Description("Opens a program by its name. You need not look for the program on the screen.")]
 internal sealed partial class OpenAppTool : AgentTool<OpenAppArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(OpenAppArgs args, ToolContext context) =>
@@ -154,7 +154,7 @@ internal sealed partial class OpenAddressTool : AgentTool<OpenAddressArgs>
 }
 
 [AgentTool("click", ToolClass.Write, Parallel = false, Replay = false, Order = 7, Title = "Click {target}")]
-[Description("Clicks a button, a link or a field. A file is only selected by it: open_item opens a file.")]
+[Description("Clicks a button, a link or a field. Clicking a file only selects the file. To open a file, call open_item.")]
 internal sealed partial class ClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
@@ -222,7 +222,7 @@ internal sealed partial class ArrangeWindowTool : AgentTool<ArrangeArgs>
 }
 
 [AgentTool("close_window", ToolClass.Write, Parallel = false, Replay = false, Order = 15, Title = "Close a window")]
-[Description("Closes a window. Only when the person asked for it.")]
+[Description("Closes a window. Close a window only when the person asked you to close it.")]
 internal sealed partial class CloseWindowTool : AgentTool<CloseArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(CloseArgs args, ToolContext context) =>
@@ -249,7 +249,7 @@ internal sealed partial class MediaTool : AgentTool<MediaArgs>
 
 // The longest recording, with the outline before it and the file's end after it.
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 18, Title = "Capture a {kind}")]
-[Description("Saves a picture or a short video of the screen as a file for the person. It goes into your clipboard too, ready to paste. To see the screen yourself, use look.")]
+[Description("Saves a picture or a short video of the screen as a file for the person. The file goes into your clipboard too, ready to paste. To see the screen yourself, call look.")]
 internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
 {
     public const string Name = "capture";
@@ -259,7 +259,7 @@ internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
 }
 
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 19, Title = "Paste")]
-[Description("Puts something from your clipboard into a field, a document, a chat or a folder. In a chat, paste first, then type the words that go with it, then press Enter to send both.")]
+[Description("Puts a thing from your clipboard into a field, a document, a chat or a folder. To send a thing in a chat: paste the thing first, then type the words that go with it, then press Enter to send both.")]
 internal sealed partial class PasteTool : AgentTool<PasteArgs>
 {
     public const string Name = "paste";

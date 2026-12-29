@@ -1,0 +1,5 @@
+- To move a file into another folder: click the file once to select it, press Ctrl+X to cut it, open the other folder with open_item, then press Ctrl+V to paste the file there.
+- To copy a file into another folder: click the file once to select it, press Ctrl+C to copy it, open the other folder with open_item, then press Ctrl+V to paste the copy there.
+- To make a new folder: open the folder it should be in, press Ctrl+Shift+N, type the name of the new folder, then press Enter.
+- To rename a file or a folder: click it once to select it, press F2, type the new name, then press Enter.
+- To undo the last change to a file or a folder: press Ctrl+Z in File Explorer.

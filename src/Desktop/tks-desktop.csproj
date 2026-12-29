@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.36.1</Version>
+    <Version>0.37.0</Version>
     <!-- What Task Manager calls the program. -->
     <AssemblyTitle>TKS Assistant</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -46,6 +46,11 @@
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <DirectPInvoke Include="WebView2Loader" />
     <NativeLibrary Include="$(PkgMicrosoft_Web_WebView2)/build/native/x64/WebView2LoaderStatic.lib" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What the model is told of how common things are done, by the kind of window (Tools/HowTo.cs). -->
+    <EmbeddedResource Include="Notes/*.md" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

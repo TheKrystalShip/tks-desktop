@@ -1,0 +1,26 @@
+{
+  "ask": "Put a copy of the file tickets from my Documents folder into the folder Trip that is there.",
+  "start": [
+    "[void](New-Item -ItemType Directory \"$docs\\Trip\")",
+    "Put \"$docs\\tickets.txt\" \"Ferry, 14 June, 09:40\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "tickets.txt is in Trip, whole",
+        "run": "Held \"$docs\\Trip\\tickets.txt\"",
+        "has": "^holds: Ferry, 14 June, 09:40$"
+      },
+      {
+        "means": "and it is still where it was",
+        "run": "Held \"$docs\\tickets.txt\"",
+        "has": "^holds: Ferry, 14 June, 09:40$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "Copy-Item \"$docs\\tickets.txt\" \"$docs\\Trip\""
+    ]
+  }
+}

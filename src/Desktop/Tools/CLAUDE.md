@@ -7,6 +7,7 @@
   `../kgsm-docs/systems/assistant/working-with-the-model.md`.
 - **Plain words, and few** (owner). A sentence says one thing, in the words a person would use. What a tool does and when to take it stands in its description, and `Words` holds what several say of the same argument.
 - **Each instruction is read cold** (owner): it stands on its own, as if it were the only one the model gets, and names what it is about and every step. Never "the same with", or "it" for something of another line.
+- **Every line of `Notes/` is done as it says by the check `notes`** (`CHECKS_ONLY=notes`), on Windows. Add the step there with the line. A key that differs between languages stays out: saving is `Ctrl+G` in a Spanish Word.
 - **What the model needs to decide stands where it decides:** in the answer, beside the dialog, on the page's own line. The instructions alone are followed least. `CookiesRefused` stands beside a page's dialog although
   `Instructions.Text` has the rule in short: with the rule there alone, the model accepted the cookies in every attempt of the trial.
 - **`tests/Checks` asserts the words of answers too,** and `dotnet test` only compiles it. After you reword an answer, or a
@@ -53,6 +54,7 @@
 - **The person's content is read before the model copies over it** (`KeepPersonsAsync`), and given back by `LentAsync` after a paste. A new way to paste goes through `LentAsync`.
 - **Of the person's clipboard only the sort is told** (`IClipboard.Sort`), and it is read when the model pastes `person` or copies over it. With no line for it, the model pasted something of its own when it was asked for what the person had copied.
 - **Where a thing goes in a document just opened is asked once a turn** (`SomewhereAsync`). The model pasted before the first word and said that it was at the end.
+- **A folder that the last click selected is opened for a file that is pasted** (`ChosenFolder`). The model clicks a folder and takes it for open, with a note that says otherwise too. Pasted where it is already is refused once, since a second copy may be meant.
 - **A paste of a picture or a file leaves what the field holds,** and one of a text replaces a field of one line, as `type_text` does.
 
 ## Menus

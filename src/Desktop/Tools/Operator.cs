@@ -62,6 +62,9 @@ public sealed partial class Operator(
     private (nint Window, HashSet<Area> Menus) _standing = (0, []);
     private int _menusRead;
 
+    // The notes on how things are done that the model was given in this turn.
+    private readonly HashSet<string> _told = [];
+
     // What the menu says stands in it, read while the screen came to rest and so right for the picture that follows.
     private OnScreen? _menuSaid;
 
@@ -85,8 +88,9 @@ public sealed partial class Operator(
     // The action that last left the screen as it was, until one is made that does not.
     private string? _didNothing;
 
-    // What one click last selected, until another action.
+    // What one click selected, now and before the action that runs: any other action ends it.
     private string? _selected;
+    private string? _selectedBefore;
 
     // What the action before this one was, when it was a click or when it put a text into a field that says it holds it.
     private Clicked? _clicked;
@@ -186,8 +190,6 @@ public sealed partial class Operator(
             + " What you look for may be further down the page: scroll down.";
         return ActAsync(call, done, cancellationToken, async (pass, token) =>
         {
-            var before = _selected;
-            _selected = null;
             await HandsOffAsync("nothing was clicked", token);
             await NotForGoodAsync("nothing was clicked", null, token);
             var (px, py) = await PlaceAsync(target, box, it => clicked = it, token);
@@ -195,7 +197,7 @@ public sealed partial class Operator(
                 await NotForGoodAsync("nothing was clicked", clicked?.Control.Name ?? target, token);
             _touched = clicked?.Control.Area ?? Boxed(box);
             // One click has selected it already, so whoever clicks it once more wants it open.
-            if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == before)
+            if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == _selectedBefore)
                 (count, done) = (2, "Double-clicked.");
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
@@ -753,6 +755,8 @@ public sealed partial class Operator(
     public Task<ToolOutcome> PressAsync(CallMeta call, string keys, string? window, CancellationToken cancellationToken)
     {
         var (selects, copies) = (false, false);
+        if (keys.Trim().Trim('{', '}').Equals("ctrl+v", StringComparison.OrdinalIgnoreCase))
+            window = ButTheChosen(window);
         return ActAsync(call, $"Pressed {keys}.", cancellationToken, async (pass, token) =>
         {
             var chord = Chord(keys);
@@ -781,8 +785,8 @@ public sealed partial class Operator(
             copies = chord is ["ctrl", "c" or "x" or "insert"];
             if (chord is ["ctrl", "v"] or ["ctrl", "shift", "v"] && _newest is { } newest)
             {
-                await PasteAsync(pass, newest, chord, token);
-                _went = $"That pasted {newest.Number} of your clipboard.";
+                var opened = await PasteAsync(pass, newest, chord, token);
+                _went = $"{opened}That pasted {newest.Number} of your clipboard.";
                 return;
             }
 
@@ -824,6 +828,9 @@ public sealed partial class Operator(
     internal static IReadOnlyList<string> Chord(string keys)
     {
         var text = keys.Trim().ToLowerInvariant();
+        // {Ctrl+V}, as a whole.
+        if (text.Length > 3 && text[0] == '{' && text[^1] == '}' && text.IndexOf('}') == text.Length - 1)
+            text = text[1..^1];
         var plus = text == "+" || text.EndsWith("++", StringComparison.Ordinal);
         var parts = (plus ? text[..^1] : text).Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(KeyName).ToList();
         if (plus)
@@ -869,6 +876,8 @@ public sealed partial class Operator(
             w => ComputerState.Plain(ComputerState.TitleAmong(w, windows)).Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => ComputerState.Plain(w.Title).Equals(wanted, StringComparison.OrdinalIgnoreCase),
             w => w.Program.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+            // As it is told, with the program behind it, and with its quotes or without.
+            w => Named(w, windows).Replace("'", "", StringComparison.Ordinal).Equals(wanted.Replace("'", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase),
             w => wanted.Length > 0 && ComputerState.Plain(w.Title).Contains(wanted, StringComparison.OrdinalIgnoreCase),
         ];
         foreach (var way in ways)
@@ -1287,10 +1296,14 @@ public sealed partial class Operator(
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)
+            {
                 Choices();
+                _told.Clear();
+            }
+
             if (_turn != call.TurnId)
-                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared, _captured, _cut, _newest, _persons, _where)
-                    = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false, null, null, false);
+                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared, _captured, _cut, _newest, _persons, _where, _beside, _pasted)
+                    = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false, null, null, false, false, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -1342,6 +1355,7 @@ public sealed partial class Operator(
             _didNothing = null;
             (_left, _touched, _little) = (_touched, default, false);
             (_scrolled, _scrolledBefore) = (null, _scrolled);
+            (_selected, _selectedBefore) = (null, _selected);
             if (!types)
                 (_clicked, _typed) = (null, null);
             _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
@@ -1413,7 +1427,7 @@ public sealed partial class Operator(
             return null;
         Allowed(target);
         await BringAsync(pass, target, token);
-        (_moving, _before, _selected) = (null, null, null);
+        (_moving, _before, _selectedBefore) = (null, null, null);
         await SettleAsync(token);
         var (names, _) = await SaidAsync(page: false, token);
         var (area, window) = Showing(null);
@@ -1658,8 +1672,12 @@ public sealed partial class Operator(
         before = came?.Invoke(names) ?? before;
         if (Since() is { Length: > 0 } changes)
             before = before is null ? changes : $"{before} {changes}";
+        if (window is not null)
+            before = Waits(window) is { } waits ? $"{before}{(before is null ? "" : " ")}{waits}" : before;
         var forGood = monitor is null && window is not null && await Task.Run(() => desktop.AsksToDeleteForGood(window), cancellationToken);
-        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List(Board is null ? "" : WholePage) + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "")).WithPicture(picture, "image/png");
+        // Once a turn for each kind of window, as it is first shown. The notes speak of the assistant's clipboard, so they are for where it has one.
+        var howTo = Board is not null && window is not null && names.Behind is null && HowTo.For(window, names) is { } note && _told.Add(note) ? HowTo.Told(note) : "";
+        return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List(Board is null ? "" : WholePage) + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "") + howTo).WithPicture(picture, "image/png");
     }
 
     // The instructions say it too, and a small model that reads them pages earlier accepts all the same.

@@ -268,6 +268,54 @@ public class ClipboardTests
     }
 
     [Fact]
+    public async Task A_file_pasted_where_it_is_already_is_said_once()
+    {
+        using var bench = new Bench();
+        bench.Desktop.Put("Trip", "explorer", type: "CabinetWClass");
+        bench.Desktop.Put("Documents", "explorer", type: "CabinetWClass");
+        bench.Desktop.OnInput = what => { if (what == "c down") bench.Desktop.Board.Copy(new ClipboardContent { Files = [bench.Saved], Program = "explorer" }); };
+        Directory.CreateDirectory(bench.Saved);
+        var call = bench.Ask();
+        await Press(bench, call, "Ctrl+C");
+
+        (await Press(bench, call, "Ctrl+V")).Content.Should().Contain("This is the folder 'Documents'").And.Contain("open the other folder with open_item");
+        bench.Desktop.Board.Pasted.Should().BeEmpty();
+        (await Press(bench, call, "Ctrl+V")).Content.Should().Contain("That pasted 1");
+
+        call = bench.Ask("t2");
+        await Press(bench, call, "Ctrl+C");
+        (await bench.Hands.SwitchAsync(call, "Trip (explorer)", default)).Content.Should().Contain("copied and not pasted yet: press Ctrl+V to put it into the folder 'Trip'.");
+        (await Press(bench, call, "Ctrl+V")).Content.Should().Contain("That pasted 1").And.NotContain("not pasted yet");
+    }
+
+    [Theory]
+    [InlineData("Ctrl+V", null)]
+    [InlineData("{Ctrl+V}", "Trip")]
+    public async Task A_folder_that_was_clicked_is_opened_for_what_is_pasted(string keys, string? into)
+    {
+        using var bench = new Bench();
+        var trip = Path.Combine(bench.Saved, "Trip");
+        Directory.CreateDirectory(trip);
+        var file = Path.Combine(bench.Saved, "tickets.txt");
+        File.WriteAllText(file, "two");
+        var window = bench.Desktop.Put("Documents", "explorer", type: "CabinetWClass");
+        bench.Desktop.Says[window.Id] = [new("Trip", ControlKind.Item, new Area(120, 140, 200, 20), Selected: true, Opens: true)];
+        bench.Desktop.OnInput = what =>
+        {
+            if (what == "x down") bench.Desktop.Board.Copy(new ClipboardContent { Files = [file], Cut = true, Program = "explorer" });
+            if (what == "enter down") bench.Desktop.Put("Trip", "explorer", type: "CabinetWClass");
+        };
+        var call = await bench.LookedAsync();
+        await Press(bench, call, "Ctrl+X");
+        bench.Reads();
+        await bench.Hands.ClickAsync(call, "Trip", null, MouseButton.Left, 1, "Clicked.", null, default);
+        bench.Reads();
+
+        (await bench.Hands.PressAsync(call, keys, into, default)).Content.Should().Contain("Opened the folder 'Trip'. That pasted 1 of your clipboard.");
+        bench.Desktop.Board.Pasted.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task What_the_person_copies_meanwhile_is_not_taken_from_them()
     {
         using var bench = With();

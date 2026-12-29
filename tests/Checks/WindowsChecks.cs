@@ -617,6 +617,90 @@ internal static class WindowsChecks
             b.Say((await PowerShell("Get-Clipboard -Raw")).Trim() == "of the person", "the person's clipboard is theirs again");
         });
 
+        // Every line of Notes/, done as it says.
+        await b.Check("notes", async () =>
+        {
+            var call = b.Ask();
+            var home = Directory.CreateDirectory(Path.Combine(b.Folder, "home")).FullName;
+            File.WriteAllText(Path.Combine(home, "tickets.txt"), "two");
+            File.WriteAllText(Path.Combine(home, "map.txt"), "north");
+            Task<ToolOutcome> Press(string keys) => b.See(keys.Replace('+', '-').ToLowerInvariant(), b.Hands.PressAsync(call, keys, null, default));
+            Task<ToolOutcome> Type(string text, string? below = null) => b.See("type", b.Hands.TypeAsync(call, text, null, below, null, default));
+            Task<ToolOutcome> Choose(string name) => b.See("choose", b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default));
+            async Task<bool> Becomes(Func<bool> so) { for (var i = 0; i < 30 && !so(); i++) await Task.Delay(100); return so(); }
+            string In(params string[] parts) => Path.Combine([home, .. parts]);
+
+            var opened = await b.See("home", b.Hands.OpenPathAsync(call, home, default));
+            b.Say(opened.Content.Contains("To move a file into another folder"), "File Explorer brings its note");
+            await Press("Ctrl+Shift+N");
+            await Type("Trip");
+            await Press("Enter");
+            b.Say(await Becomes(() => Directory.Exists(In("Trip"))), "a new folder is made");
+            await Choose("tickets");
+            await Press("Ctrl+X");
+            b.Say((await b.See("trip", b.Hands.OpenPathAsync(call, In("Trip"), default))).Content.Contains("is cut and not pasted yet"), "what waits to be pasted is said");
+            await Press("Ctrl+V");
+            b.Say(await Becomes(() => File.Exists(In("Trip", "tickets.txt")) && !File.Exists(In("tickets.txt"))), "a file is moved");
+            await b.See("home-again", b.Hands.OpenPathAsync(call, home, default));
+            await Choose("map");
+            await Press("Ctrl+C");
+            b.Say((await Press("Ctrl+V")).Content.Contains("nothing was pasted") && Directory.GetFiles(home, "map*").Length == 1, "a file is not pasted beside itself");
+            await Choose("Trip");
+            b.Say((await Press("Ctrl+V")).Content.Contains("Opened the folder 'Trip'."), "a folder that is chosen is opened for it");
+            b.Say(await Becomes(() => File.Exists(In("Trip", "map.txt"))) && File.Exists(In("map.txt")), "a file is copied");
+            await Choose("map");
+            await Press("F2");
+            await Type("plan");
+            await Press("Enter");
+            b.Say(await Becomes(() => Directory.GetFiles(In("Trip"), "plan*").Length == 1), "a file is renamed");
+            await Press("Ctrl+Z");
+            b.Say(await Becomes(() => File.Exists(In("Trip", "map.txt"))), "and Ctrl+Z undoes it");
+
+            await b.See("notepad", b.Hands.OpenAsync(call, "Notepad", default));
+            await Type("one\ntwo\nthree");
+            string Held() => (b.Desktop.Controls(b.Desktop.Focused()!).First(c => c.Focused).Value ?? "").ReplaceLineEndings("\n");
+            await Press("Ctrl+Home");
+            await Press("End");
+            await Type("!");
+            b.Say(Held() == "one!\ntwo\nthree", "End is the end of the line");
+            await Press("Ctrl+End");
+            await Type("!");
+            b.Say(Held() == "one!\ntwo\nthree!", "Ctrl+End is the end of the document");
+            await Press("Ctrl+Home");
+            await Type("four", "the last line");
+            b.Say(Held() == "one!\ntwo\nthree!\nfour", "a line goes to the end");
+            await Press("Ctrl+A");
+            await Type("new");
+            b.Say(Held() == "new", "the whole text is replaced");
+            await Press("Ctrl+Z");
+            b.Say(Held() != "new", "and Ctrl+Z undoes it");
+
+            foreach (var (browser, program) in Browsers)
+            {
+                foreach (var name in (string[])["First", "Second"])
+                    File.WriteAllText(In(name + ".html"), $"<!doctype html><meta charset=utf-8><title>{name}</title><h1>{name} page</h1><a href=Second.html>Go on</a>");
+                await Browse(b, program, In("First.html"), "First", "Go on");
+                bool Shows(string title) => b.Desktop.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) == true;
+                b.Say((await b.See(browser, b.Hands.LookAsync(call, default))).Content.Contains("To take the whole text of a web page"), $"{browser} brings its note");
+                b.Say((await Press("Ctrl+A")).Content.Contains("First page"), $"{browser}: the whole text is taken");
+                await Choose("Go on");
+                await Becomes(() => Shows("Second"));
+                await Press("Alt+Left");
+                b.Say(await Becomes(() => Shows("First")), $"{browser}: Alt+Left goes back");
+                await Press("Ctrl+T");
+                await Type(new Uri(In("Second.html")).AbsoluteUri);
+                await Press("Enter");
+                await Becomes(() => Shows("Second"));
+                await Press("Ctrl+W");
+                b.Say(await Becomes(() => Shows("First")), $"{browser}: Ctrl+W closes the tab in front");
+                await Press("Ctrl+Shift+T");
+                b.Say(await Becomes(() => Shows("Second")), $"{browser}: Ctrl+Shift+T opens it again");
+                await b.See("close", b.Hands.CloseAsync(b.Ask(), null, default));
+            }
+
+            await PowerShell("Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue");
+        });
+
         await b.Check("scrolling", async () =>
         {
             await PowerShell("Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force");

@@ -126,6 +126,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
   round it, the rest of the monitor darker and a red dot on the bubble show the person what is taken, and are in no capture.
 - **It has a clipboard of its own**, on Windows. The last ten things it selected, copied or captured go in by themselves, a document it opened by its path too, and are there after a restart. They are listed beside each message, and `paste` puts one of them, a file by its path or what the person copied themselves where the cursor is, into a field or below a line. Of the person's clipboard the list says only what sort of thing it holds. The person's clipboard is borrowed for it and given back.
   `Ctrl+C` leaves what it copied on the person's, unless it is pasted in the same request. `Ctrl+V`, or a program's own button to paste, gives the newest thing of the request, and else what the person copied.
+- **It is told how common things are done in the window it works in**, on Windows: a short note for file managers, browsers and text documents (`src/Desktop/Notes`), once in a request for each kind. An editor nobody named is known by the large field it is made of.
 - **It waits for a web page that is loading**, as the browser says it is, for five seconds at most. A page that never ends loading is waited for once.
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.

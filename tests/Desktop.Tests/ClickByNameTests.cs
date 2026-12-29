@@ -146,6 +146,20 @@ public class ClickByNameTests
     }
 
     [Fact]
+    public async Task A_click_after_something_else_was_done_only_selects_again()
+    {
+        using var bench = new Bench();
+        Folder(bench);
+        var call = await bench.LookedAsync();
+
+        await Click(bench, call, "Documents");
+        bench.Reads();
+        await bench.Hands.PressAsync(call, "Ctrl+C", null, default);
+        bench.Reads();
+        (await Click(bench, call, "Documents")).Content.Should().StartWith("Clicked 'Documents'.");
+    }
+
+    [Fact]
     public async Task Clicking_once_more_what_a_click_selected_opens_it()
     {
         using var bench = new Bench();

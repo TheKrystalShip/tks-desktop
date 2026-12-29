@@ -1,0 +1,5 @@
+- To add a line at the end of a document: call type_text with the text of the line, and set below to "the last line".
+- To move the cursor to the end of a document: press Ctrl+End.
+- To move the cursor to the end of the line it is in: press End.
+- To replace all the text of a document: press Ctrl+A to select all of it, then call type_text with the new text.
+- To undo the last change in a document: press Ctrl+Z.

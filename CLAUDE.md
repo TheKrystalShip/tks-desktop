@@ -57,6 +57,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
 - `src/Desktop/Captures`: what is captured for the person: which area a box means (`CaptureArea`), the recording's pace (`Clip`), the GIF, the outline's measures and times (`Outline`, drawn by `Windows/OutlineWindows.cs`) and the agent's link to the app (`CaptureLink`), which has the red dot and the still. `Tools/Operator.Capture.cs` is the tool. On Windows `ScreenCopy` takes
   the pictures from the graphics card and `VideoFile` writes the MP4. How it looks is sheet 64 of the canvas `9fnzKMUVRt1yTggvpfRXGK`.
+- `src/Desktop/Notes`: how common things are done, a document for each kind of window. `Tools/HowTo.cs` says which belongs to a window, and `Operator.LookAsync` gives it once a turn.
 - `src/Desktop/Clipboards`: the assistant's clipboard (`ClipboardHistory`, kept on the disk) and what is asked of the system's (`IClipboard`, which is `Windows/SystemClipboard.cs`). `Tools/Operator.Clipboard.cs` is what goes in and how it is pasted.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.
