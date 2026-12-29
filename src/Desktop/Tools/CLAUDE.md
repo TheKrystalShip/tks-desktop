@@ -6,6 +6,7 @@
   `Instructions.cs`, search `tools/trial/RESULTS.md` for "Not kept". How such a change is decided:
   `../kgsm-docs/systems/assistant/working-with-the-model.md`.
 - **Plain words, and few** (owner). A sentence says one thing, in the words a person would use. What a tool does and when to take it stands in its description, and `Words` holds what several say of the same argument.
+- **Each instruction is read cold** (owner): it stands on its own, as if it were the only one the model gets, and names what it is about and every step. Never "the same with", or "it" for something of another line.
 - **What the model needs to decide stands where it decides:** in the answer, beside the dialog, on the page's own line. The instructions alone are followed least. `CookiesRefused` stands beside a page's dialog although
   `Instructions.Text` has the rule in short: with the rule there alone, the model accepted the cookies in every attempt of the trial.
 - **`tests/Checks` asserts the words of answers too,** and `dotnet test` only compiles it. After you reword an answer, or a
