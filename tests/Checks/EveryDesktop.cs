@@ -35,8 +35,15 @@ internal static class EveryDesktop
 {
     public static async Task RunAsync(Bench b, Machine on)
     {
-        await on.CloseAll();
-        await Task.Delay(500);
+        // A program that was ended has its window for a moment still, and the next check would find it in front.
+        async Task Clear()
+        {
+            await on.CloseAll();
+            for (var i = 0; i < 50 && b.Desktop.Windows.All().Any(w => w.Program == on.EditorIs || w.Program == on.FilesIs || w.Program == on.TerminalIs); i++)
+                await Task.Delay(100);
+        }
+
+        await Clear();
 
         await b.Check("the screen", async () =>
         {
@@ -70,7 +77,7 @@ internal static class EveryDesktop
             await b.See("escape", b.Hands.PressAsync(call, "Escape", null, default));
             b.Say(!(await b.See("escape-again", b.Hands.PressAsync(call, "Escape", null, default))).Terminate, "the agent's own Escapes do not pull the stop");
         });
-        await on.CloseAll();
+        await Clear();
 
         await b.Check("closing", async () =>
         {
@@ -97,7 +104,7 @@ internal static class EveryDesktop
             b.Say(Ends(said) && pages > 3, $"a text is read to its end in {pages} pages, which is said: {said}");
             await b.See("text-up", b.Hands.ScrollAsync(call, "up", null, default));
         });
-        await on.CloseAll();
+        await Clear();
 
         await b.Check("page", async () =>
         {
@@ -161,14 +168,14 @@ internal static class EveryDesktop
             b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Windows.Focused()})");
             b.Say((await b.Hands.OpenAsync(call, on.Terminal, default)).Content.Contains("is a terminal"), "and is not opened");
         });
-        await on.CloseAll();
+        await Clear();
 
         await on.More(b);
 
         await b.HeldAsync();
         await b.BubbleAsync();
         await b.StopAsync(call => b.See("open-editor", b.Hands.OpenAsync(call, on.Editor, default)));
-        await on.CloseAll();
+        await Clear();
     }
 
     private static bool Ends(string said) => said.Contains("nothing further") || said.Contains("Nothing scrolls");

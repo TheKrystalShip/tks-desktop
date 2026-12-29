@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.1
+
+- **On Linux a click on a file or a folder says that it only selected it,** in file managers and in the dialogs to open or save, as on Windows. A click that did open something is no longer said to have selected it, on either.
+- **The lines of a web page's lists are told once,** where Firefox told each link a second time with the list's mark before it. With the noise the assistant accepted cookies that it refuses without.
+- **A field takes the name of the label beside it** on Linux.
+
 ## 0.38.0
 
 - **On Linux the assistant knows what stands in a window by name,** as on Windows: buttons, menus, fields with what they hold, the dialog in front, whether a page goes on below, and the text that is selected. It clicks and writes by name, and works from the picture where a program says nothing, as some file managers do of their files. A program that was open before the assistant started may stay silent until it is opened again.

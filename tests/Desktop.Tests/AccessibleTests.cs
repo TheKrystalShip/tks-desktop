@@ -91,6 +91,15 @@ public sealed class AccessibleTests
             .Controls(folder: false).Select(c => c.Dialog).Should().Equal("Cookies?", null);
 
     [Fact]
+    public void What_a_dialog_lists_of_files_opens_and_the_places_beside_it_do_not() =>
+        Window(Thing(Role.FileChooser, "Save", Somewhere, Seen, Thing(Role.ListItem, "Home", Somewhere), Thing(Role.TableCell, "Documents", Somewhere)))
+            .Controls(folder: false).Select(c => c.Opens).Should().Equal(false, true);
+
+    [Fact]
+    public void The_mark_before_a_line_of_a_list_is_no_part_of_its_name() =>
+        Window(Thing(Role.ListItem, "• Tide table", Somewhere)).Controls(folder: false).Should().ContainSingle().Which.Name.Should().Be("Tide table");
+
+    [Fact]
     public void An_open_menu_covers_its_things_and_a_closed_one_is_a_name_in_the_bar()
     {
         var (open, pdf) = (new Area(100, 140, 200, 30), new Area(100, 170, 200, 30));

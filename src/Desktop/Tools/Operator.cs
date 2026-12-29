@@ -183,6 +183,7 @@ public sealed partial class Operator(
     public Task<ToolOutcome> ClickAsync(CallMeta call, string target, int[]? box, MouseButton button, int count, string done, string? window, CancellationToken cancellationToken)
     {
         OnScreen.Thing? clicked = null;
+        string? title = null;
         // Where nothing has a name, nobody can say that a thing is chosen: a file that is selected looks to a small model like one that is open.
         var hint = (_view?.Names is { IsEmpty: true } && count == 1 && button == MouseButton.Left
                 ? $" If '{target}' is a file or a folder, it is selected and not open: open_item opens it."
@@ -199,6 +200,7 @@ public sealed partial class Operator(
             // One click has selected it already, so whoever clicks it once more wants it open.
             if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == _selectedBefore)
                 (count, done) = (2, "Double-clicked.");
+            title = desktop.Windows.Focused()?.Title;
             pass.Do(() => desktop.Hands.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
             // A line of a menu, or a button, may be the one that copies or the one that pastes.
@@ -228,10 +230,10 @@ public sealed partial class Operator(
             now =>
             {
                 if (clicked is null)
-                    return now.IsEmpty && count == 1 && button == MouseButton.Left && _little ? "Clicked once. One click only selects a file or a folder: open_item opens it." : null;
+                    return (now.IsEmpty || desktop.Windows.Focused()?.Sort == WindowSort.Folder) && count == 1 && button == MouseButton.Left && _little ? "Clicked once. One click only selects a file or a folder: open_item opens it." : null;
                 if (count == 1 && button == MouseButton.Left && now.Again(clicked)?.Control is { Kind: ControlKind.Item, Selected: true, Opens: true })
                     _selected = clicked.Called;
-                return Came(clicked, now, count, done);
+                return Came(clicked, now, count, done, opened: desktop.Windows.Focused()?.Title != title);
             }, window: window);
     }
 
@@ -296,14 +298,14 @@ public sealed partial class Operator(
         return (area.X + across, area.Y + area.Height / 2);
     }
 
-    // What a click did, as the thing itself says afterwards.
-    private static string Came(OnScreen.Thing clicked, OnScreen now, int count, string done)
+    // What a click did, as the thing itself says afterwards. A window with another title than before shows something else: what was clicked did open.
+    private static string Came(OnScreen.Thing clicked, OnScreen now, int count, string done, bool opened)
     {
         var verb = $"{done.TrimEnd('.')} '{clicked.Called}'.";
         return now.Again(clicked)?.Control switch
         {
             { On: { } on } => $"{verb} It is {(on ? "on" : "off")} now.",
-            { Kind: ControlKind.Item, Selected: true, Opens: true } when count == 1 => $"{verb} It is selected, and not opened: one click only selects it.",
+            { Kind: ControlKind.Item, Selected: true, Opens: true } when count == 1 && !opened => $"{verb} It is selected, and not opened: one click only selects it.",
             { Selected: true } => $"{verb} It is selected now.",
             { Kind: ControlKind.Field or ControlKind.Choice, Focused: true } => $"{verb} It has the cursor.",
             _ => verb,

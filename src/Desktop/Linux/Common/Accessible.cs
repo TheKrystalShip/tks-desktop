@@ -24,6 +24,9 @@ internal enum States : ulong
 /// <param name="Area">Where it stands on the desktop; empty when it does not say.</param>
 internal sealed record Accessible(Role Role, States States, string Name, Area Area)
 {
+    /// <summary>What it is called; for a field without a name of its own, what the label beside it says.</summary>
+    public string Name { get; set; } = Name;
+
     /// <summary>What a field holds; null for what holds nothing, or was not asked.</summary>
     public string? Value { get; set; }
 
@@ -39,13 +42,15 @@ internal sealed record Accessible(Role Role, States States, string Name, Area Ar
     {
         var found = new List<ControlInfo>();
         foreach (var thing in Within)
-            thing.Tell(found, new Around(Area, null, null, null, folder));
+            thing.Tell(found, new Around(Area, null, null, null, folder, Role == Role.FileChooser));
         return found;
     }
 
     /// <param name="Room">The area of the nearest thing around it that says its own.</param>
     /// <param name="Cut">What shows of the part that scrolls and that it stands in.</param>
-    private readonly record struct Around(Area Room, Area? Cut, string? Dialog, MenuInfo? Menu, bool Folder);
+    /// <param name="Folder">Whether its window shows a folder.</param>
+    /// <param name="Files">Whether it stands in a dialog that lists files, beside places that a click goes to at once.</param>
+    private readonly record struct Around(Area Room, Area? Cut, string? Dialog, MenuInfo? Menu, bool Folder, bool Files);
 
     private void Tell(List<ControlInfo> found, Around around)
     {
@@ -59,22 +64,25 @@ internal sealed record Accessible(Role Role, States States, string Name, Area Ar
         {
             var on = Is(States.Checked | States.Pressed);
             found.Add(new ControlInfo(
-                Name, kind, area, Is(States.Enabled | States.Sensitive), Is(States.Focused), Is(States.Selected) || (Role is Role.RadioButton && on),
+                Role == Role.ListItem ? Name.TrimStart(Bullets) : Name, kind, area, Is(States.Enabled | States.Sensitive), Is(States.Focused), Is(States.Selected) || (Role is Role.RadioButton && on),
                 kind == ControlKind.Check || (on && Role == Role.ToggleButton) ? on : null, Role == Role.Password ? null : Value,
-                Opens: around.Folder && kind == ControlKind.Item, around.Dialog, Busy: IsPage && Is(States.Busy), GoesOn: IsPage && Within.Any(t => t.Area.Bottom > area.Bottom + Hair), around.Menu));
+                Opens: kind == ControlKind.Item && (around.Folder || (around.Files && Role is Role.TableCell or Role.Icon)), around.Dialog, Busy: IsPage && Is(States.Busy), GoesOn: IsPage && Within.Any(t => t.Area.Bottom > area.Bottom + Hair), around.Menu));
         }
 
         var inner = around with { Room = Area.IsEmpty ? around.Room : Area };
         if (Role is Role.ScrollPane or Role.Viewport || IsPage)
             inner = inner with { Cut = area };
         if (around.Dialog is null && (Role is Role.Dialog or Role.Alert or Role.FileChooser || (Is(States.Modal) && Role is not (Role.Frame or Role.Window))))
-            inner = inner with { Dialog = Name };
+            inner = inner with { Dialog = Name, Files = around.Files || Role == Role.FileChooser };
         // A menu that is open has things in it that show. It stands over whatever it was opened from.
         if (Role is Role.Menu or Role.PopupMenu && Within.Where(t => t.Is(States.Showing) && InMenus.Contains(t.Role)).ToList() is { Count: > 0 } open)
             inner = inner with { Menu = new MenuInfo(open.Aggregate(default(Area), (all, t) => all.Around(t.Area)), Apart: true), Cut = null };
         foreach (var thing in Within)
             thing.Tell(found, inner);
     }
+
+    // What a page draws before the lines of a list, and a browser takes for a part of them.
+    private static readonly char[] Bullets = ['•', '◦', '▪', '‣', ' '];
 
     // A page that is scrolled to its end may stop a hair before it.
     private const int Hair = 8;

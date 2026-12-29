@@ -146,6 +146,23 @@ public class ClickByNameTests
     }
 
     [Fact]
+    public async Task One_click_that_did_open_the_folder_is_not_said_to_have_selected_it_only()
+    {
+        using var bench = new Bench();
+        var (window, _) = Folder(bench);
+        var selects = bench.Desktop.OnInput!;
+        bench.Desktop.OnInput = what =>
+        {
+            selects(what);
+            if (!what.StartsWith("click", StringComparison.Ordinal)) return;
+            bench.Desktop.Open[0] = window with { Title = "Documents" };
+            bench.Desktop.Focus(bench.Desktop.Open[0]);
+        };
+
+        (await Click(bench, await bench.LookedAsync(), "Documents")).Content.Should().StartWith("Clicked 'Documents'. It is selected now.");
+    }
+
+    [Fact]
     public async Task A_click_after_something_else_was_done_only_selects_again()
     {
         using var bench = new Bench();

@@ -188,7 +188,13 @@ internal sealed class AtSpiNames : INames, IDisposable
         }
 
         if (values)
-            await Task.WhenAll(fields.Select(async f => f.Thing.Value = await HeldAsync(bus, f.Place, f.Thing.Role).ConfigureAwait(false))).ConfigureAwait(false);
+            await Task.WhenAll(fields.Select(async f =>
+            {
+                var label = f.Thing.Name.Length > 0 ? null : LabelAsync(bus, f.Place);
+                f.Thing.Value = await HeldAsync(bus, f.Place, f.Thing.Role).ConfigureAwait(false);
+                if (label is not null)
+                    f.Thing.Name = await label.ConfigureAwait(false);
+            })).ConfigureAwait(false);
         return root;
     }
 
@@ -228,6 +234,34 @@ internal sealed class AtSpiNames : INames, IDisposable
 
             return places;
         }), []);
+
+    // The words of the label that stands for a thing; empty when none does.
+    private static async Task<string> LabelAsync(Bus bus, Place at)
+    {
+        const uint labelledBy = 2;
+        var label = await Bus.Or(bus.AskAsync(at.Of, at.Path, Face, "GetRelationSet", static (m, _) =>
+        {
+            var reader = m.GetBodyReader();
+            Place? found = null;
+            var end = reader.ReadArrayStart(DBusType.Struct);
+            while (reader.HasNext(end))
+            {
+                reader.AlignStruct();
+                var kind = reader.ReadUInt32();
+                var targets = reader.ReadArrayStart(DBusType.Struct);
+                while (reader.HasNext(targets))
+                {
+                    reader.AlignStruct();
+                    var target = new Place(reader.ReadString(), reader.ReadObjectPathAsString());
+                    if (kind == labelledBy)
+                        found ??= target;
+                }
+            }
+
+            return found;
+        }), null).ConfigureAwait(false);
+        return label is { } it && await Bus.Or(bus.PropertyAsync(it.Of, it.Path, Face, "Name"), default).ConfigureAwait(false) is { Type: VariantValueType.String } said ? said.GetString().TrimEnd(':', ' ') : "";
+    }
 
     private static async Task<int> Number(Bus bus, Place at, string property) =>
         await Bus.Or(bus.PropertyAsync(at.Of, at.Path, "org.a11y.atspi.Text", property), default).ConfigureAwait(false) is { Type: VariantValueType.Int32 } number ? number.GetInt32() : -1;

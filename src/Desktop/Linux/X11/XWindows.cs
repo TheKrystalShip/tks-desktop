@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.Linux.Common;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Linux.X11;
@@ -45,7 +46,7 @@ internal sealed unsafe class XWindows(XEyes eyes) : IWindows
         var program = ProgramOf(type.LastOrDefault() ?? "");
         return new WindowInfo(window, title, program, type.FirstOrDefault() ?? "", area, Minimized: !shown, Shell: bar)
         {
-            Sort = Sorts.Of(program), Process = (uint)eyes.Properties.Numbers(window, "_NET_WM_PID").FirstOrDefault(), Inside = inside,
+            Sort = FileManagers.SortOf(program), Process = (uint)eyes.Properties.Numbers(window, "_NET_WM_PID").FirstOrDefault(), Inside = inside,
         };
     }
 
