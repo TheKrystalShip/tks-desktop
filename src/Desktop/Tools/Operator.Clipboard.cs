@@ -123,7 +123,8 @@ public sealed partial class Operator
                 await Task.Delay(ReadsOnWithin, clock, token);
             }
 
-            await Console.Error.WriteLineAsync($"Pastes {entry.Number}, a {entry.Called}, in {to.Program}: read {offer.Reads} times.");
+            if (offer.Reads > 0 || within == TakesWithin)
+                await Console.Error.WriteLineAsync($"Pastes {entry.Number}, a {entry.Called}, in {to.Program}: read {offer.Reads} times.");
             return offer.Reads > 0;
         }
         finally

@@ -199,11 +199,15 @@ public sealed partial class Operator(
                 (count, done) = (2, "Double-clicked.");
             pass.Do(() => desktop.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
-            // The line of a menu may be the one that copies, or the one that pastes.
-            if (Board is not null && _menu is not null && button == MouseButton.Left)
+            // A line of a menu, or a button, may be the one that copies or the one that pastes.
+            var works = Board is not null && button == MouseButton.Left && (_menu is not null || clicked?.Control.Kind is ControlKind.Button or ControlKind.Menu);
+            if (works && _menu is not null)
                 await KeepPersonsAsync(token);
-            if (_persons is not null && _menu is not null && _newest is { } newest && desktop.Focused() is { Shell: false } into)
-                await LentAsync(newest, into, MayTakeWithin, () => { Click(); return Task.CompletedTask; }, token);
+            if (works && _newest is { } newest && desktop.Focused() is { Shell: false } into)
+            {
+                if (await LentAsync(newest, into, MayTakeWithin, () => { Click(); return Task.CompletedTask; }, token))
+                    _went = $"That pasted {newest.Number} of your clipboard, the {newest.Called}.";
+            }
             else
                 Click();
             _clicked = new Clicked(desktop.Focused()?.Id, target);

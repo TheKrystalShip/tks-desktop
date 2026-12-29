@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1
+
+- **The assistant's instructions and the descriptions of its tools are in plain words, and shorter:** the instructions by a third.
+- **A program's own Paste button pastes what the assistant put in its clipboard in the same request,** where it pasted the person's.
+- **The local model is no longer offered a second assistant** (`subagent`): there is one model and one screen.
+
 ## 0.36.0
 
 - **The assistant has a clipboard of its own,** on Windows. The last ten things it selected, copied or captured go in by themselves: texts, pictures and videos, and files that it copied or opened by their path. A new tool, `paste`, puts one of them into a field, below a line of a document, into a chat or a folder. It takes a file by its path too, and what the person copied themselves. So "record this and send it to Jake" ends in the chat, and a page goes into a letter whole.

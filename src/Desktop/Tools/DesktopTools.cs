@@ -9,18 +9,30 @@ using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Tools;
 
+/// <summary>What several tools say of the same argument.</summary>
+internal static class Words
+{
+    public const string Window = "The window to use: its title, a part of it, or its program's name. It comes to the front by itself. Leave it out for the one in front.";
+    public const string Box = "Only for what is not in the list: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.";
+}
+
 public sealed record LookAtMonitorArgs([property: Description("The monitor's number, 1 for the main one.")] int Monitor);
 
-public sealed record LookArgs([property: Description("The window to look at, by its title, a part of it or its program's name: it is brought to the front. Leave it out for the one in front.")] string? Window = null);
+public sealed record LookArgs([property: Description(Words.Window)] string? Window = null);
 
-public sealed record OpenAppArgs([property: Description("The program's name as the computer's menu shows it.")] string Name);
+public sealed record OpenAppArgs([property: Description("The program's name.")] string Name);
 
 public sealed record OpenAddressArgs([property: Description("The web address.")] string Address);
 
 public sealed record PointArgs(
-    [property: Description("What to click, by its name in the on_screen list.")] string Target,
-    [property: JsonPropertyName("box_2d"), Description("Only for what the list does not name: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[]? Box = null,
-    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("What to click: its name in the on_screen list.")] string Target,
+    [property: JsonPropertyName("box_2d"), Description(Words.Box)] int[]? Box = null,
+    [property: Description(Words.Window)] string? Window = null);
+
+public sealed record OpenItemArgs(
+    [property: Description("The file or folder: its name in the on_screen list, or its full path.")] string Target,
+    [property: JsonPropertyName("box_2d"), Description(Words.Box)] int[]? Box = null,
+    [property: Description(Words.Window)] string? Window = null);
 
 public sealed record DragArgs(
     [property: Description("Where the drag starts across the newest picture, 0 to 1000.")] int FromX,
@@ -30,44 +42,44 @@ public sealed record DragArgs(
 
 public sealed record ScrollArgs(
     [property: Description("up or down.")] string Direction,
-    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description(Words.Window)] string? Window = null);
 
 public sealed record TypeArgs(
-    [property: Description("The text. A line break presses Enter.")] string Text,
-    [property: Description("The field to type in, by its name in the on_screen list. Leave it out to type where the cursor is.")] string? Field = null,
-    [property: Description("To add it as a new line: the words of the line it goes below, or \"the last line\" to add it at the end. Leave it out to type where the cursor is.")] string? Below = null,
-    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("The text to type. A line break presses Enter.")] string Text,
+    [property: Description("The field to type in: its name in the on_screen list. Leave it out to type at the cursor.")] string? Field = null,
+    [property: Description("To add a new line: the words of the line it goes below, or \"the last line\" for the end. Leave it out to type at the cursor.")] string? Below = null,
+    [property: Description(Words.Window)] string? Window = null);
 
 public sealed record KeysArgs(
-    [property: Description("One key, or a chord joined by +: Enter, Escape, Ctrl+S, Alt+Left.")] string Keys,
-    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("One key, or several joined by +: Enter, Escape, Ctrl+S, Alt+Left.")] string Keys,
+    [property: Description(Words.Window)] string? Window = null);
 
 public sealed record ArrangeArgs(
     [property: Description("Where it goes: " + Places.Names + ".")] string? Place = null,
     [property: Description("The monitor it goes to: left, right, other, main or its number. Leave it out to stay on the one it is on.")] string? Monitor = null,
-    [property: Description("The window, by its title, a part of it or its program's name. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("The window: its title, a part of it, or its program's name. Leave it out for the one in front.")] string? Window = null);
 
 public sealed record CloseArgs(
-    [property: Description("The window, by its title, a part of it or its program's name. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("The window: its title, a part of it, or its program's name. Leave it out for the one in front.")] string? Window = null);
 
 public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.")] int Seconds);
 
 public sealed record MediaArgs(
     [property: Description("play, pause, next or previous.")] string Action,
-    [property: Description("The program it plays in, only when several play and the person named one.")] string? Program = null);
+    [property: Description("The program it plays in. Only when several play and the person named one.")] string? Program = null);
 
 public sealed record CaptureArgs(
     [property: Description("How much: this, window, monitor or part. this is what the person looks at: a website without the browser's tabs and address bar, or the window of any other program. window is a whole window with all its bars. monitor is everything on it, every window and the bars. part is one thing in it, such as a picture, a chart or a table.")] string Area,
     [property: Description("picture, video or gif. gif only when the person asks for one.")] string Kind,
     [property: JsonPropertyName("box_2d"), Description("Only for a part: the box around it in the newest picture, [y1, x1, y2, x2], each from 0 to 1000.")] int[]? Box = null,
     [property: Description("How long a video or gif is, 1 to 30. Leave it out for 5, and for a picture.")] int? Seconds = null,
-    [property: Description("The window it is in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description(Words.Window)] string? Window = null);
 
 public sealed record PasteArgs(
-    [property: Description("The entry's number in <clipboard>, person for what the person copied themselves, or the whole path of a file.")] string Item,
-    [property: Description("The field to put it in, by its name in the on_screen list: it is clicked first. Leave it out to paste where the cursor is.")] string? Field = null,
-    [property: Description("To put it on a new line: the words of the line it goes below, or \"the last line\" to put it at the end. Leave it out to paste where the cursor is.")] string? Below = null,
-    [property: Description("The window to do it in, by its title, a part of it or its program's name: it is brought to the front first. Leave it out for the one in front.")] string? Window = null);
+    [property: Description("Its number in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
+    [property: Description("The field to paste into: its name in the on_screen list. Leave it out to paste at the cursor.")] string? Field = null,
+    [property: Description("To paste on a new line: the words of the line it goes below, or \"the last line\" for the end. Leave it out to paste at the cursor.")] string? Below = null,
+    [property: Description(Words.Window)] string? Window = null);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NoArguments))]
@@ -76,6 +88,7 @@ public sealed record PasteArgs(
 [JsonSerializable(typeof(OpenAppArgs))]
 [JsonSerializable(typeof(OpenAddressArgs))]
 [JsonSerializable(typeof(PointArgs))]
+[JsonSerializable(typeof(OpenItemArgs))]
 [JsonSerializable(typeof(DragArgs))]
 [JsonSerializable(typeof(ScrollArgs))]
 [JsonSerializable(typeof(TypeArgs))]
@@ -94,7 +107,7 @@ internal static class ToolContextExtensions
 }
 
 [AgentTool("look", ToolClass.Read, Parallel = false, Order = 1, Title = "Look at the screen")]
-[Description("Shows you the window in front, or an open one you name, which is brought to the front. Every action shows you the screen after it, so look only to begin.")]
+[Description("Shows you the window in front, or another open one that you name. Use it to begin: every action shows you the screen afterwards.")]
 internal sealed partial class LookTool : AgentTool<LookArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(LookArgs args, ToolContext context) =>
@@ -104,7 +117,7 @@ internal sealed partial class LookTool : AgentTool<LookArgs>
 }
 
 [AgentTool("look_at_monitor", ToolClass.Read, Parallel = false, Order = 2, Title = "Look at monitor {monitor}")]
-[Description("Shows you a whole monitor, with its bars and every window on it. Small text is easier to read in the window in front.")]
+[Description("Shows you a whole monitor and every window on it. Small text is easier to read with look.")]
 internal sealed partial class LookAtMonitorTool : AgentTool<LookAtMonitorArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(LookAtMonitorArgs args, ToolContext context) =>
@@ -123,7 +136,7 @@ internal sealed partial class WhatIsOpenTool : AgentTool<NoArguments>
 }
 
 [AgentTool("open_app", ToolClass.Write, Parallel = false, Replay = false, Order = 5, Title = "Open {name}")]
-[Description("Starts a program.")]
+[Description("Opens a program by its name, with no need to look for it on the screen.")]
 internal sealed partial class OpenAppTool : AgentTool<OpenAppArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(OpenAppArgs args, ToolContext context) =>
@@ -141,7 +154,7 @@ internal sealed partial class OpenAddressTool : AgentTool<OpenAddressArgs>
 }
 
 [AgentTool("click", ToolClass.Write, Parallel = false, Replay = false, Order = 7, Title = "Click {target}")]
-[Description("Clicks once: presses a button, follows a link, selects a file or puts the cursor in a field.")]
+[Description("Clicks a button, a link or a field. A file is only selected by it: open_item opens a file.")]
 internal sealed partial class ClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
@@ -149,17 +162,17 @@ internal sealed partial class ClickTool : AgentTool<PointArgs>
 }
 
 [AgentTool("open_item", ToolClass.Write, Parallel = false, Replay = false, Order = 8, Title = "Open {target}")]
-[Description("Opens a file or a folder: by its name on the screen, or by its whole path.")]
-internal sealed partial class OpenItemTool : AgentTool<PointArgs>
+[Description("Opens a file or a folder, by its name on the screen or by its full path.")]
+internal sealed partial class OpenItemTool : AgentTool<OpenItemArgs>
 {
-    protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
+    protected override async ValueTask<ToolOutcome> RunAsync(OpenItemArgs args, ToolContext context) =>
         await (Paths.Is(args.Target)
             ? context.Operator().OpenPathAsync(context.Call, args.Target, context.CancellationToken)
             : context.Operator().ClickAsync(context.Call, args.Target, args.Box, MouseButton.Left, 2, "Double-clicked.", args.Window, context.CancellationToken));
 }
 
 [AgentTool("right_click", ToolClass.Write, Parallel = false, Replay = false, Order = 9, Title = "Right-click {target}")]
-[Description("Clicks with the right button, which opens a menu.")]
+[Description("Clicks with the right button to open a menu.")]
 internal sealed partial class RightClickTool : AgentTool<PointArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(PointArgs args, ToolContext context) =>
@@ -167,7 +180,7 @@ internal sealed partial class RightClickTool : AgentTool<PointArgs>
 }
 
 [AgentTool("drag", ToolClass.Write, Parallel = false, Replay = false, Order = 10, Title = "Drag")]
-[Description("Takes hold of a thing and moves it to another place, such as a file onto a folder. It does not scroll: scroll does that.")]
+[Description("Drags from one point to another: moves a file onto a folder, or selects the text in between. To scroll, use scroll.")]
 internal sealed partial class DragTool : AgentTool<DragArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(DragArgs args, ToolContext context) =>
@@ -175,7 +188,7 @@ internal sealed partial class DragTool : AgentTool<DragArgs>
 }
 
 [AgentTool("scroll", ToolClass.Write, Parallel = false, Replay = false, Order = 11, Title = "Scroll {direction}")]
-[Description("Scrolls a window one page up or down, and shows you what comes next.")]
+[Description("Scrolls one page up or down and shows you what is there.")]
 internal sealed partial class ScrollTool : AgentTool<ScrollArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(ScrollArgs args, ToolContext context) =>
@@ -183,7 +196,7 @@ internal sealed partial class ScrollTool : AgentTool<ScrollArgs>
 }
 
 [AgentTool("type_text", ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 12, Title = "Type")]
-[Description("Types text into a field, or where the cursor is. In a document just opened that is before its first word. Set below to add a line at its end or below another.")]
+[Description("Types text into a field or at the cursor. In a document just opened the cursor is at the very start: to add a line at the end or under another line, set below.")]
 internal sealed partial class TypeTextTool : AgentTool<TypeArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(TypeArgs args, ToolContext context) =>
@@ -191,7 +204,7 @@ internal sealed partial class TypeTextTool : AgentTool<TypeArgs>
 }
 
 [AgentTool("press_keys", ToolClass.Write, Parallel = false, Replay = false, Order = 13, Title = "Press {keys}")]
-[Description("Presses a key or a chord.")]
+[Description("Presses a key or a keyboard shortcut.")]
 internal sealed partial class PressKeysTool : AgentTool<KeysArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(KeysArgs args, ToolContext context) =>
@@ -199,7 +212,7 @@ internal sealed partial class PressKeysTool : AgentTool<KeysArgs>
 }
 
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 14, Title = "Arrange a window")]
-[Description("Minimizes, maximizes or restores a window, puts it in a half or a quarter of the screen, or moves it to another monitor. It stays open.")]
+[Description("Minimizes, maximizes or restores a window, puts it in a half or a quarter of the screen, or moves it to another monitor. The window stays open.")]
 internal sealed partial class ArrangeWindowTool : AgentTool<ArrangeArgs>
 {
     public const string Name = "arrange_window";
@@ -209,7 +222,7 @@ internal sealed partial class ArrangeWindowTool : AgentTool<ArrangeArgs>
 }
 
 [AgentTool("close_window", ToolClass.Write, Parallel = false, Replay = false, Order = 15, Title = "Close a window")]
-[Description("Closes a window, only when the person asked to close it.")]
+[Description("Closes a window. Only when the person asked for it.")]
 internal sealed partial class CloseWindowTool : AgentTool<CloseArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(CloseArgs args, ToolContext context) =>
@@ -217,7 +230,7 @@ internal sealed partial class CloseWindowTool : AgentTool<CloseArgs>
 }
 
 [AgentTool("wait", ToolClass.Read, Parallel = false, Repeatable = true, Order = 16, Title = "Wait {seconds} s")]
-[Description("Waits for something slow to finish, then shows you the screen.")]
+[Description("Waits for something slow, then shows you the screen.")]
 internal sealed partial class WaitTool : AgentTool<WaitArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(WaitArgs args, ToolContext context) =>
@@ -225,7 +238,7 @@ internal sealed partial class WaitTool : AgentTool<WaitArgs>
 }
 
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 17, Title = "Media: {action}")]
-[Description("Pauses, goes on with or skips the music or video that plays on the computer, in whatever window it is. It needs no look at the screen. What is not open yet is started in its own window.")]
+[Description("Plays, pauses or skips the music or video that is open on the computer, whatever window it is in. It needs no look at the screen. What is not open yet has to be opened and started in its program first.")]
 internal sealed partial class MediaTool : AgentTool<MediaArgs>
 {
     public const string Name = "media";
@@ -236,7 +249,7 @@ internal sealed partial class MediaTool : AgentTool<MediaArgs>
 
 // The longest recording, with the outline before it and the file's end after it.
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 18, Title = "Capture a {kind}")]
-[Description("Saves a picture or a short video of what is on the screen as a file for the person. The file goes into your clipboard too, for paste to put it in a chat, a document or a folder. To see the screen yourself, use look.")]
+[Description("Saves a picture or a short video of the screen as a file for the person. It goes into your clipboard too, ready to paste. To see the screen yourself, use look.")]
 internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
 {
     public const string Name = "capture";
@@ -246,7 +259,7 @@ internal sealed partial class CaptureTool : AgentTool<CaptureArgs>
 }
 
 [AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 19, Title = "Paste")]
-[Description("Puts one entry of your clipboard into a field, a document, a chat or a folder: a text, a picture, a video or a file. <clipboard> lists the entries by number. In a chat paste first, then type the words that go with it, if any, and press Enter to send them together.")]
+[Description("Puts something from your clipboard into a field, a document, a chat or a folder. In a chat, paste first, then type the words that go with it, then press Enter to send both.")]
 internal sealed partial class PasteTool : AgentTool<PasteArgs>
 {
     public const string Name = "paste";

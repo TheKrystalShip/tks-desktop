@@ -84,6 +84,8 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Harness__Tools__Defaults__monitor"] = "false",
             // Nobody sees its list here, and it costs two rounds of the model where a task has one step.
             ["Harness__Tools__Defaults__todowrite"] = "false",
+            // One model and one screen: a second assistant would only wait for the first.
+            ["Harness__Tools__Defaults__subagent"] = "false",
             // A line that was saved changes what the next request begins with: it is read before the person speaks again.
             ["Llm__Scheduler__WarmConversations"] = "true",
             // The folders given to it are the person's own (App/PersonFolders.cs).

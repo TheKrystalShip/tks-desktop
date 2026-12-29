@@ -533,6 +533,8 @@ internal static class WindowsChecks
             await b.See("wordpad", b.Hands.OpenAsync(call, "WordPad", default));
             var pasted = await b.See("paste-text", b.Hands.PasteAsync(call, Number(chosen), null, null, null, default));
             b.Say(pasted.Content.Contains($"Pasted {Number(chosen)}"), "WordPad takes the text");
+            var bold = await b.See("bold", b.Hands.ClickAsync(call, "Bold", null, MouseButton.Left, 1, "Clicked.", null, default));
+            b.Say(bold.Content.StartsWith("Clicked 'Bold'") && !bold.Content.Contains("That pasted") && await Person() == "of the person", "a button that pastes nothing says nothing of it, and the person's clipboard is theirs");
             var read = await b.See("read-back", b.Hands.PressAsync(call, "Ctrl+A", null, default));
             b.Say(read.Content.Contains(harbour), "and holds it");
             b.Say(await Person() == "of the person", "the person's clipboard is theirs again");
@@ -551,6 +553,7 @@ internal static class WindowsChecks
             b.Say(picture.Content.Contains("It is in your clipboard as "), "a capture goes in by itself");
             await b.See("end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
             b.Say((await b.See("paste-picture-wordpad", b.Hands.PasteAsync(call, Number(picture), null, null, null, default))).Content.Contains($"Pasted {Number(picture)}"), "WordPad takes the picture");
+            b.Say((await b.See("paste-button", b.Hands.ClickAsync(call, "Paste #1", null, MouseButton.Left, 1, "Clicked.", "wordpad", default))).Content.Contains($"That pasted {Number(picture)}"), "WordPad's own button pastes the newest thing");
             await b.See("paint", b.Hands.OpenAsync(call, "Paint", default));
             b.Say((await b.See("paste-picture-paint", b.Hands.PasteAsync(call, Number(picture), null, null, null, default))).Content.Contains($"Pasted {Number(picture)}"), "Paint takes the picture");
             await b.See("folder", b.Hands.OpenPathAsync(call, folder, default));

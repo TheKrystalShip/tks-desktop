@@ -244,6 +244,30 @@ public class ClipboardTests
     }
 
     [Fact]
+    public async Task A_programs_own_button_pastes_what_went_in_in_this_turn()
+    {
+        using var bench = With();
+        bench.Desktop.Says[1] = [new("Paste", ControlKind.Button, new Area(120, 120, 40, 20)), new("Bold", ControlKind.Button, new Area(180, 120, 40, 20))];
+        bench.Desktop.OnInput = what => { if (what == "click Left x1") bench.Desktop.Board.Paste(); };
+        Task<ToolOutcome> Click(CallMeta call, string name) => bench.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default);
+        var call = await bench.LookedAsync();
+        await Click(call, "Paste");
+        bench.Desktop.Board.Pasted.Should().Equal(Persons);
+
+        bench.Desktop.Marked = "Adele";
+        await Press(bench, call, "Ctrl+A");
+        bench.Reads();
+        (await Click(call, "Paste")).Content.Should().Contain("That pasted 1 of your clipboard, the text.");
+        bench.Desktop.Board.Pasted[^1].Text.Should().Be("Adele");
+        bench.Desktop.Board.Holds.Should().Be(Persons);
+
+        bench.Desktop.Board.Takes = false;
+        bench.Reads();
+        (await Click(call, "Bold")).Content.Should().NotContain("pasted");
+        bench.Desktop.Board.Holds.Should().Be(Persons);
+    }
+
+    [Fact]
     public async Task What_the_person_copies_meanwhile_is_not_taken_from_them()
     {
         using var bench = With();

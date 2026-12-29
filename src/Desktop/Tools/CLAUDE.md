@@ -5,9 +5,9 @@
 - **A wording is measured, and many were already tried.** Before you change a tool's description, an answer or
   `Instructions.cs`, search `tools/trial/RESULTS.md` for "Not kept". How such a change is decided:
   `../kgsm-docs/systems/assistant/working-with-the-model.md`.
-- **What the instructions say and an answer repeats is meant.** `CookiesRefused` stands beside a page's dialog although
-  `Instructions.Text` has the same rule: with the rule in the instructions alone, the model accepted the cookies in
-  every attempt of the trial.
+- **Plain words, and few** (owner). A sentence says one thing, in the words a person would use. What a tool does and when to take it stands in its description, and `Words` holds what several say of the same argument.
+- **What the model needs to decide stands where it decides:** in the answer, beside the dialog, on the page's own line. The instructions alone are followed least. `CookiesRefused` stands beside a page's dialog although
+  `Instructions.Text` has the rule in short: with the rule there alone, the model accepted the cookies in every attempt of the trial.
 - **`tests/Checks` asserts the words of answers too,** and `dotnet test` only compiles it. After you reword an answer, or a
   `reason` of `off-limits.json`, search there for the old words.
 - **`tools/grounding/grounding.py` takes the instructions out of `Instructions.cs`** as the text between the first pair of
