@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
@@ -216,8 +217,8 @@ internal sealed unsafe partial class SystemClipboard : IClipboard, IDisposable
             var formats = new List<uint>();
             for (var format = EnumClipboardFormats(0); format != 0; format = EnumClipboardFormats(format))
                 formats.Add(format);
-            var parts = formats.Where(f => IsKept(f, formats)).Select(f => (Format: f, Data: Held(f))).Where(p => p.Data is not null).Select(p => new ClipboardPart(p.Format, p.Data!)).ToList();
-            byte[]? Of(uint format) => parts.FirstOrDefault(p => p.Format == format)?.Data;
+            var parts = formats.Where(f => IsKept(f, formats)).Select(f => (Format: f, Data: Held(f))).Where(p => p.Data is not null).ToList();
+            byte[]? Of(uint format) => parts.FirstOrDefault(p => p.Format == format).Data;
             var text = Of(Unicode) is { } written ? TextOf(written) : null;
             var files = Of(Files) is { } dropped ? FilesOf(dropped) : [];
             return new ClipboardContent
@@ -227,8 +228,8 @@ internal sealed unsafe partial class SystemClipboard : IClipboard, IDisposable
                 Cut = files.Count > 0 && Of(_effect) is [var how, ..] && (how & 3) == 2,
                 Picture = string.IsNullOrEmpty(text) && files.Count == 0 && (Of(Dib) ?? Of(DibV5)) is { } drawn ? PictureOf(drawn) : null,
                 Private = formats.Contains(_notKept) || formats.Contains(_ignored) || Of(_inHistory) is [0, ..],
-                Program = owner == 0 ? "" : WindowsDesktop.ProgramNamed(owner),
-                Parts = parts,
+                Program = owner == 0 ? "" : OpenWindows.ProgramNamed(owner),
+                Parts = [.. parts.Select(p => new ClipboardPart(Called(p.Format), p.Data!))],
             };
         }
         finally
@@ -236,6 +237,11 @@ internal sealed unsafe partial class SystemClipboard : IClipboard, IDisposable
             App.AppNative.CloseClipboard();
         }
     }, null);
+
+    // Windows calls a form by a number.
+    private static string Called(uint format) => format.ToString(CultureInfo.InvariantCulture);
+
+    private static uint FormatOf(ClipboardPart part) => uint.Parse(part.Form, CultureInfo.InvariantCulture);
 
     // Left out is what is no plain memory, and what Windows makes by itself of another form that is there.
     private bool IsKept(uint format, List<uint> all) => format switch
@@ -338,7 +344,7 @@ internal sealed unsafe partial class SystemClipboard : IClipboard, IDisposable
                 return false;
             App.AppNative.EmptyClipboard();
             foreach (var part in content.Parts)
-                Give(part.Format, part.Data);
+                Give(FormatOf(part), part.Data);
             // It stands in Windows' history from the first time.
             if (content.Parts.Count > 0)
                 NotInHistory();
@@ -360,7 +366,7 @@ internal sealed unsafe partial class SystemClipboard : IClipboard, IDisposable
     private Dictionary<uint, Func<byte[]?>> FormsOf(ClipboardContent content)
     {
         if (content.Parts.Count > 0)
-            return content.Parts.Where(p => p.Format != _notKept && p.Format != _ignored && p.Format != _inHistory && p.Format != _inCloud).ToDictionary(p => p.Format, p => (Func<byte[]?>)(() => p.Data));
+            return content.Parts.Where(p => FormatOf(p) is var format && format != _notKept && format != _ignored && format != _inHistory && format != _inCloud).ToDictionary(FormatOf, p => (Func<byte[]?>)(() => p.Data));
         var forms = new Dictionary<uint, Func<byte[]?>>();
         if (content.Text is { } text)
             forms[Unicode] = () => [.. MemoryMarshal.AsBytes($"{text.ReplaceLineEndings("\r\n")}\0".AsSpan())];

@@ -44,7 +44,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is rows 17 and 18. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
-- `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.
+- `src/Desktop/Screen`: the parts a desktop is made of (`Parts.cs`: `IScreen`, `IWindows`, `IHands`, `IPrograms`, `INames`, `IArranger`, `IMedia`, `IVideo`, `IBin`), and `Frame`, a picture of the screen: compared, scaled, PNG.
 - `src/Desktop/Screen/Computer.cs`: what is open on the computer, read around every action, and the words the model reads of it.
 - `src/Desktop/Screen/WindowSignals.cs`: where the system tells of windows and menus as they come and go. A signal says that something is to be read anew, and never what is there. `LiveComputer` follows them, and `Operator.UntilAsync` is woken by them.
 - `src/Desktop/Windows/Media.cs`, `WindowWatch.cs`: what plays, and the signals of Windows.
@@ -60,14 +60,15 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Notes`: how common things are done, a document for each kind of window. `Tools/HowTo.cs` says which belongs to a window, and `Operator.LookAsync` gives it once a turn.
 - `src/Desktop/Clipboards`: the assistant's clipboard (`ClipboardHistory`, kept on the disk) and what is asked of the system's (`IClipboard`, which is `Windows/SystemClipboard.cs`). `Tools/Operator.Clipboard.cs` is what goes in and how it is pasted.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
-- `src/Desktop/Platform.cs`: what each system supplies: `IDesktop`, the bubble's window and the keyboard watch.
-- `src/Desktop/Windows`, `src/Desktop/Linux`: those of each. A new system is a third folder and a line in `Platform`.
+- `src/Desktop/Platform.cs`: a desktop as the list of its parts. One that is null is not there, and the model is not offered what rests on it.
+- `src/Desktop/Windows`: the parts on Windows; `WindowsDesktop.cs` puts them together.
+- `src/Desktop/Linux`: `Common` is the same on every Linux, `X11` what every desktop of X11 shares, and `LinuxDesktops.cs` the list of desktops the session is looked up in. **A new desktop is a folder of its own, one file in it that puts its parts together, and a line in that list.** It uses `Common` and `X11` or `Wayland`, never another desktop: what a second one needs moves down a layer. `PlatformTests` fails otherwise.
 
 ## Rules
 
 - **What the model sees and how it points follows Google's guidance for Gemma**: the skill `gemma-dev`, and
   `../kgsm-docs/systems/assistant/working-with-the-model.md`.
-- **Every input passes `EmergencyStop.Pass.Do`.** Nothing calls `IDesktop`'s input outside it but the release of held keys.
+- **Every input passes `EmergencyStop.Pass.Do`.** Nothing calls `IHands` outside it but the release of held keys.
 - **No work under the stop's lock but sending input.** Whatever may block (starting a program) checks the pass and runs outside.
 - **The stop has no dependency:** not on the model, the harness, the bubble or any call that runs.
 - **The stop tells the agent's own keys from the person's**: by `Native.Marker` on Windows, by the X server's test device on X11.
@@ -75,7 +76,7 @@ Shut them down when they are not in use: their memory is the game servers'.
   stop's hearing rests on, and the app's own settings. What the person adds in those is `choices.json` (`OffLimitsChoices`), which the app
   writes and the agent only reads.
 - **Files go to the recycle bin and never past it** (owner's rule, no setting): every click, key, drag and text passes `Operator.NotForGoodAsync`. What a system
-  knows of it is its `IDesktop`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
+  knows of it is its `IBin`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
 ## Rules by folder
@@ -85,7 +86,7 @@ A folder with rules of its own has a CLAUDE.md. Read it before you edit there, a
 - `src/Desktop`: the two programs in one, what may be written to standard output, and what the emergency stop asks of the code
   around it.
 - `src/Desktop/Tools`: what the model reads, the steps for a tool and for an action, names, scrolling, `off-limits.json`.
-- `src/Desktop/Screen`: a new member of `IDesktop`, and the text beside each message.
+- `src/Desktop/Screen`: a new member of a part, and the text beside each message.
 - `src/Desktop/Bubble`: the steps of a change to the bubble, through three repositories.
 - `src/Desktop/Windows`, `src/Desktop/Windows/App`, `src/Desktop/Linux`: what fails without an error on each system, and in the app.
 - `src/Desktop/App`, `deploy/windows`: settings of the app, and a new program it starts.

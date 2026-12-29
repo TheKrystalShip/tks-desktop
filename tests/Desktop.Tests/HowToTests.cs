@@ -1,6 +1,7 @@
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Tools;
+using TheKrystalShip.Desktop.Windows;
 
 namespace Desktop.Tests;
 
@@ -11,7 +12,7 @@ public class HowToTests
 
     private static string? For(string program, string type = "Window", params ControlInfo[] controls)
     {
-        var window = new WindowInfo(1, "it", program, type, new Area(0, 0, 1000, 800));
+        var window = new WindowInfo(1, "it", program, type, new Area(0, 0, 1000, 800)) { Sort = FileExplorer.SortOf(program, type) };
         return HowTo.For(window, OnScreen.Of(controls, window.Bounds));
     }
 

@@ -1,6 +1,7 @@
 using System.Text;
 
-using TheKrystalShip.Desktop.Linux;
+using TheKrystalShip.Desktop.Linux.Common;
+using TheKrystalShip.Desktop.Linux.X11;
 using TheKrystalShip.Desktop.Screen;
 
 namespace Desktop.Tests;
@@ -68,7 +69,7 @@ public class ProgramsTests
     [InlineData("Google-chrome", "google-chrome")]
     [InlineData("Alacritty", "alacritty")]
     [InlineData("", "unknown")]
-    public void A_window_s_program_is_named_as_a_person_knows_it(string type, string program) => XDesktop.ProgramOf(type).Should().Be(program);
+    public void A_window_s_program_is_named_as_a_person_knows_it(string type, string program) => XWindows.ProgramOf(type).Should().Be(program);
 
     [Theory]
     [InlineData("Enter", 0xFF0D)]

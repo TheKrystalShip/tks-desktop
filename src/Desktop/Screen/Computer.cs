@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace TheKrystalShip.Desktop.Screen;
@@ -17,11 +16,11 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
     // Beside any message, a list of windows sets a small model working the computer, a question about the calendar included. This keeps it from that.
     private const string Meaning = "What is open as the person writes. A question that has nothing to do with it is answered without the computer.\n";
 
-    public static ComputerState Of(IDesktop desktop)
+    public static ComputerState Of(Platform desktop)
     {
-        var windows = desktop.Windows();
-        var front = desktop.Focused() is { Shell: false } focused ? focused : null;
-        return new ComputerState(front, windows, windows.Where((w, i) => !w.Minimized && w.Id != front?.Id && IsCovered(w, windows.Take(i))).Select(w => w.Id).ToHashSet(), desktop.Monitors());
+        var windows = desktop.Windows.All();
+        var front = desktop.Windows.Focused() is { Shell: false } focused ? focused : null;
+        return new ComputerState(front, windows, windows.Where((w, i) => !w.Minimized && w.Id != front?.Id && IsCovered(w, windows.Take(i))).Select(w => w.Id).ToHashSet(), desktop.Screen.Monitors());
     }
 
     // A window of which no more than an edge looks out is one a person does not see.
@@ -97,8 +96,4 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
         var gone = (passed ?? []).Where(w => before.Windows.All(b => b.Id != w.Id)).Select(Named);
         return string.Join(' ', closed.Select(w => $"{w} was closed.").Concat(gone.Select(w => $"{w} opened and is closed again.")).Concat(opened.Select(w => $"{w} opened behind the window in front.")).Take(Most));
     }
-
-    /// <summary>The system and its version, as people call it.</summary>
-    public static string System() =>
-        OperatingSystem.IsWindows() ? $"Windows {(Environment.OSVersion.Version.Build >= 22000 ? 11 : 10)} (build {Environment.OSVersion.Version.Build})" : RuntimeInformation.OSDescription;
 }

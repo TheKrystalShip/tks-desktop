@@ -18,7 +18,7 @@ public sealed class ComputerTests
         _desktop.Put("letter - Notepad", "notepad", new Area(0, 0, 400, 400));
         _desktop.Open.Add(new WindowInfo(9, "Budget", "excel", "Window", new Area(0, 0, 10, 10), Minimized: true));
 
-        ComputerState.Of(_desktop).Beside().Should().Be("""
+        ComputerState.Of(_desktop.Whole).Beside().Should().Be("""
             <computer>
             What is open as the person writes. A question that has nothing to do with it is answered without the computer.
             In front: 'letter - Notepad' (notepad).
@@ -29,7 +29,7 @@ public sealed class ComputerTests
 
     [Fact]
     public void An_empty_desktop_is_said_to_be_empty() =>
-        ComputerState.Of(_desktop).Beside().Should().EndWith("\nNo window is in front. Nothing is open.\n</computer>");
+        ComputerState.Of(_desktop.Whole).Beside().Should().EndWith("\nNo window is in front. Nothing is open.\n</computer>");
 
     [Fact]
     public void A_window_that_looks_out_enough_is_not_called_covered()
@@ -37,7 +37,7 @@ public sealed class ComputerTests
         var below = _desktop.Put("below", "a", new Area(0, 0, 400, 400));
         _desktop.Put("above", "b", new Area(0, 0, 400, 300));
 
-        ComputerState.Of(_desktop).Covered.Should().NotContain(below.Id);
+        ComputerState.Of(_desktop.Whole).Covered.Should().NotContain(below.Id);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class ComputerTests
         for (var i = 0; i < 14; i++)
             _desktop.Put(new string('x', 80) + i, "a");
 
-        var told = ComputerState.Of(_desktop).Beside();
+        var told = ComputerState.Of(_desktop.Whole).Beside();
 
         told.Should().Contain("and 3 more.").And.Contain(new string('x', 60) + "…'").And.NotContain(new string('x', 61));
     }
@@ -57,7 +57,7 @@ public sealed class ComputerTests
         _desktop.Put("Untitled", "notepad");
         _desktop.Put("Untitled", "notepad");
 
-        ComputerState.Of(_desktop).Beside().Should().Contain("In front: 'Untitled #2'").And.Contain("'Untitled #1'");
+        ComputerState.Of(_desktop.Whole).Beside().Should().Contain("In front: 'Untitled #2'").And.Contain("'Untitled #1'");
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class ComputerTests
     {
         _desktop.Signals = new WindowSignals();
         _desktop.Put("letter", "notepad");
-        using var live = new LiveComputer(_desktop);
+        using var live = new LiveComputer(_desktop.Whole);
         live.Passed();
         var before = live.Now();
         void Opens(string title, string program)

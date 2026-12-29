@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.1
+
+- **The desktops are kept apart in the code,** so that each one of Linux can be added without touching the others. Nothing the assistant does on Windows or on X11 is another.
+- The agent writes in its log which desktop it found and what is not there on it, and a session it does not work is named with what it does work.
+
 ## 0.37.0
 
 - **The model is told how common things are done in the window it works in,** on Windows: moving, copying and renaming a file, going back a page, the end of a document. A note of a few lines comes the first time a file manager, a browser or a text document is shown in a request. Each line was done on Windows as it says.

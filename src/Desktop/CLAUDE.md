@@ -8,7 +8,7 @@ This covers what the whole program shares, with `Stop/`, `Harness/` and `Pages/`
   voice and sends the bubble off. A change to what a stop does may be needed in both.
 - **In the agent, standard output is the MCP connection.** Whatever else is written there reaches the harness as a broken
   message. Report with `Console.Error`, which the harness keeps in its log, and give a program you start none of this
-  one's streams (`DesktopEntries.Start` in `Linux/`).
+  one's streams (`DesktopEntries.Start` in `Linux/Common/`).
 - **What both programs share reports with `Console.Error`,** as `BubbleThread` and `KeyboardWatch` do. In the app `DesktopApp`
   sends its lines to `app.log`, and only whole ones: `ErrorLog` writes nothing for a `Write` without a line's end.
 - **A new `TKS_DESKTOP_` setting** goes into `DesktopSettings.From` and the table in `README.md`. Under the app it reaches
@@ -21,7 +21,7 @@ This covers what the whole program shares, with `Stop/`, `Harness/` and `Pages/`
 
 - **A handler of `EmergencyStop.Pulled` runs on the thread that hears the keyboard.** It has to return at once and do its
   work elsewhere, as `Work.Stopped` and `DesktopApp` do. While it runs, the next presses wait.
-- **`IDesktop.ReleaseAll` runs under the stop's lock.** It must not wait for anything slow, such as a picture being taken.
+- **`IHands.ReleaseAll` runs under the stop's lock.** It must not wait for anything slow, such as a picture being taken.
 - **`StoppedException` is an `OperationCanceledException`.** A `catch` of either, or of `Exception`, around an action hides
   the stop: nothing more is pressed, but the model is not told and its turn goes on. `Operator` turns only its own
   `NotDone` into an answer.

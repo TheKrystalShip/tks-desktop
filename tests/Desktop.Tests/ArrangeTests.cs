@@ -1,3 +1,4 @@
+using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.Screen;
 
 namespace Desktop.Tests;
@@ -6,9 +7,9 @@ namespace Desktop.Tests;
 public sealed class ArrangeTests
 {
     // The main monitor with a taskbar of 40, and one to its left.
-    private static Bench Two()
+    private static Bench Two(Func<Platform, Platform>? without = null)
     {
-        var bench = new Bench();
+        var bench = new Bench(without: without);
         bench.Desktop.Screens[0] = bench.Desktop.Screens[0] with { Room = new Area(0, 0, 1000, 760) };
         bench.Desktop.Put("News", "msedge", new Area(50, 50, 500, 500));
         bench.Desktop.Put("letter", "notepad", new Area(100, 100, 400, 200));
@@ -27,8 +28,7 @@ public sealed class ArrangeTests
     [InlineData("Alt+F4", false)]
     public async Task The_chord_that_closes_is_never_pressed_and_the_answer_says_what_to_call(string keys, bool arranges)
     {
-        using var bench = Two();
-        bench.Desktop.Arranges = arranges;
+        using var bench = Two(all => arranges ? all : all with { Arranger = null });
 
         var said = (await bench.Hands.PressAsync(await bench.LookedAsync(), keys, null, default)).Content;
 

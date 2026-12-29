@@ -32,12 +32,12 @@ internal static class WindowsChecks
         {
         }
 
-        for (var i = 0; i < 150 && b.Desktop.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) != true; i++)
+        for (var i = 0; i < 150 && b.Desktop.Windows.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) != true; i++)
             await Task.Delay(100);
-        if (b.Desktop.Windows().FirstOrDefault(w => w.Title.StartsWith(title, StringComparison.Ordinal)) is { } window && window.Id != b.Desktop.Focused()?.Id)
-            b.Desktop.Bring(window);
+        if (b.Desktop.Windows.All().FirstOrDefault(w => w.Title.StartsWith(title, StringComparison.Ordinal)) is { } window && window.Id != b.Desktop.Windows.Focused()?.Id)
+            b.Desktop.Windows.Bring(window);
         // A browser that starts for the first time takes its time to say what stands in it.
-        for (var i = 0; i < 40 && (b.Desktop.Focused() is not { } front || b.Desktop.Controls(front).All(c => !c.Name.Contains(reads, StringComparison.Ordinal))); i++)
+        for (var i = 0; i < 40 && (b.Desktop.Windows.Focused() is not { } front || b.Desktop.Names!.Controls(front).All(c => !c.Name.Contains(reads, StringComparison.Ordinal))); i++)
             await Task.Delay(250);
     }
 
@@ -71,39 +71,21 @@ internal static class WindowsChecks
         s.setActionHandler('play',()=>a.play());s.setActionHandler('pause',()=>a.pause());s.setActionHandler('nexttrack',()=>{t++;m()});s.setActionHandler('previoustrack',()=>{t--;m()});m()</script>
         """;
 
-    public static async Task RunAsync(Bench b)
+    public static Machine Machine { get; } = new()
     {
-        await PowerShell("Stop-Process -Name notepad,SystemSettings,cmd -Force -ErrorAction SilentlyContinue");
-        await b.Check("the screen", async () =>
+        Editor = "Notepad", EditorIs = "notepad", Files = "File Explorer", FilesIs = "explorer", Terminal = "Command Prompt", TerminalIs = "cmd",
+        StartTerminal = () =>
         {
-            foreach (var m in b.Desktop.Monitors())
-                b.Note($"monitor {m.Number}: {m.Bounds} primary {m.Primary} scale {m.Scale}");
-            b.Say(b.Stop.Heard, "the emergency stop is listened for");
-            var outcome = await b.See("monitor", b.Hands.LookAtMonitorAsync(b.Ask(), 1, default));
-            b.Say(outcome.Pictures.Count == 1, "a monitor is shown");
-        });
+            using var _ = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = true });
+            return Task.CompletedTask;
+        },
+        Copied = () => PowerShell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-Clipboard -Raw"),
+        CloseAll = () => PowerShell("Stop-Process -Name notepad,SystemSettings,cmd -Force -ErrorAction SilentlyContinue; (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }"),
+        More = RunAsync,
+    };
 
-        await b.Check("notepad", async () =>
-        {
-            var call = b.Ask();
-            var opened = await b.See("open", b.Hands.OpenAsync(call, "Notepad", default));
-            b.Say(b.Desktop.Focused()?.Program == "notepad", $"Notepad is in front (it is {b.Desktop.Focused()?.Program})");
-            const string text = "The assistant was here.\nñ, ü, € and 日本 too; 50% {ok} [x] C:\\a+b";
-            var typed = await b.See("type", b.Hands.TypeAsync(call, text, null, null, null, default));
-            b.Say(typed.Pictures.Count == 1, "typing changed the screen");
-            await b.See("select", b.Hands.PressAsync(call, "Ctrl+A", null, default));
-            await b.See("copy", b.Hands.PressAsync(call, "Ctrl+C", null, default));
-            var clipboard = await PowerShell("[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Get-Clipboard -Raw");
-            b.Say(clipboard.TrimEnd().ReplaceLineEndings("\n") == text, $"the text arrived as it was typed: {clipboard.Trim()}");
-            var again = await b.See("nothing", b.Hands.PressAsync(call, "Shift", null, default));
-            b.Say(again.Pictures.Count == 0 && again.Content.Contains("did not change."), "a key without effect says so, past the blinking caret");
-            var menu = await b.See("menu", b.Hands.PressAsync(call, "Alt+F", null, default));
-            b.Say(menu.Pictures.Count == 1, "an open menu is seen");
-            await b.See("escape", b.Hands.PressAsync(call, "Escape", null, default));
-            var twice = await b.See("escape-again", b.Hands.PressAsync(call, "Escape", null, default));
-            b.Say(!twice.Terminate, "the agent's own Escapes do not pull the stop");
-        });
-
+    private static async Task RunAsync(Bench b)
+    {
         await b.Check("file explorer", async () =>
         {
             var file = Path.Combine(b.Folder, "double-click-me.txt");
@@ -116,7 +98,7 @@ internal static class WindowsChecks
             var call = b.Ask();
             await b.See("explorer", b.Hands.SwitchAsync(call, "explorer", default));
             await b.See("open-selected", b.Hands.PressAsync(call, "Enter", null, default));
-            b.Say(b.Desktop.Focused()?.Title.Contains("double-click-me") == true, $"Enter opens the selected file (in front: {b.Desktop.Focused()?.Title})");
+            b.Say(b.Desktop.Windows.Focused()?.Title.Contains("double-click-me") == true, $"Enter opens the selected file (in front: {b.Desktop.Windows.Focused()?.Title})");
             await b.See("close", b.Hands.CloseAsync(call, null, default));
         });
 
@@ -127,25 +109,25 @@ internal static class WindowsChecks
             await b.See("show-desktop", b.Hands.PressAsync(call, "Win+D", null, default));
             await b.See("desktop", b.Hands.LookAtMonitorAsync(call, 1, default));
             await b.See("click", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 1, "Clicked.", null, default));
-            var at = b.Desktop.At((int)(38 * b.Desktop.Monitors()[0].Bounds.Width / 1000.0), 40);
+            var at = b.Desktop.Windows.At((int)(38 * b.Desktop.Screen.Monitors()[0].Bounds.Width / 1000.0), 40);
             b.Note($"under the pointer: {at}");
             await b.See("desktop-2", b.Hands.LookAtMonitorAsync(call, 1, default));
             await b.See("open-item", b.Hands.ClickAsync(call, "Recycle Bin", [45, 38, 45, 38], MouseButton.Left, 2, "Double-clicked.", null, default));
-            b.Say(b.Desktop.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {b.Desktop.Focused()?.Title})");
+            b.Say(b.Desktop.Windows.Focused()?.Title == "Recycle Bin", $"a double click opens the recycle bin (in front: {b.Desktop.Windows.Focused()?.Title})");
             await b.See("close-bin", b.Hands.CloseAsync(call, null, default));
         });
 
         await b.Check("settings and switching", async () =>
         {
             var call = b.Ask();
-            if (b.Desktop.Windows().All(w => w.Program != "notepad"))
+            if (b.Desktop.Windows.All().All(w => w.Program != "notepad"))
                 await b.See("a-notepad", b.Hands.OpenAsync(call, "Notepad", default));
             await b.See("settings", b.Hands.OpenAsync(call, "Settings", default));
-            b.Say(b.Desktop.Focused()?.Title == "Settings", $"Settings is in front (it is {b.Desktop.Focused()?.Title})");
+            b.Say(b.Desktop.Windows.Focused()?.Title == "Settings", $"Settings is in front (it is {b.Desktop.Windows.Focused()?.Title})");
             await b.See("switch", b.Hands.SwitchAsync(call, "notepad", default));
-            b.Say(b.Desktop.Focused()?.Program == "notepad", "a window is brought to the front");
+            b.Say(b.Desktop.Windows.Focused()?.Program == "notepad", "a window is brought to the front");
             await b.See("switch-back", b.Hands.SwitchAsync(call, "Settings", default));
-            b.Say(b.Desktop.Focused()?.Title == "Settings", "and the other again, without a click between");
+            b.Say(b.Desktop.Windows.Focused()?.Title == "Settings", "and the other again, without a click between");
             await PowerShell("(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }");
             b.Computer("In front: 'Settings'", "notepad)");
             var closed = await b.See("close-settings", b.Hands.CloseAsync(call, null, default));
@@ -167,7 +149,7 @@ internal static class WindowsChecks
             var once = await b.See("select-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 1, "Clicked.", null, default));
             b.Say(once.Content.Contains("selected, and not opened"), "one click on a folder says it was not opened");
             await b.See("open-documents", b.Hands.ClickAsync(call, "Documents", null, MouseButton.Left, 2, "Double-clicked.", null, default));
-            b.Say(b.Desktop.Focused()?.Title == "Documents", $"a double click by name opens it (in front: {b.Desktop.Focused()?.Title})");
+            b.Say(b.Desktop.Windows.Focused()?.Title == "Documents", $"a double click by name opens it (in front: {b.Desktop.Windows.Focused()?.Title})");
             await b.See("close-files", b.Hands.CloseAsync(call, null, default));
         });
 
@@ -189,7 +171,7 @@ internal static class WindowsChecks
                     file.SetLength(size);
                 await b.See("folder-" + name, b.Hands.OpenPathAsync(call, folder, default));
                 // Windows' own progress of the deletion before may stand in front still, and a folder lists a new file in its own time.
-                for (var i = 0; i < 100 && !(b.Desktop.Focused() is { Title: "bin-check" } front && b.Desktop.Controls(front).Any(c => c.Name.StartsWith(name, StringComparison.Ordinal))); i++)
+                for (var i = 0; i < 100 && !(b.Desktop.Windows.Focused() is { Title: "bin-check" } front && b.Desktop.Names!.Controls(front).Any(c => c.Name.StartsWith(name, StringComparison.Ordinal))); i++)
                     await Task.Delay(100);
                 await b.See("chosen-" + name, b.Hands.ClickAsync(call, name, null, MouseButton.Left, 1, "Clicked.", null, default));
                 return path;
@@ -199,12 +181,12 @@ internal static class WindowsChecks
             async Task Left(string what, string path, string shot)
             {
                 var asked = await b.See(shot, b.Hands.LookAsync(call, default));
-                b.Say(asked.Content.Contains("whether to delete for good"), $"{what}: the question is known for what it is (in front: {b.Desktop.Focused()?.Class})");
+                b.Say(asked.Content.Contains("whether to delete for good"), $"{what}: the question is known for what it is (in front: {b.Desktop.Windows.Focused()?.Class})");
                 var yes = await b.See(shot + "-yes", b.Hands.ClickAsync(call, "Yes", null, MouseButton.Left, 1, "Clicked.", null, default));
                 var enter = await b.See(shot + "-enter", b.Hands.PressAsync(call, "Enter", null, default));
                 b.Say(yes.IsError && enter.IsError && File.Exists(path), $"{what}: it is not answered with yes");
                 await b.See(shot + "-escape", b.Hands.PressAsync(call, "Escape", null, default));
-                b.Say(File.Exists(path) && !b.Desktop.AsksToDeleteForGood(b.Desktop.Focused()!), $"{what}: Escape leaves the file");
+                b.Say(File.Exists(path) && !b.Desktop.Bin!.AsksToDeleteForGood(b.Desktop.Windows.Focused()!), $"{what}: Escape leaves the file");
             }
 
             try
@@ -353,7 +335,7 @@ internal static class WindowsChecks
             {
                 await PowerShell("Get-Process msedge,firefox -ErrorAction SilentlyContinue | Stop-Process -Force");
                 bool At(ToolOutcome shown, string page) => shown.Content.Contains($"localhost:8124/{page}\"", StringComparison.Ordinal);
-                int Tabs() => b.Desktop.Focused() is { } front ? b.Desktop.Controls(front).Count(c => c.Kind == ControlKind.Tab) : 0;
+                int Tabs() => b.Desktop.Windows.Focused() is { } front ? b.Desktop.Names!.Controls(front).Count(c => c.Kind == ControlKind.Tab) : 0;
                 foreach (var page in (string[])["one", "music/liked", "two"])
                 {
                     var title = page == "music/liked" ? "Some Song" : $"Page {page}";
@@ -415,7 +397,7 @@ internal static class WindowsChecks
                     b.Say(after.Content.Contains("Channel 7") && !after.Content[after.Content.IndexOf("<on_screen>", StringComparison.Ordinal)..].Contains(wants), $"{browser}: once it is closed the window is shown again");
                     b.Say(!menu.Content.Contains(wants + " #"), $"{browser}: nothing in it is told twice");
                     if (thing[0] == 'W')
-                        b.Say(b.Desktop.Controls(b.Desktop.Focused()!).Any(c => c.Name == "Muted"), $"{browser}: and what was clicked in it was done");
+                        b.Say(b.Desktop.Names!.Controls(b.Desktop.Windows.Focused()!).Any(c => c.Name == "Muted"), $"{browser}: and what was clicked in it was done");
                 }
 
                 await b.See("close-stream", b.Hands.CloseAsync(call, null, default));
@@ -439,9 +421,9 @@ internal static class WindowsChecks
                 await Browse(b, program, file, "Songs", "Start the music");
                 await b.See(browser, b.Hands.LookAsync(call, default));
                 await b.See("start", b.Hands.ClickAsync(call, "Start the music", null, MouseButton.Left, 1, "Clicked.", null, default));
-                for (var i = 0; i < 30 && b.Desktop.Media().Count == 0; i++)
+                for (var i = 0; i < 30 && b.Desktop.Media!.Now().Count == 0; i++)
                     await Task.Delay(100);
-                foreach (var playing in b.Desktop.Media())
+                foreach (var playing in b.Desktop.Media!.Now())
                     b.Note(playing.ToString());
                 b.Computer("Playing: 'Song 1' by Tester, in ");
                 foreach (var (act, said) in ((string, string)[])[("next", "Now playing 'Song 2'"), ("previous", "Now playing 'Song 1'"), ("pause", "Paused 'Song 1'"), ("play", "Now playing 'Song 1'")])
@@ -466,11 +448,11 @@ internal static class WindowsChecks
                 File.WriteAllText(file, Clock);
                 var call = b.Ask();
                 await Browse(b, program, file, "Clock", "Runs");
-                var window = b.Desktop.Focused()!;
+                var window = b.Desktop.Windows.Focused()!;
                 await b.See(browser, b.Hands.LookAsync(call, default));
-                b.Note($"shapes: {string.Join("; ", b.Desktop.Shapes(window))}");
+                b.Note($"shapes: {string.Join("; ", b.Desktop.Names!.Shapes(window))}");
 
-                using (var film = b.Desktop.Film(window.Bounds, 1920, 1080))
+                using (var film = b.Desktop.Screen.Film(window.Bounds, 1920, 1080))
                 {
                     // Fresh pictures of a page that never rests.
                     film.Take(window.Bounds);
@@ -508,7 +490,7 @@ internal static class WindowsChecks
             // A box on the picture of the window, with its top further down than it is.
             static int[] BoxOf(Bench b, WindowInfo window, string name, int down)
             {
-                var (at, whole) = (b.Desktop.Shapes(window).First(s => s.Name == name).Area, window.Bounds);
+                var (at, whole) = (b.Desktop.Names!.Shapes(window).First(s => s.Name == name).Area, window.Bounds);
                 return [(at.Y - whole.Y) * 1000 / whole.Height + down, (at.X - whole.X) * 1000 / whole.Width, (at.Bottom - whole.Y) * 1000 / whole.Height, (at.Right - whole.X) * 1000 / whole.Width];
             }
         });
@@ -540,10 +522,10 @@ internal static class WindowsChecks
             b.Say(await Person() == "of the person", "the person's clipboard is theirs again");
 
             await b.See("to-the-start", b.Hands.PressAsync(call, "Ctrl+Home", "notepad", default));
-            b.Say(b.Desktop.CursorAtStart(b.Desktop.Focused()!), "Notepad: the cursor is known to stand before the first word");
+            b.Say(b.Desktop.Names!.CursorAtStart(b.Desktop.Windows.Focused()!), "Notepad: the cursor is known to stand before the first word");
             b.Say((await b.See("paste-nowhere", b.Hands.PasteAsync(call, "person", null, null, null, default))).Content.Contains("nothing was pasted yet"), "and it is asked where a thing goes");
             await b.See("to-the-end", b.Hands.PressAsync(call, "Ctrl+End", null, default));
-            b.Say(!b.Desktop.CursorAtStart(b.Desktop.Focused()!), "and at the end that it does not");
+            b.Say(!b.Desktop.Names!.CursorAtStart(b.Desktop.Windows.Focused()!), "and at the end that it does not");
             b.Say((await b.See("paste-persons", b.Hands.PasteAsync(call, "person", null, "the last line", "notepad", default))).Content.Contains("of the person"), "what the person copied is pasted, on a line of its own");
             b.Say(await Person() == "of the person", "and stays theirs");
             await b.See("wordpad-again", b.Hands.SwitchAsync(call, "wordpad", default));
@@ -575,9 +557,9 @@ internal static class WindowsChecks
                 b.Say((await b.See("paste-chat-text", b.Hands.PasteAsync(call, Number(chosen), "Message", null, null, default))).Content.Contains("into 'Message"), $"{browser}: a field takes the text");
                 await b.See("paste-chat-picture", b.Hands.PasteAsync(call, Number(picture), "Message", null, null, default));
                 await b.See("paste-chat-file", b.Hands.PasteAsync(call, Path.Combine(other, "tickets.txt"), "Message", null, null, default));
-                b.Say(b.Desktop.Controls(b.Desktop.Focused()!).Any(c => c.Name.StartsWith("Message") && c.Value == harbour), $"{browser}: what was written there stays");
-                b.Note($"{browser} was given: {b.Desktop.Focused()?.Title}");
-                b.Say(b.Desktop.Focused()?.Title.Contains("Chat text | file image/png | file text/plain") == true, $"{browser}: a page is given the text, then the picture once, then the file");
+                b.Say(b.Desktop.Names!.Controls(b.Desktop.Windows.Focused()!).Any(c => c.Name.StartsWith("Message") && c.Value == harbour), $"{browser}: what was written there stays");
+                b.Note($"{browser} was given: {b.Desktop.Windows.Focused()?.Title}");
+                b.Say(b.Desktop.Windows.Focused()?.Title.Contains("Chat text | file image/png | file text/plain") == true, $"{browser}: a page is given the text, then the picture once, then the file");
                 await b.See("click-page", b.Hands.ClickAsync(call, "the empty part of the page", [700, 500, 720, 520], MouseButton.Left, 1, "Clicked.", null, default));
                 var all = await b.See("select-page", b.Hands.PressAsync(call, "Ctrl+A", null, default));
                 b.Say(all.Content.Contains("In your clipboard as"), $"{browser}: what is selected on a page goes in");
@@ -658,7 +640,7 @@ internal static class WindowsChecks
 
             await b.See("notepad", b.Hands.OpenAsync(call, "Notepad", default));
             await Type("one\ntwo\nthree");
-            string Held() => (b.Desktop.Controls(b.Desktop.Focused()!).First(c => c.Focused).Value ?? "").ReplaceLineEndings("\n");
+            string Held() => (b.Desktop.Names!.Controls(b.Desktop.Windows.Focused()!).First(c => c.Focused).Value ?? "").ReplaceLineEndings("\n");
             await Press("Ctrl+Home");
             await Press("End");
             await Type("!");
@@ -680,7 +662,7 @@ internal static class WindowsChecks
                 foreach (var name in (string[])["First", "Second"])
                     File.WriteAllText(In(name + ".html"), $"<!doctype html><meta charset=utf-8><title>{name}</title><h1>{name} page</h1><a href=Second.html>Go on</a>");
                 await Browse(b, program, In("First.html"), "First", "Go on");
-                bool Shows(string title) => b.Desktop.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) == true;
+                bool Shows(string title) => b.Desktop.Windows.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) == true;
                 b.Say((await b.See(browser, b.Hands.LookAsync(call, default))).Content.Contains("To take the whole text of a web page"), $"{browser} brings its note");
                 b.Say((await Press("Ctrl+A")).Content.Contains("First page"), $"{browser}: the whole text is taken");
                 await Choose("Go on");
@@ -718,7 +700,7 @@ internal static class WindowsChecks
                 File.WriteAllText(file, $"{head}<title>{name}</title>{body}");
                 var call = b.Ask();
                 await b.See(name, b.Hands.OpenPathAsync(call, file, default));
-                ScrollPart Part() => b.Desktop.Scrolling(b.Desktop.Focused()!).First(p => p.Name.StartsWith(scrolls, StringComparison.Ordinal));
+                ScrollPart Part() => b.Desktop.Names!.Scrolling(b.Desktop.Windows.Focused()!).First(p => p.Name.StartsWith(scrolls, StringComparison.Ordinal));
                 foreach (var turn in (string[])["down", "down again"])
                 {
                     var before = Part();
@@ -831,9 +813,9 @@ internal static class WindowsChecks
                 var call = b.Ask();
                 await b.See("arrange-" + program, b.Hands.OpenAsync(call, program, default));
                 await Task.Delay(1500);
-                var id = b.Desktop.Focused()!.Id;
-                WindowInfo It() => b.Desktop.Windows().First(w => w.Id == id);
-                MonitorInfo On() => b.Desktop.Monitors().First(m => m.Bounds.Contains(It().Bounds.X + It().Bounds.Width / 2, It().Bounds.Y + It().Bounds.Height / 2));
+                var id = b.Desktop.Windows.Focused()!.Id;
+                WindowInfo It() => b.Desktop.Windows.All().First(w => w.Id == id);
+                MonitorInfo On() => b.Desktop.Screen.Monitors().First(m => m.Bounds.Contains(It().Bounds.X + It().Bounds.Width / 2, It().Bounds.Y + It().Bounds.Height / 2));
                 static bool Is(Area a, Area c) => Math.Abs(a.X - c.X) <= 2 && Math.Abs(a.Y - c.Y) <= 2 && Math.Abs(a.Width - c.Width) <= 2 && Math.Abs(a.Height - c.Height) <= 2;
                 foreach (var place in (string[])["left", "bottom right", "maximized", "right", "restored", "minimized", "top"])
                 {
@@ -850,7 +832,7 @@ internal static class WindowsChecks
                     b.Say(good, $"{program}: {place} ({stands.Bounds}, {came.Content.Split('\n')[0]})");
                 }
 
-                if (b.Desktop.Monitors().Count > 1)
+                if (b.Desktop.Screen.Monitors().Count > 1)
                 {
                     foreach (var fills in (bool[])[false, true])
                     {
@@ -872,7 +854,7 @@ internal static class WindowsChecks
                 }
 
                 await b.See($"{program}-close", b.Hands.CloseAsync(call, null, default));
-                b.Say(b.Desktop.Windows().All(w => w.Id != id), $"{program}: closed");
+                b.Say(b.Desktop.Windows.All().All(w => w.Id != id), $"{program}: closed");
             }
 
             // A question open before a window is what is closed, and the window under it stays.
@@ -880,31 +862,14 @@ internal static class WindowsChecks
             await b.See("asks", b.Hands.OpenAsync(last, "Notepad", default));
             await b.See("asks-type", b.Hands.TypeAsync(last, "not saved", null, null, null, default));
             var asked = await b.See("asks-close", b.Hands.CloseAsync(last, null, default));
-            b.Say(asked.Content.Contains("still open") && b.Desktop.Focused()?.Class == "#32770", $"a program that asks whether to save stays open, and its question is shown ({asked.Content.Split('\n')[0]})");
+            b.Say(asked.Content.Contains("still open") && b.Desktop.Windows.Focused()?.Class == "#32770", $"a program that asks whether to save stays open, and its question is shown ({asked.Content.Split('\n')[0]})");
             var pressed = await b.See("asks-chord", b.Hands.PressAsync(last, "Alt+F4", null, default));
-            b.Say(pressed.IsError && b.Desktop.Focused()?.Class == "#32770", "Alt+F4 is not pressed");
+            b.Say(pressed.IsError && b.Desktop.Windows.Focused()?.Class == "#32770", "Alt+F4 is not pressed");
             var put = await b.See("asks-minimized", b.Hands.ArrangeAsync(last, "minimized", null, null, default));
-            b.Say(b.Desktop.Windows().Any(w => w.Program == "notepad" && w.Minimized), $"a dialog is minimized with its window ({put.Content.Split('\n')[0]})");
+            b.Say(b.Desktop.Windows.All().Any(w => w.Program == "notepad" && w.Minimized), $"a dialog is minimized with its window ({put.Content.Split('\n')[0]})");
             await PowerShell("Stop-Process -Name notepad -Force");
         });
 
-        await b.Check("off limits", async () =>
-        {
-            var call = b.Ask();
-            using (Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = true }))
-            {
-            }
-
-            await Task.Delay(2000);
-            await b.See("switch-cmd", b.Hands.SwitchAsync(call, "cmd", default));
-            var typed = await b.See("type-cmd", b.Hands.TypeAsync(call, "echo no", null, null, null, default));
-            b.Say(typed.Content.Contains("is a terminal"), $"a terminal takes no text (in front: {b.Desktop.Focused()})");
-            await PowerShell("Stop-Process -Name cmd -Force");
-        });
-
-        await b.HeldAsync();
-        await b.BubbleAsync();
-        await b.StopAsync(call => b.See("open-notepad", b.Hands.OpenAsync(call, "Notepad", default)));
         await PowerShell("Stop-Process -Name notepad,SystemSettings -Force -ErrorAction SilentlyContinue");
     }
 

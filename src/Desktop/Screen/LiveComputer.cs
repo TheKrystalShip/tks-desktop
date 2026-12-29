@@ -6,7 +6,7 @@ namespace TheKrystalShip.Desktop.Screen;
 /// </summary>
 public sealed class LiveComputer : IDisposable
 {
-    private readonly IDesktop _desktop;
+    private readonly Platform _desktop;
     private readonly WindowSignals? _signals;
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _changed = new(0, 1);
@@ -17,9 +17,9 @@ public sealed class LiveComputer : IDisposable
     private readonly HashSet<nint> _came = [];
     private readonly List<WindowInfo> _passed = [];
 
-    public LiveComputer(IDesktop desktop)
+    public LiveComputer(Platform desktop)
     {
-        (_desktop, _signals) = (desktop, desktop.Signals);
+        (_desktop, _signals) = (desktop, desktop.Windows.Signals);
         if (_signals is null)
             return;
         _signals.Told += Heard;
@@ -87,7 +87,7 @@ public sealed class LiveComputer : IDisposable
     {
         lock (_gate)
         {
-            var now = _desktop.Windows().ToDictionary(w => w.Id);
+            var now = _desktop.Windows.All().ToDictionary(w => w.Id);
             foreach (var gone in _open.Values.Where(w => !now.ContainsKey(w.Id)).ToList())
             {
                 _open.Remove(gone.Id);

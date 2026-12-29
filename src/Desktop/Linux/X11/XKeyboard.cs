@@ -1,7 +1,7 @@
 using System.Runtime.Versioning;
 using System.Text;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>Presses keys through the X server's test device, and remembers which it holds.</summary>
 [SupportedOSPlatform("linux")]

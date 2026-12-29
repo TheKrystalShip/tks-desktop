@@ -12,7 +12,6 @@ using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
-using TheKrystalShip.Desktop.Windows;
 using TheKrystalShip.Desktop.Windows.App;
 
 if (args is [StackPlan.RemoveRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
@@ -38,16 +37,16 @@ catch (Exception ex) when (ex is FormatException or PlatformNotSupportedExceptio
 }
 
 var clock = TimeProvider.System;
-using var desktop = platform.Desktop as IDisposable;
-var stop = new EmergencyStop(clock, platform.Desktop.ReleaseAll);
-using var drawn = settings.Bubble ? new BubbleThread(platform.Bubble, settings.Accent) : null;
+using var desktop = platform;
+Console.Error.WriteLine(platform.Told());
+var stop = new EmergencyStop(clock, platform.Hands.ReleaseAll);
+using var drawn = settings.Bubble && platform.Bubble is { } shown ? new BubbleThread(shown, settings.Accent) : null;
 IBubble bubble = drawn is null ? new NoBubble() : drawn;
 using var http = new HttpClient { BaseAddress = settings.Harness, Timeout = Timeout.InfiniteTimeSpan };
 var work = new Work(new HarnessLink(http, settings.Agent), bubble, clock);
 stop.Pulled += work.Stopped;
 stop.Pulled += () => Console.Error.WriteLine("The person pulled the emergency stop.");
-using var keyboard = platform.Watch(stop);
-using var button = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? new StopSignal(stop) : null;
+using var heard = platform.Watch(stop);
 using var outline = platform.Outline is { } surface ? new OutlineThread(surface) : null;
 var captures = outline is null ? null : new CaptureParts(
     // Where the app shows the bubble, it is told, and else the agent's own is.
@@ -55,9 +54,9 @@ var captures = outline is null ? null : new CaptureParts(
     Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
 if (outline is not null)
     stop.Pulled += () => outline.Close(atOnce: true);
-var clipboard = platform.Desktop.Clipboard is null ? null
+var clipboard = platform.Clipboard is null ? null
     : new ClipboardHistory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant", "clipboard"), clock);
-using var hands = new Operator(platform.Desktop, stop, work, offLimits, settings, new PageSignals(), clock, captures, clipboard);
+using var hands = new Operator(platform, stop, work, offLimits, settings, new PageSignals(), clock, captures, clipboard);
 
 var host = new LocalToolHost(new AgentToolSet { Json = DesktopJson.Default }.AddGeneratedTools(), new LocalOwner(Environment.UserName), clock);
 if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Name != name)) is { } unknown)
@@ -71,11 +70,11 @@ var options = new McpServerOptions
 {
     ServerInfo = new Implementation { Name = "tks-desktop", Version = typeof(DesktopSettings).Assembly.GetName().Version!.ToString(3) },
     ServerInstructions = Instructions.For(
-        ComputerState.System(),
+        platform.System,
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), clipboard is not null),
     // What this system cannot do the model is not offered.
-    ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Desktop.Arranges || t.ProtocolTool.Name != ArrangeWindowTool.Name)
-        && (platform.Desktop.KnowsMedia || t.ProtocolTool.Name != MediaTool.Name)
+    ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Arranger is not null || t.ProtocolTool.Name != ArrangeWindowTool.Name)
+        && (platform.Media is not null || t.ProtocolTool.Name != MediaTool.Name)
         && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
         && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name))],
 };

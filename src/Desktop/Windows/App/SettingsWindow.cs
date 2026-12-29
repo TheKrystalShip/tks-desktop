@@ -53,7 +53,7 @@ internal sealed unsafe class SettingsWindow : IDisposable
         const int restore = 9;
         if (Native.IsIconic(_window) != 0)
             Native.ShowWindow(_window, restore);
-        WindowsDesktop.ToFront(_window);
+        OpenWindows.ToFront(_window);
     }
 
     public void Tell(string json) => _view.Tell(json);

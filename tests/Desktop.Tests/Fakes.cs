@@ -10,6 +10,7 @@ using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
+using TheKrystalShip.Desktop.Windows;
 
 namespace Desktop.Tests;
 
@@ -123,8 +124,15 @@ internal sealed class FakeClipboard : IClipboard
 }
 
 /// <summary>A desktop of scripted windows that writes down every input, in words.</summary>
-internal sealed class FakeDesktop : IDesktop
+internal sealed class FakeDesktop : IScreen, IWindows, IHands, IPrograms, INames, IArranger, IMedia, IVideo, IBin
 {
+    /// <summary>The desktop with every part there is.</summary>
+    public Platform Whole => new()
+    {
+        Name = "fake", System = "Fake 1", Screen = this, Windows = this, Hands = this, Programs = this, Watch = _ => throw new NotSupportedException(),
+        Names = this, Arranger = this, Clipboard = Board, Media = this, Video = this, Bin = this,
+    };
+
     private readonly Lock _gate = new();
     private readonly List<string> _log = [];
     private readonly HashSet<string> _held = [];
@@ -139,11 +147,7 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>Where this system tells of its windows; null on one that does not.</summary>
     public WindowSignals? Signals { get; set; }
 
-    public bool KnowsMedia { get; set; } = true;
-
     public FakeClipboard Board { get; } = new();
-
-    IClipboard? IDesktop.Clipboard => Board;
 
     /// <summary>The text that is selected; null when the program does not say.</summary>
     public string? Marked { get; set; }
@@ -161,7 +165,7 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>What a program does when it is asked; null for one that says no.</summary>
     public Func<Playing, MediaActs, Playing>? Obeys { get; set; }
 
-    public IReadOnlyList<Playing> Media() => [.. Plays];
+    public IReadOnlyList<Playing> Now() => [.. Plays];
 
     public bool Ask(Playing playing, MediaActs act)
     {
@@ -198,7 +202,7 @@ internal sealed class FakeDesktop : IDesktop
 
     public WindowInfo Put(string title, string program, Area? bounds = null, bool elevated = false, string type = "Window", bool shell = false)
     {
-        var window = new WindowInfo(Open.Count + 1, title, program, type, bounds ?? new Area(100, 100, 400, 200), Elevated: elevated, Shell: shell);
+        var window = new WindowInfo(Open.Count + 1, title, program, type, bounds ?? new Area(100, 100, 400, 200), Elevated: elevated, Shell: shell) { Sort = FileExplorer.SortOf(program, type) };
         Open.Insert(0, window);
         _focused = window;
         return window;
@@ -221,7 +225,7 @@ internal sealed class FakeDesktop : IDesktop
 
     public (int Width, int Height)? FilmSize { get; private set; }
 
-    public IClipWriter Video(string path, int width, int height, int perSecond)
+    public IClipWriter Begin(string path, int width, int height, int perSecond)
     {
         FilmSize = (width, height);
         File.WriteAllText(path, "video");
@@ -257,9 +261,15 @@ internal sealed class FakeDesktop : IDesktop
 
     public IReadOnlyList<MonitorInfo> Monitors() => Screens;
     public WindowInfo? Focused() => _focused;
-    public IReadOnlyList<WindowInfo> Windows() => [.. Open.Where(w => !w.Shell)];
+    public IReadOnlyList<WindowInfo> All() => [.. Open.Where(w => !w.Shell)];
     public WindowInfo? At(int x, int y) => Open.FirstOrDefault(w => w.Bounds.Contains(x, y));
     public IReadOnlyList<Area> Popups(WindowInfo window) => Menus.GetValueOrDefault(window.Id) ?? [];
+
+    public Frame Glance(Area area) => Capture(area);
+
+    public (Frame Shown, Frame Seen) Look(Area area) => Capture(area) is var one ? (one, one) : default;
+
+    public IFilm Film(Area area, int width, int height) => new PlainFilm(this, width, height);
 
     public Frame Capture(Area area)
     {
@@ -309,8 +319,6 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>Whether nothing comes to the front as the window there goes.</summary>
     public bool LeavesEmpty { get; set; }
 
-    public bool Arranges { get; set; } = true;
-
     /// <summary>What a program makes of the area its window is given: a least size, or another size on another monitor.</summary>
     public Func<Area, Area> Takes { get; set; } = area => area;
 
@@ -358,9 +366,9 @@ internal sealed class FakeDesktop : IDesktop
         Shade++;
     }
 
-    public IReadOnlyList<string> Programs() => [.. Installed.Keys];
+    IReadOnlyList<string> IPrograms.Names() => [.. Installed.Keys];
 
-    bool IDesktop.Open(string program)
+    bool IPrograms.Open(string program)
     {
         Did($"open {program}");
         if (!Installed.TryGetValue(program, out var window)) return false;
@@ -448,7 +456,7 @@ internal sealed class FakeDesktop : IDesktop
     /// <summary>The keys the person holds, asked for each time.</summary>
     public Func<IReadOnlyList<string>> Holds { get; set; } = () => [];
 
-    IReadOnlyList<string> IDesktop.Held() => Holds();
+    IReadOnlyList<string> IHands.Held() => Holds();
 
     public void ReleaseAll()
     {
@@ -515,13 +523,14 @@ internal sealed class FakeHarness : IHarnessLink
 /// <summary>The agent's hands on a fake desktop, with the stop heard.</summary>
 internal sealed class Bench : IDisposable
 {
-    public Bench(OffLimits? offLimits = null)
+    /// <param name="without">Takes parts away that a desktop may lack.</param>
+    public Bench(OffLimits? offLimits = null, Func<Platform, Platform>? without = null)
     {
         Desktop = new FakeDesktop { Clock = Clock };
         Stop = new EmergencyStop(Clock, Desktop.ReleaseAll) { Heard = true };
         Work = new Work(Harness, Bubble, Clock);
         Stop.Pulled += Work.Stopped;
-        Hands = new Operator(Desktop, Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock,
+        Hands = new Operator((without ?? (all => all))(Desktop.Whole), Stop, Work, offLimits ?? OffLimits.Read(AppContext.BaseDirectory, "none"), new DesktopSettings(), Pages, Clock,
             new CaptureParts(Seen, _ => Task.FromResult<ICaptureTalk>(Seen), Path.Combine(Saved, "Pictures"), Path.Combine(Saved, "Videos")), Clipboard = new ClipboardHistory(Path.Combine(Saved, "clipboard"), Clock));
     }
 

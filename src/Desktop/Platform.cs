@@ -1,7 +1,6 @@
-using System.Runtime.Versioning;
-
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
+using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Linux;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
@@ -9,33 +8,74 @@ using TheKrystalShip.Desktop.Windows;
 
 namespace TheKrystalShip.Desktop;
 
-/// <summary>The parts of the agent the system it runs on supplies.</summary>
-/// <param name="Desktop">The screen and the input.</param>
-/// <param name="Bubble">Where the bubble is shown.</param>
-/// <param name="Watch">Starts listening for the person's double Escape.</param>
-/// <param name="Outline">Where the outline of a capture is shown; null on a system whose screen is not captured for the person.</param>
-public sealed record Platform(IDesktop Desktop, IBubbleSurface Bubble, Func<EmergencyStop, IDisposable> Watch, IOutlineSurface? Outline = null)
+/// <summary>
+/// A desktop, as the list of its parts. Without the first ones the agent does not work at all. One of the others that is null is not there on this desktop, and
+/// what rests on it is not offered to the model: no part answers for something it cannot do.
+/// </summary>
+public sealed record Platform : IDisposable
 {
-    /// <summary>This system's, or why there is none.</summary>
-    /// <exception cref="PlatformNotSupportedException">The agent has no way to work this desktop; the message says why.</exception>
+    /// <summary>The desktop's name, for the log.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The system and its version, as people call it.</summary>
+    public required string System { get; init; }
+
+    public required IScreen Screen { get; init; }
+
+    public required IWindows Windows { get; init; }
+
+    public required IHands Hands { get; init; }
+
+    public required IPrograms Programs { get; init; }
+
+    /// <summary>Starts listening for the person's double Escape, and for whatever else pulls the stop here.</summary>
+    public required Func<EmergencyStop, IDisposable> Watch { get; init; }
+
+    /// <summary>Where the bubble is shown.</summary>
+    public IBubbleSurface? Bubble { get; init; }
+
+    public INames? Names { get; init; }
+
+    public IArranger? Arranger { get; init; }
+
+    /// <summary>The system's clipboard, by which the assistant has one of its own.</summary>
+    public IClipboard? Clipboard { get; init; }
+
+    public IMedia? Media { get; init; }
+
+    public IVideo? Video { get; init; }
+
+    /// <summary>Where the outline of a capture is shown.</summary>
+    public IOutlineSurface? Outline { get; init; }
+
+    public IBin? Bin { get; init; }
+
+    /// <summary>What the parts hold between them, let go of in this order.</summary>
+    public IReadOnlyList<IDisposable> Holds { get; init; } = [];
+
+    /// <summary>This desktop, or why the agent has none.</summary>
+    /// <exception cref="PlatformNotSupportedException">The agent has no way to work it; the message says why.</exception>
     public static Platform Here()
     {
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-            return new Platform(new WindowsDesktop(), new BubbleWindow(), WatchWindows, new OutlineWindows());
+            return WindowsDesktop.Make();
         if (OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("tks-desktop works on Windows 10 from version 2004 on.");
-        if (!OperatingSystem.IsLinux())
-            throw new PlatformNotSupportedException("tks-desktop works on Windows and on Linux with X11.");
-        // Under Wayland the X server shows and hears only the programs that still use X, so what it offers would be half a desktop.
-        if (Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") == "wayland" || Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 })
-            throw new PlatformNotSupportedException("This session runs Wayland, which tks-desktop does not work: it needs an X11 session.");
-        var cover = new Cover();
-        return new Platform(new XDesktop(cover), new XBubble(cover), WatchX);
+        return OperatingSystem.IsLinux() ? LinuxDesktops.Here() : throw new PlatformNotSupportedException("tks-desktop works on Windows and on Linux with X11.");
     }
 
-    [SupportedOSPlatform("windows10.0.19041")]
-    private static KeyboardWatch WatchWindows(EmergencyStop stop) => new(stop);
+    /// <summary>Which desktop it is and what is not there, for the log.</summary>
+    public string Told()
+    {
+        var missing = ((string, object?)[])
+            [("bubble", Bubble), ("names", Names), ("arranging", Arranger), ("clipboard", Clipboard), ("media", Media), ("video", Video), ("outline", Outline), ("recycle bin", Bin)];
+        var without = string.Join(", ", missing.Where(m => m.Item2 is null).Select(m => m.Item1));
+        return $"The desktop is {Name}{(without.Length == 0 ? "" : $", without: {without}")}.";
+    }
 
-    [SupportedOSPlatform("linux")]
-    private static XWatch WatchX(EmergencyStop stop) => new(stop);
+    public void Dispose()
+    {
+        foreach (var held in Holds)
+            held.Dispose();
+    }
 }

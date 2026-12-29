@@ -68,14 +68,14 @@ internal sealed record ClipTaken(TimeSpan Length, int Frames, Frame Middle)
     }
 }
 
-/// <summary>A film of what <see cref="IDesktop.Capture"/> gives, made to a size.</summary>
-internal sealed class PlainFilm(IDesktop desktop, int width, int height) : IFilm
+/// <summary>A film of what <see cref="IScreen.Capture"/> gives, made to a size.</summary>
+internal sealed class PlainFilm(IScreen screen, int width, int height) : IFilm
 {
     private readonly byte[] _pixels = new byte[width * height * 4];
 
     public Frame Take(Area area)
     {
-        var shown = desktop.Capture(area);
+        var shown = screen.Capture(area);
         new Scaler(shown.Width, shown.Height, width, height).Scale(shown.Pixels, _pixels);
         return new Frame(width, height, _pixels);
     }

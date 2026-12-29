@@ -12,6 +12,7 @@
   either.
 - **`checks.txt` is the only place to report to,** by `Bench.Say` and `Bench.Note`: the program is a window's program, and Windows
   shows no console for it.
+- **`EveryDesktop.cs` is the list every desktop has to pass,** with the programs of its machine (`Machine`). What only one of them has stands in `WindowsChecks.cs` or `X11Checks.cs`. A new desktop brings a `Machine`, a line in `Program.cs` and a test machine, and is done when the list is good there.
 - **The names in `WindowsChecks` are those of an English Windows,** such as `Recycle Bin`, as the test machine is.
 - **`Serve.cs` belongs to the trial.** `tools/trial/run.sh` runs this program in the Windows machine to reach the agent and to run
   its scripts. `tools/trial/run.sh windows --prove` tries the scripts' half of a change there, and only a run the agent's.

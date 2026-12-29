@@ -32,7 +32,8 @@ internal sealed partial class DesktopApp : IDisposable
     private static StreamWriter? s_log;
 
     private readonly string _folder = AppContext.BaseDirectory;
-    private readonly WindowsDesktop _desktop = new();
+    private readonly WindowsScreen _screen = new();
+    private readonly OpenWindows _windows = new();
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
     private readonly CancellationTokenSource _ending = new();
     private readonly AppWindow _window = new(Title);
@@ -199,7 +200,7 @@ internal sealed partial class DesktopApp : IDisposable
             {
                 if (!_away && !_first)
                 {
-                    var on = _remembered.On(_desktop.Monitors());
+                    var on = _remembered.On(_screen.Monitors());
                     _bubble.Show(on);
                     _window.Do(() => Stand(on));
                 }
@@ -443,7 +444,7 @@ internal sealed partial class DesktopApp : IDisposable
             return;
         }
 
-        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_desktop.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html" + (tab is null ? "" : "#" + tab)), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
+        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_screen.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html" + (tab is null ? "" : "#" + tab)), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
     }
 
     private void CloseSettings()
@@ -520,11 +521,11 @@ internal sealed partial class DesktopApp : IDisposable
     {
         if (open is not null)
             return OpenPrograms().FirstOrDefault(p => p.Program == open);
-        return PersonChoices.PickProgram(window) is { } file ? new ChosenProgram(WindowsDesktop.NameOf(file), Path.GetFileNameWithoutExtension(file).ToLowerInvariant()) : null;
+        return PersonChoices.PickProgram(window) is { } file ? new ChosenProgram(OpenWindows.NameOf(file), Path.GetFileNameWithoutExtension(file).ToLowerInvariant()) : null;
     }
 
-    private IEnumerable<ChosenProgram> OpenPrograms() => _desktop.Windows()
-        .Where(w => !w.Shell && w.Program is not ("unknown" or "applicationframehost")).DistinctBy(w => w.Program).Select(w => new ChosenProgram(WindowsDesktop.NameOf(w), w.Program))
+    private IEnumerable<ChosenProgram> OpenPrograms() => _windows.All()
+        .Where(w => !w.Shell && w.Program is not ("unknown" or "applicationframehost")).DistinctBy(w => w.Program).Select(w => new ChosenProgram(OpenWindows.NameOf(w), w.Program))
         .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase);
 
     private static OffLimitsChoices Choices()
@@ -545,7 +546,7 @@ internal sealed partial class DesktopApp : IDisposable
         if (_settings is not { } window)
             return;
         var chosen = Choices();
-        var monitors = _desktop.Monitors();
+        var monitors = _screen.Monitors();
         var told = new ToSettings(
             typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
@@ -651,7 +652,7 @@ internal sealed partial class DesktopApp : IDisposable
         _bubble.Dispose();
         _window.Dispose();
         _http.Dispose();
-        _desktop.Dispose();
+        _windows.Dispose();
         Log("Closed");
     }
 }

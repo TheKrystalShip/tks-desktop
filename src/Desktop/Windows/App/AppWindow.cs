@@ -133,7 +133,7 @@ internal sealed unsafe class AppWindow : IDisposable
             AppNative.AppendMenuW(menu, items[i].Text.Length == 0 ? line : items[i].Usable ? 0 : greyed, (nuint)(i + 1), items[i].Text);
         AppNative.GetCursorPos(out var at);
         // A menu whose window is not in front does not close when the person clicks elsewhere.
-        WindowsDesktop.ToFront(Handle);
+        OpenWindows.ToFront(Handle);
         var chosen = AppNative.TrackPopupMenu(menu, answer | rightButton, at.X, at.Y, 0, Handle, 0);
         AppNative.DestroyMenu(menu);
         return chosen - 1;

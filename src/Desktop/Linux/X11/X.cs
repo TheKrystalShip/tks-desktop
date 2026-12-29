@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>The functions of the X libraries the desktop is worked with, with their structures as a 64-bit Linux lays them out.</summary>
 [SupportedOSPlatform("linux")]

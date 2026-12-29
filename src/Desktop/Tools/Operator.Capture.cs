@@ -99,19 +99,19 @@ public sealed partial class Operator
 
         if (much == Much.Monitor)
         {
-            var on = _view is { Window: null } whole ? MonitorAt(whole.Area) : MonitorOf(desktop.Focused());
-            return new Captured(on.Bounds, null, desktop.Monitors().Count > 1 ? $"the whole of monitor {on.Number}" : "the whole monitor", "Screen");
+            var on = _view is { Window: null } whole ? MonitorAt(whole.Area) : MonitorOf(desktop.Windows.Focused());
+            return new Captured(on.Bounds, null, desktop.Screen.Monitors().Count > 1 ? $"the whole of monitor {on.Number}" : "the whole monitor", "Screen");
         }
 
         // The person who clicked the desktop, or talks with nothing in front, means what they see, which is the topmost window.
-        var target = desktop.Focused() is { Shell: false, Minimized: false } front ? front : desktop.Windows().FirstOrDefault(w => !w.Minimized);
+        var target = desktop.Windows.Focused() is { Shell: false, Minimized: false } front ? front : desktop.Windows.All().FirstOrDefault(w => !w.Minimized);
         if (target is null)
             throw new NotDone("No window is open on the screen, so nothing was saved. To save the whole monitor, set area to monitor.");
         Allowed(target);
         // A browser names its page a moment after it is first asked.
-        if (target.Id == desktop.Focused()?.Id)
+        if (target.Id == desktop.Windows.Focused()?.Id)
             await SaidAsync(page: false, token);
-        var page = (await Task.Run(() => desktop.Controls(target), CancellationToken.None).WaitAsync(token)).Where(c => c.Kind == ControlKind.Page && !c.Area.IsEmpty)
+        var page = (await Task.Run(() => desktop.Names?.Controls(target) ?? [], CancellationToken.None).WaitAsync(token)).Where(c => c.Kind == ControlKind.Page && !c.Area.IsEmpty)
             .MaxBy(c => (long)c.Area.Width * c.Area.Height);
         // A program may show a small page beside what it is for.
         if (page is not null && (long)page.Area.Width * page.Area.Height * 2 < (long)target.Bounds.Width * target.Bounds.Height)
@@ -124,7 +124,7 @@ public sealed partial class Operator
                 : new Captured(page.Area.Within(monitor), target, $"the page '{ComputerState.Plain(name)}'", name);
 
         var asked = Boxed(box);
-        var shapes = _view!.Window?.Id == target.Id ? await Task.Run(() => desktop.Shapes(target), CancellationToken.None).WaitAsync(token) : [];
+        var shapes = _view!.Window?.Id == target.Id ? await Task.Run(() => desktop.Names?.Shapes(target) ?? [], CancellationToken.None).WaitAsync(token) : [];
         var meant = CaptureArea.Meant(asked, shapes);
         if (meant is null && !_cut && CaptureArea.Cut(asked, shapes) is { Count: > 0 } cut)
         {
@@ -159,7 +159,7 @@ public sealed partial class Operator
 
     private async Task<ToolOutcome> PictureAsync(Captured it, bool part, CancellationToken token)
     {
-        var shown = desktop.Capture(it.Area);
+        var shown = desktop.Screen.Capture(it.Area);
         NotEmpty(shown, part);
         // It is taken already, so nobody waits for the outline that says what it was.
         var accent = await SaveAsync();
@@ -189,7 +189,7 @@ public sealed partial class Operator
 
     private async Task<ToolOutcome> ClipAsync(EmergencyStop.Pass pass, Captured it, string ending, int? seconds, CancellationToken token)
     {
-        NotEmpty(desktop.Capture(it.Area), part: it.What.StartsWith("a part", StringComparison.Ordinal));
+        NotEmpty(desktop.Screen.Capture(it.Area), part: it.What.StartsWith("a part", StringComparison.Ordinal));
         var length = TimeSpan.FromSeconds(Math.Clamp(seconds ?? UsualClip, 1, LongestClip));
         var gif = ending == "gif";
         var (width, height) = CaptureArea.Fitted(it.Area, gif ? GifSize.Longest : VideoSize.Longest, gif ? GifSize.Shortest : VideoSize.Shortest);
@@ -201,7 +201,7 @@ public sealed partial class Operator
         try
         {
             // The file is made ready while the outline opens.
-            var made = Task.Run(() => gif ? new GifFile(File.Create(path), width, height) : desktop.Video(path, width, height, perSecond), CancellationToken.None);
+            var made = Task.Run(() => gif ? new GifFile(File.Create(path), width, height) : (desktop.Video ?? throw new PlatformNotSupportedException("This computer has nothing to write a video with.")).Begin(path, width, height, perSecond), CancellationToken.None);
             try
             {
                 await captures.Outline.OpenAsync(it.Area, MonitorAt(it.Area), talk.Accent ?? settings.Accent, token);
@@ -213,7 +213,7 @@ public sealed partial class Operator
             }
 
             using var writer = await made;
-            using var film = desktop.Film(it.Area, width, height);
+            using var film = desktop.Screen.Film(it.Area, width, height);
             pass.Check();
             captures.Outline.Records();
             talk.Tell(new CaptureTold(CaptureTold.Records));
@@ -250,7 +250,7 @@ public sealed partial class Operator
             if (clock.GetUtcNow() - looked < Follows)
                 return now;
             looked = clock.GetUtcNow();
-            if (desktop.Windows().FirstOrDefault(w => w.Id == window.Id) is not { Minimized: false } by)
+            if (desktop.Windows.All().FirstOrDefault(w => w.Id == window.Id) is not { Minimized: false } by)
                 return now = null;
             var there = it.Area with { X = it.Area.X + by.Bounds.X - window.Bounds.X, Y = it.Area.Y + by.Bounds.Y - window.Bounds.Y };
             if (there != now)

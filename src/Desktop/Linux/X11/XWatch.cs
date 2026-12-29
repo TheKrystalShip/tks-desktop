@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Stop;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>
 /// Listens for the person's double Escape on X11, whatever window has the focus or has taken the keyboard for itself, on a

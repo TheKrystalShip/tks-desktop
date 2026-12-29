@@ -29,20 +29,20 @@ internal sealed class Bench : IDisposable
         Directory.CreateDirectory(folder);
         _log = new StreamWriter(Path.Combine(folder, "checks.txt")) { AutoFlush = true };
         Console.SetError(_log);
-        var platform = Platform.Here();
-        Desktop = platform.Desktop;
-        Stop = new EmergencyStop(TimeProvider.System, Desktop.ReleaseAll);
-        _bubble = new BubbleThread(platform.Bubble, new DesktopSettings().Accent);
+        Desktop = Platform.Here();
+        Note(Desktop.Told());
+        Stop = new EmergencyStop(TimeProvider.System, Desktop.Hands.ReleaseAll);
+        _bubble = new BubbleThread(Desktop.Bubble!, new DesktopSettings().Accent);
         Work = new Work(Harness, _bubble, TimeProvider.System);
         Stop.Pulled += Work.Stopped;
-        _watch = platform.Watch(Stop);
+        _watch = Desktop.Watch(Stop);
         Hands = new Operator(Desktop, Stop, Work, OffLimits.Read(AppContext.BaseDirectory, Folder), new DesktopSettings(), new PageSignals(), TimeProvider.System,
-            platform.Outline is null ? null : new CaptureParts(_outline = new OutlineThread(platform.Outline), _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(_bubble, new DesktopSettings().Accent)), Folder, Folder),
+            Desktop.Outline is null ? null : new CaptureParts(_outline = new OutlineThread(Desktop.Outline), _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(_bubble, new DesktopSettings().Accent)), Folder, Folder),
             Desktop.Clipboard is null ? null : new ClipboardHistory(Path.Combine(Folder, "clipboard"), TimeProvider.System));
     }
 
     public string Folder { get; }
-    public IDesktop Desktop { get; }
+    public Platform Desktop { get; }
     public EmergencyStop Stop { get; }
     public Quiet Harness { get; } = new();
     public Work Work { get; }
@@ -120,13 +120,13 @@ internal sealed class Bench : IDisposable
     {
         foreach (var (key, name) in ((string, string)[])[("ctrl", "Ctrl"), ("shift", "Shift")])
         {
-            Say(Desktop.Held().Count == 0, $"no key is held (held: {string.Join(", ", Desktop.Held())})");
-            Desktop.Key(key, true);
+            Say(Desktop.Hands.Held().Count == 0, $"no key is held (held: {string.Join(", ", Desktop.Hands.Held())})");
+            Desktop.Hands.Key(key, true);
             await Task.Delay(100);
-            Say(Desktop.Held().SequenceEqual([name]), $"{name} is known to be held");
+            Say(Desktop.Hands.Held().SequenceEqual([name]), $"{name} is known to be held");
             var refused = await See("while-held", Hands.PressAsync(Ask(), "a", null, default));
             Say(refused.Content.Contains($"holding {name}"), "and nothing is pressed meanwhile");
-            Desktop.Key(key, false);
+            Desktop.Hands.Key(key, false);
             await Task.Delay(100);
         }
     });
@@ -134,15 +134,15 @@ internal sealed class Bench : IDisposable
     /// <summary>The bubble in the corner of the main monitor: seen from outside, and by nothing of the agent's.</summary>
     public Task BubbleAsync() => Check("the bubble", async () =>
     {
-        var monitor = Desktop.Monitors()[0];
+        var monitor = Desktop.Screen.Monitors()[0];
         // Without the taskbar, whose clock changes.
         var corner = new Area(monitor.Bounds.Right - 160, monitor.Bounds.Bottom - 200, 160, 200 - (int)(40 * monitor.Scale));
         Bubble.Hide();
         await Task.Delay(1500);
-        var without = Desktop.Capture(corner);
+        var without = Desktop.Screen.Capture(corner);
         Bubble.Show(monitor);
         await Task.Delay(1500);
-        var with = Desktop.Capture(corner);
+        var with = Desktop.Screen.Capture(corner);
         await File.WriteAllBytesAsync(Path.Combine(Folder, "corner-without.png"), without.Png());
         await File.WriteAllBytesAsync(Path.Combine(Folder, "corner-with.png"), with.Png());
         Say(!with.DiffersFrom(without), "the bubble is in no picture of the agent's");
@@ -174,11 +174,11 @@ internal sealed class Bench : IDisposable
         Say(pulled != 0 && ended - pulled < Stopwatch.Frequency / 20, $"the tool ended {(ended - pulled) * 1000.0 / Stopwatch.Frequency:0.0} ms after the stop was pulled");
         await Task.Delay(500);
         // Counted where the program says what it holds, and seen where it does not.
-        int? Typed() => Desktop.Controls(Desktop.Focused()!).FirstOrDefault(c => c.Kind == ControlKind.Field && c.Focused)?.Value?.Count(c => c == 'x');
-        var (before, count) = (Desktop.Glance(Desktop.Focused()!.Bounds), Typed());
+        int? Typed() => Desktop.Names?.Controls(Desktop.Windows.Focused()!).FirstOrDefault(c => c.Kind == ControlKind.Field && c.Focused)?.Value?.Count(c => c == 'x');
+        var (before, count) = (Desktop.Screen.Glance(Desktop.Windows.Focused()!.Bounds), Typed());
         await Task.Delay(1000);
-        var (moved, after) = (Desktop.Glance(Desktop.Focused()!.Bounds).DiffersFrom(before), Typed());
-        Note($"{count} characters half a second after the stop, {after} a second later; the picture {(moved ? "changed" : "is the same")}; in front: {Desktop.Focused()?.Title}");
+        var (moved, after) = (Desktop.Screen.Glance(Desktop.Windows.Focused()!.Bounds).DiffersFrom(before), Typed());
+        Note($"{count} characters half a second after the stop, {after} a second later; the picture {(moved ? "changed" : "is the same")}; in front: {Desktop.Windows.Focused()?.Title}");
         Say(count is null ? !moved : count == after, "nothing more is typed after it");
         Say(told != 0, "the harness was told");
         Say((await Hands.PressAsync(call, "Enter", null, default)).Terminate, "the stopped turn stays refused");
@@ -192,7 +192,7 @@ internal sealed class Bench : IDisposable
         Hands.Dispose();
         _outline?.Dispose();
         _bubble.Dispose();
-        (Desktop as IDisposable)?.Dispose();
+        Desktop.Dispose();
         _log.Dispose();
         Signal("done");
     }

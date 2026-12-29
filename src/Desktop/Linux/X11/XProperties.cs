@@ -4,7 +4,7 @@ using System.Text;
 
 using TheKrystalShip.Desktop.Screen;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>What windows say of themselves, read over one connection by whoever holds it.</summary>
 [SupportedOSPlatform("linux")]

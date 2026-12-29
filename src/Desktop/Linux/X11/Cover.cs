@@ -2,7 +2,7 @@ using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Screen;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>
 /// The part of the screen the bubble covers. X keeps no window out of a picture of the screen, so the bubble steps aside for the

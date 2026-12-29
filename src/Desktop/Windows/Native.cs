@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.Screen;
+
 namespace TheKrystalShip.Desktop.Windows;
 
 /// <summary>The functions of Windows the desktop is worked with, as the Windows SDK declares them.</summary>
@@ -14,7 +16,12 @@ internal static unsafe partial class Native
     public struct Point { public int X, Y; }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct Rect { public int Left, Top, Right, Bottom; }
+    public struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+
+        public readonly Area Area => new(Left, Top, Right - Left, Bottom - Top);
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Message { public nint Window; public uint Id; public nuint W; public nint L; public uint Time; public Point At; public uint Private; }

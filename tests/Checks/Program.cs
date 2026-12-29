@@ -14,6 +14,11 @@ if (args is ["moments", var written, .. var steps])
     return await Moments.RunAsync(written, steps);
 
 using var bench = new Bench(args[0]) { Only = args.Length > 1 ? string.Join(' ', args[1..]) : null };
-await (OperatingSystem.IsWindows() ? WindowsChecks.RunAsync(bench) : LinuxChecks.RunAsync(bench));
+await EveryDesktop.RunAsync(bench, bench.Desktop.Name switch
+{
+    "Windows" => WindowsChecks.Machine,
+    "X11" => X11Checks.Machine,
+    var other => throw new NotSupportedException($"There is no test machine of {other}."),
+});
 bench.Ended();
 return bench.Failed;

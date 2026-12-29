@@ -3,7 +3,8 @@ using TheKrystalShip.Desktop.Screen;
 namespace TheKrystalShip.Desktop.Clipboards;
 
 /// <summary>One form of what stands on the system's clipboard, as its program gave it.</summary>
-public sealed record ClipboardPart(uint Format, byte[] Data);
+/// <param name="Form">What this system calls the form.</param>
+public sealed record ClipboardPart(string Form, byte[] Data);
 
 /// <summary>What stands on the system's clipboard, or is to stand there.</summary>
 public sealed record ClipboardContent

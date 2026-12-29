@@ -7,7 +7,7 @@ namespace Desktop.Tests;
 /// <summary>What goes into the assistant's clipboard, what the model is told of it, and what comes of pasting from it.</summary>
 public class ClipboardTests
 {
-    private static readonly ClipboardContent Persons = new() { Text = "the person's", Parts = [new(13, [1, 2])] };
+    private static readonly ClipboardContent Persons = new() { Text = "the person's", Parts = [new("13", [1, 2])] };
 
     private static Bench With(string title = "Letter", string program = "notepad")
     {
@@ -66,7 +66,7 @@ public class ClipboardTests
     public async Task What_is_copied_for_the_person_stays_theirs_and_what_is_pasted_gives_them_back_what_they_had()
     {
         using var bench = With();
-        var copied = new ClipboardContent { Text = "https://harbour.example", Program = "notepad", Parts = [new(13, [9])] };
+        var copied = new ClipboardContent { Text = "https://harbour.example", Program = "notepad", Parts = [new("13", [9])] };
         bench.Desktop.OnInput = what => { if (what == "c down") bench.Desktop.Board.Copy(copied); };
         var call = bench.Ask();
 

@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-- **A member of `IDesktop` with a body compiles on a system that never wrote it,** and answers "nothing" or "no" there with
-  no error. X11 takes all of these defaults but `Glance`'s. Give a new member a body only when that answer is right for a system
-  without it. Then look at `WindowsDesktop`, `XDesktop` and the tests' `FakeDesktop`, one by one.
+- **No member of a part has a body, and none answers for something its desktop cannot do.** What a desktop lacks is a part that is null in its `Platform`. A new member is written in `Windows/`, in
+  each desktop of `Linux/` that has the part, and in the tests' `FakeDesktop`; when one of them cannot, the member belongs in a part of its own.
+- **What only one system calls something stays in its folder.** The tools ask for `WindowInfo.Sort` and never for a window's class, and a form on the clipboard is whatever its system calls it (`ClipboardPart.Form`).
 - **`Capture` is the picture for the model, and `Glance` is for comparing.** On X11 `Capture` takes the bubble off the screen
   and waits for what was under it to be drawn. In a loop, it would make the bubble flicker and slow each pass down.
 - **Words of a title or a page are cleaned before the model reads them, in a block or in an answer:** `ComputerState.Plain` for a

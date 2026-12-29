@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Screen;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.X11;
 
 /// <summary>
 /// The bubble's window on X11. Under a compositor it is as see-through as it is drawn. Without one X blends nothing, so the

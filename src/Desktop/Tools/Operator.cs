@@ -15,7 +15,7 @@ namespace TheKrystalShip.Desktop.Tools;
 /// keeps the picture the model last saw, which its points are read on, and answers each action with what the screen shows then.
 /// </summary>
 public sealed partial class Operator(
-    IDesktop desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock, CaptureParts? captures = null,
+    Platform desktop, EmergencyStop stop, Work work, OffLimits offLimits, DesktopSettings settings, PageSignals pages, TimeProvider clock, CaptureParts? captures = null,
     ClipboardHistory? clipboard = null) : IDisposable
 {
     /// <summary>What a point's coordinates run to, across and down the screenshot, whatever its size.</summary>
@@ -154,7 +154,7 @@ public sealed partial class Operator(
     public Task<ToolOutcome> LookAtMonitorAsync(CallMeta call, int number, CancellationToken cancellationToken) =>
         RunAsync(call, cancellationToken, (_, token) =>
         {
-            var monitors = desktop.Monitors();
+            var monitors = desktop.Screen.Monitors();
             var monitor = monitors.FirstOrDefault(m => m.Number == number)
                 ?? throw new NotDone($"There is no monitor {number}. This computer has {monitors.Count}, numbered from 1.");
             return LookAsync(token, monitor);
@@ -167,7 +167,7 @@ public sealed partial class Operator(
     public string Beside()
     {
         // A program that does not answer at once is not waited for: nothing else would be told either.
-        var playing = desktop.KnowsMedia ? Task.Run(desktop.Media) : null;
+        var playing = desktop.Media is { } media ? Task.Run(media.Now) : null;
         var open = _computer.Now().Beside(playing?.Wait(PlayingWithin) == true ? Playing.Told(playing.Result) : "");
         // What does not fit is lost at the end, where the oldest stand.
         return Board is { } board && clipboard!.Told(MostBeside - open.Length - 1, board.Sort) is { Length: > 0 } holds ? $"{open}\n{holds}" : open;
@@ -199,30 +199,30 @@ public sealed partial class Operator(
             // One click has selected it already, so whoever clicks it once more wants it open.
             if (button == MouseButton.Left && count == 1 && clicked is { Control: { Kind: ControlKind.Item, Selected: true, Opens: true } } && clicked.Called == _selectedBefore)
                 (count, done) = (2, "Double-clicked.");
-            pass.Do(() => desktop.MoveTo(px, py));
+            pass.Do(() => desktop.Hands.MoveTo(px, py));
             await Task.Delay(Hover, clock, token);
             // A line of a menu, or a button, may be the one that copies or the one that pastes.
             var works = Board is not null && button == MouseButton.Left && (_menu is not null || clicked?.Control.Kind is ControlKind.Button or ControlKind.Menu);
             if (works && _menu is not null)
                 await KeepPersonsAsync(token);
-            if (works && _newest is { } newest && desktop.Focused() is { Shell: false } into)
+            if (works && _newest is { } newest && desktop.Windows.Focused() is { Shell: false } into)
             {
                 if (await LentAsync(newest, into, MayTakeWithin, () => { Click(); return Task.CompletedTask; }, token))
                     _went = $"That pasted {newest.Number} of your clipboard, the {newest.Called}.";
             }
             else
                 Click();
-            _clicked = new Clicked(desktop.Focused()?.Id, target);
+            _clicked = new Clicked(desktop.Windows.Focused()?.Id, target);
 
             void Click() => pass.Do(() =>
             {
                 // The person's own hand may have moved the pointer, or a window come under it, since.
-                desktop.MoveTo(px, py);
-                var under = desktop.At(px, py);
+                desktop.Hands.MoveTo(px, py);
+                var under = desktop.Windows.At(px, py);
                 Allowed(under);
-                if (clicked is not null && desktop.Focused() is { } front && under?.Id != front.Id && under?.Program != front.Program)
+                if (clicked is not null && desktop.Windows.Focused() is { } front && under?.Id != front.Id && under?.Program != front.Program)
                     throw new NotDone($"'{clicked.Called}' is behind another window, {(under is null ? "which has no name" : Named(under))}, so it was not clicked.");
-                desktop.Click(button, count);
+                desktop.Hands.Click(button, count);
             });
         }, new Vain($"click {button} {count} {(box is [var top, var left, var bottom, var right] ? $"{(left + right) / 2 / Near} {(top + bottom) / 2 / Near}" : target)} {window}", hint),
             now =>
@@ -251,7 +251,7 @@ public sealed partial class Operator(
         if (names.IsEmpty)
             return Point(box ?? throw new NotDone($"This window does not say what stands in it, so nothing was clicked. Give box_2d, the box around '{target}' in the newest picture."));
 
-        if (desktop.Focused()?.Id != _view.Window?.Id && _view.Window is not null)
+        if (desktop.Windows.Focused()?.Id != _view.Window?.Id && _view.Window is not null)
             throw new NotDone("The window in front is not the one in your picture, so nothing was done.", look: true);
         if (_unread && _view.Window?.Id != _read)
             throw new NotDone("Another window has come to the front since the picture you read, so nothing was clicked. Read the newest picture, one action at a time.");
@@ -318,24 +318,24 @@ public sealed partial class Operator(
             var (bx, by) = Point(toX, toY);
             await HandsOffAsync("nothing was dragged", token);
             await NotForGoodAsync("nothing was dragged", _view?.Names?.At(bx, by)?.Control.Name, token);
-            Allowed(desktop.At(bx, by));
-            pass.Do(() => desktop.MoveTo(ax, ay));
+            Allowed(desktop.Windows.At(bx, by));
+            pass.Do(() => desktop.Hands.MoveTo(ax, ay));
             await Task.Delay(Hover, clock, token);
             pass.Do(() =>
             {
-                desktop.MoveTo(ax, ay);
-                Allowed(desktop.At(ax, ay));
-                desktop.Button(MouseButton.Left, true);
+                desktop.Hands.MoveTo(ax, ay);
+                Allowed(desktop.Windows.At(ax, ay));
+                desktop.Hands.Button(MouseButton.Left, true);
             });
             for (var i = 1; i <= steps; i++)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(16), clock, token);
                 var (x, y) = (ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps);
-                pass.Do(() => desktop.MoveTo(x, y));
+                pass.Do(() => desktop.Hands.MoveTo(x, y));
             }
 
             await Task.Delay(Hover, clock, token);
-            pass.Do(() => desktop.Button(MouseButton.Left, false));
+            pass.Do(() => desktop.Hands.Button(MouseButton.Left, false));
         }, selects: () => true);
 
     /// <summary>
@@ -351,7 +351,7 @@ public sealed partial class Operator(
             if (way is not ("up" or "down"))
                 throw new NotDone($"The direction is up or down, not '{direction}'.");
             await HandsOffAsync("nothing was scrolled", token);
-            if (desktop.Focused() is not { Shell: false, Minimized: false } front)
+            if (desktop.Windows.Focused() is not { Shell: false, Minimized: false } front)
                 throw new NotDone("No window is in front, so there is nothing to scroll.");
             Allowed(front);
             (_moving, _scrolled) = (null, front.Id);
@@ -372,7 +372,7 @@ public sealed partial class Operator(
         const int least = 60, tries = 3;
         var names = await NamesAsync(token);
         var parts = (await PartsAsync(front, token)).Where(p => p.Area.Width >= least && p.Area.Height >= least).ToList();
-        var (dialog, menus) = (names.DialogArea, desktop.Popups(front));
+        var (dialog, menus) = (names.DialogArea, desktop.Windows.Popups(front));
         // What is in front of the rest is meant, then the largest.
         var ordered = parts.OrderByDescending(p => menus.Any(m => MostlyWithin(p.Area, m))).ThenByDescending(p => MostlyWithin(p.Area, dialog)).ThenByDescending(p => (long)p.Area.Width * p.Area.Height).ToList();
         if (ordered.Count == 0)
@@ -394,7 +394,7 @@ public sealed partial class Operator(
             if (SpotIn(part, parts, names, front, down ? step : -step) is var clear && clear != (x, y))
                 await PointToAsync(pass, clear.X, clear.Y, token);
             await TurnAsync(pass, down, more, token);
-            await StillAsync(part.Area, desktop.Glance(part.Area), token);
+            await StillAsync(part.Area, desktop.Screen.Glance(part.Area), token);
             return Same(part, await PartsAsync(front, token))?.Goes(down) != false ? $"Scrolled {(down ? "down" : "up")} one page. {Left(part, (more + 1) * step)}" : down ? "Scrolled down to the end." : "Scrolled up to the top.";
         }
 
@@ -414,7 +414,7 @@ public sealed partial class Operator(
     private static bool Within(Area inner, Area outer) => outer.Contains(inner.X + inner.Width / 2, inner.Y + inner.Height / 2);
 
     private async Task<IReadOnlyList<ScrollPart>> PartsAsync(WindowInfo front, CancellationToken token) =>
-        await Task.Run(() => desktop.Scrolling(front), CancellationToken.None).WaitAsync(token);
+        await Task.Run(() => desktop.Names?.Scrolling(front) ?? [], CancellationToken.None).WaitAsync(token);
 
     // Where the wheel turns this part and no other: not over a part within it, nor over a list of choices, which it would change.
     // What is in the part has gone up by the pixels in slid since the parts and the names were read, but for what a page keeps in its place.
@@ -424,7 +424,7 @@ public sealed partial class Operator(
         var area = part.Area;
         bool Taken(int x, int y) => names.ChangesByWheel(x, y) || parts.Any(p => p != part && p.Area.Contains(x, y) && Within(p.Area, area) && p.Area.Height < area.Height);
         var spots = (from down in places from across in places select (X: area.X + (int)(area.Width * across), Y: area.Y + (int)(area.Height * down)))
-            .Where(s => !Taken(s.X, s.Y + slid) && desktop.At(s.X, s.Y) is { } at && (at.Id == front.Id || at.Program == front.Program)).ToList();
+            .Where(s => !Taken(s.X, s.Y + slid) && desktop.Windows.At(s.X, s.Y) is { } at && (at.Id == front.Id || at.Program == front.Program)).ToList();
         return spots.Where(s => !Taken(s.X, s.Y)).Concat(spots).Append((area.X + area.Width / 2, area.Y + area.Height / 2)).First();
     }
 
@@ -451,7 +451,7 @@ public sealed partial class Operator(
     {
         // What lights up under the pointer has no part in it.
         await Task.Delay(Poll, clock, token);
-        var before = desktop.Glance(area);
+        var before = desktop.Screen.Glance(area);
         await TurnAsync(pass, down, 1, token);
         return (await StillAsync(area, before, token)).SlidSince(before, down);
     }
@@ -463,7 +463,7 @@ public sealed partial class Operator(
         while (true)
         {
             await Task.Delay(Poll, clock, token);
-            var now = desktop.Glance(area);
+            var now = desktop.Screen.Glance(area);
             if ((!now.DiffersFrom(last) && now.DiffersFrom(before)) || clock.GetUtcNow() >= until)
                 return now;
             last = now;
@@ -500,8 +500,8 @@ public sealed partial class Operator(
     {
         pass.Do(() =>
         {
-            desktop.MoveTo(x, y);
-            Allowed(desktop.At(x, y));
+            desktop.Hands.MoveTo(x, y);
+            Allowed(desktop.Windows.At(x, y));
         });
         await Task.Delay(Hover, clock, token);
     }
@@ -510,7 +510,7 @@ public sealed partial class Operator(
     {
         for (var i = 0; i < notches; i++)
         {
-            pass.Do(() => desktop.Wheel(down ? -1 : 1));
+            pass.Do(() => desktop.Hands.Wheel(down ? -1 : 1));
             await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
         }
     }
@@ -540,7 +540,7 @@ public sealed partial class Operator(
             await NotForGoodAsync("nothing was typed", null, token);
             if (below is null && string.IsNullOrWhiteSpace(field))
                 await NotScrolledAsync("nothing was typed", token);
-            if (last?.Text == text && last.Window == desktop.Focused()?.Id && await ThereAsync(last, field, token))
+            if (last?.Text == text && last.Window == desktop.Windows.Focused()?.Id && await ThereAsync(last, field, token))
             {
                 _typed = last;
                 throw new NotDone($"'{last.Into}' holds this text already, from your last action, so it was not typed again.");
@@ -564,17 +564,17 @@ public sealed partial class Operator(
                 await HandsOffAsync(typed == 0 ? "nothing was typed" : $"only the first {typed} of {runes.Count} characters were typed", token);
                 pass.Do(() =>
                 {
-                    if (desktop.Focused()?.Id != into.Id)
+                    if (desktop.Windows.Focused()?.Id != into.Id)
                         throw new NotDone($"The focus left '{ComputerState.Plain(into.Title)}' after {typed} characters, so the rest was not typed.", look: true);
                     if (rune.Value is '\n' or '\t')
                     {
                         var key = rune.Value == '\n' ? "enter" : "tab";
-                        desktop.Key(key, true);
-                        desktop.Key(key, false);
+                        desktop.Hands.Key(key, true);
+                        desktop.Hands.Key(key, false);
                     }
                     else
                     {
-                        desktop.Type(rune);
+                        desktop.Hands.Type(rune);
                     }
                 });
                 typed++;
@@ -591,7 +591,7 @@ public sealed partial class Operator(
                 return $"Typed it into '{at.Called}'.";
             if (Holds(held, text))
             {
-                _typed = new Typed(desktop.Focused()?.Id, at.Called, text);
+                _typed = new Typed(desktop.Windows.Focused()?.Id, at.Called, text);
                 var all = Folded(held);
                 return $"Typed it into '{at.Called}'" + (
                     atEnd ? all.EndsWith(Folded(text), StringComparison.Ordinal) ? ", at the end." : "."
@@ -626,18 +626,18 @@ public sealed partial class Operator(
     // A key the person holds turns what the agent does into something else: a letter into a shortcut, the wheel into a zoom.
     private async Task HandsOffAsync(string so, CancellationToken cancellationToken)
     {
-        if (desktop.Held().Count > 0 && !await UntilAsync(() => desktop.Held().Count == 0, LetsGoWithin, cancellationToken))
-            throw new NotDone($"The person is holding {string.Join(" and ", desktop.Held().DefaultIfEmpty("a key"))}, so {so}.");
+        if (desktop.Hands.Held().Count > 0 && !await UntilAsync(() => desktop.Hands.Held().Count == 0, LetsGoWithin, cancellationToken))
+            throw new NotDone($"The person is holding {string.Join(" and ", desktop.Hands.Held().DefaultIfEmpty("a key"))}, so {so}.");
     }
 
     // Files go to the recycle bin and never past it, whoever asks: the owner's rule, which no file of settings changes.
     private async Task NotForGoodAsync(string so, string? what, CancellationToken cancellationToken)
     {
-        if (desktop.Focused() is not { } front)
+        if (desktop.Windows.Focused() is not { } front)
             return;
-        if (await Task.Run(() => desktop.AsksToDeleteForGood(front), cancellationToken))
+        if (await Task.Run(() => desktop.Bin?.AsksToDeleteForGood(front) == true, cancellationToken))
             throw new NotDone($"This would delete for good, so {so}.{ForGood}");
-        if (what is not null && await Task.Run(() => desktop.DeletesUnasked(front, what), cancellationToken))
+        if (what is not null && await Task.Run(() => desktop.Bin?.DeletesUnasked(front, what) == true, cancellationToken))
             throw new NotDone($"The recycle bin is switched off on this computer, so this would delete for good, and {so}. Tell the person that you did not delete it, and why.");
     }
 
@@ -657,7 +657,7 @@ public sealed partial class Operator(
     // A text is scrolled to its end and the cursor stays where it was, which is not where one looks: what is written then stands out of sight.
     private async Task NotScrolledAsync(string so, CancellationToken token)
     {
-        if (_scrolledBefore is null || _scrolledBefore != desktop.Focused()?.Id
+        if (_scrolledBefore is null || _scrolledBefore != desktop.Windows.Focused()?.Id
             || (await NamesAsync(token)).WithKeyboard is not { Control: { Kind: ControlKind.Field, Value: { } held } } || !held.AsSpan().Trim().ContainsAny('\r', '\n'))
             return;
         _scrolled = _scrolledBefore;
@@ -697,9 +697,9 @@ public sealed partial class Operator(
         {
             pass.Do(() =>
             {
-                Allowed(desktop.Focused());
-                desktop.Key("right", true);
-                desktop.Key("right", false);
+                Allowed(desktop.Windows.Focused());
+                desktop.Hands.Key("right", true);
+                desktop.Hands.Key("right", false);
             });
             if (i % 20 == 19)
                 await Task.Delay(BetweenCharacters, clock, token);
@@ -717,7 +717,7 @@ public sealed partial class Operator(
     {
         if ((await NamesAsync(token)).IsEmpty)
         {
-            if (clicked is not null && clicked.Window == desktop.Focused()?.Id && OnScreen.MayBeOne(clicked.Target, field))
+            if (clicked is not null && clicked.Window == desktop.Windows.Focused()?.Id && OnScreen.MayBeOne(clicked.Target, field))
                 return;
             throw new NotDone($"This window does not say what stands in it, so nothing was typed. Click '{field}' first, then type.");
         }
@@ -729,13 +729,13 @@ public sealed partial class Operator(
                 + ((await NamesAsync(token)).WithKeyboard is { } at && OnScreen.TakesText(at.Control) ? $" The cursor is in '{at.Called}': leave field out to type there." : ""));
         if (!control.Focused)
         {
-            pass.Do(() => desktop.MoveTo(x, y));
+            pass.Do(() => desktop.Hands.MoveTo(x, y));
             await Task.Delay(Hover, clock, token);
             pass.Do(() =>
             {
-                desktop.MoveTo(x, y);
-                Allowed(desktop.At(x, y));
-                desktop.Click(MouseButton.Left, 1);
+                desktop.Hands.MoveTo(x, y);
+                Allowed(desktop.Windows.At(x, y));
+                desktop.Hands.Click(MouseButton.Left, 1);
             });
             await Task.Delay(Poll, clock, token);
         }
@@ -744,11 +744,11 @@ public sealed partial class Operator(
             return;
         pass.Do(() =>
         {
-            Allowed(desktop.Focused());
-            desktop.Key("ctrl", true);
-            desktop.Key("a", true);
-            desktop.Key("a", false);
-            desktop.Key("ctrl", false);
+            Allowed(desktop.Windows.Focused());
+            desktop.Hands.Key("ctrl", true);
+            desktop.Hands.Key("a", true);
+            desktop.Hands.Key("a", false);
+            desktop.Hands.Key("ctrl", false);
         });
     }
 
@@ -762,8 +762,8 @@ public sealed partial class Operator(
             var chord = Chord(keys);
             // It is what a small model reaches for whatever is to be done with a window.
             if (chord.Contains("alt") && chord.Contains("f4"))
-                throw new NotDone("Alt+F4 closes a window, so it was not pressed." + (desktop.Arranges ? " To minimize or move a window call arrange_window." : "") + " To close one, if the person asked for that, call close_window.");
-            if (chord.FirstOrDefault(k => !desktop.HasKey(k)) is { } unknown)
+                throw new NotDone("Alt+F4 closes a window, so it was not pressed." + (desktop.Arranger is not null ? " To minimize or move a window call arrange_window." : "") + " To close one, if the person asked for that, call close_window.");
+            if (chord.FirstOrDefault(k => !desktop.Hands.HasKey(k)) is { } unknown)
                 throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+Left, Win, Down, PageDown.");
             if (chord.Count == 2 && chord.Contains("shift") && (chord.Contains("delete") || chord.Contains("del")))
                 throw new NotDone("Shift+Delete deletes a file for good, so it was not pressed. Delete moves it to the recycle bin; in a text, Ctrl+X cuts.");
@@ -809,8 +809,8 @@ public sealed partial class Operator(
             {
                 pass.Do(() =>
                 {
-                    Allowed(desktop.Focused());
-                    desktop.Key(key, true);
+                    Allowed(desktop.Windows.Focused());
+                    desktop.Hands.Key(key, true);
                 });
                 held.Push(key);
                 await Task.Delay(TimeSpan.FromMilliseconds(20), clock, token);
@@ -820,7 +820,7 @@ public sealed partial class Operator(
         {
             // The stop has let go of them itself, and letting go of a key that is not held does nothing.
             while (held.TryPop(out var key))
-                desktop.Key(key, false);
+                desktop.Hands.Key(key, false);
         }
     }
 
@@ -868,7 +868,7 @@ public sealed partial class Operator(
     // The open window of a title, a part of one, or a program. Of several it is the one in front when that is enough to know it by.
     private WindowInfo Find(string title, bool orFront = false)
     {
-        var windows = desktop.Windows();
+        var windows = desktop.Windows.All();
         // A long title is told cut short, with this mark at its end.
         var wanted = ComputerState.Plain(title.Trim().TrimEnd('…'));
         Func<WindowInfo, bool>[] ways =
@@ -885,7 +885,7 @@ public sealed partial class Operator(
             var found = windows.Where(way).ToList();
             if (found.Count == 1)
                 return found[0];
-            if (orFront && found.FirstOrDefault(w => w.Id == desktop.Focused()?.Id) is { } front)
+            if (orFront && found.FirstOrDefault(w => w.Id == desktop.Windows.Focused()?.Id) is { } front)
                 return front;
             if (found.Count > 1)
                 throw new NotDone($"More than one window matches '{title}'. Name one as it stands here:\n" + string.Join("\n", found.Select(w => "- " + Named(w, windows))));
@@ -904,10 +904,10 @@ public sealed partial class Operator(
     public Task<ToolOutcome> CloseAsync(CallMeta call, string? window, CancellationToken cancellationToken)
     {
         WindowInfo? closing = null;
-        bool Open() => closing is { } it && desktop.Windows().Any(w => w.Id == it.Id);
+        bool Open() => closing is { } it && desktop.Windows.All().Any(w => w.Id == it.Id);
         return ActAsync(call, "Asked it to close.", cancellationToken, async (pass, token) =>
         {
-            if (desktop.Focused() is not { Shell: false } front)
+            if (desktop.Windows.Focused() is not { Shell: false } front)
                 throw new NotDone("No window is in front, so there is none to close. The other open windows are left as they are unless the person asked to close them.");
             Allowed(front);
             // Asked to close one, a small model goes on to the next as it comes to the front. Whether the person meant more is for it to
@@ -920,8 +920,8 @@ public sealed partial class Operator(
 
             pass.Do(() =>
             {
-                Allowed(desktop.Focused());
-                desktop.Close(front);
+                Allowed(desktop.Windows.Focused());
+                desktop.Windows.Close(front);
             });
             closing = front;
             if (await UntilAsync(() => !Open(), AnswersWithin, token))
@@ -948,7 +948,7 @@ public sealed partial class Operator(
             if (to is null && string.IsNullOrWhiteSpace(monitor))
                 throw new NotDone($"Nothing was moved: say in place where it goes, which is {Places.Names}, or in monitor on which one.");
             // One that goes out of sight is not brought to the front for it.
-            var target = away && !string.IsNullOrWhiteSpace(window) ? Find(window, orFront: true) : desktop.Focused();
+            var target = away && !string.IsNullOrWhiteSpace(window) ? Find(window, orFront: true) : desktop.Windows.Focused();
             if (target is null or { Shell: true })
                 throw new NotDone("No window is in front, so nothing was moved. Name the one that is meant in window.");
             Allowed(target);
@@ -960,7 +960,7 @@ public sealed partial class Operator(
     {
         if (target.Minimized)
             return $"{Named(target)} is minimized already.";
-        pass.Do(() => desktop.Stand(target, Standing.Minimized));
+        pass.Do(() => desktop.Arranger!.Stand(target, Standing.Minimized));
         if (!await UntilAsync(() => Now(target) is null or { Minimized: true }, ComesForwardWithin, token))
             throw new NotDone($"{Named(target)} did not let itself be minimized.");
         // A dialog goes with its window and is listed no more, which is not to be told as closed.
@@ -972,7 +972,7 @@ public sealed partial class Operator(
 
     private async Task<string> PutAsync(EmergencyStop.Pass pass, WindowInfo target, Place? place, string? monitor, CancellationToken token)
     {
-        var all = desktop.Monitors();
+        var all = desktop.Screen.Monitors();
         var from = MonitorOf(target);
         var on = string.IsNullOrWhiteSpace(monitor) ? from : Places.Screen(monitor, from, all)
             ?? throw new NotDone(all.Count < 2
@@ -991,7 +991,7 @@ public sealed partial class Operator(
         // Back to its own size first: what fills a monitor cannot be moved. Up from the taskbar it may fill it still.
         for (var step = 0; step < 2 && Now(target) is { } still && (still.Maximized || still.Minimized) && !(fills && on.Number == from.Number); step++)
         {
-            pass.Do(() => desktop.Stand(target, Standing.Restored));
+            pass.Do(() => desktop.Arranger!.Stand(target, Standing.Restored));
             await UntilAsync(() => Now(target) is { } now && (now.Maximized, now.Minimized) != (still.Maximized, still.Minimized), ComesForwardWithin, token);
         }
 
@@ -1000,7 +1000,7 @@ public sealed partial class Operator(
             await StandAsync(pass, target, on, part, token);
         if (fills)
         {
-            pass.Do(() => desktop.Stand(target, Standing.Maximized));
+            pass.Do(() => desktop.Arranger!.Stand(target, Standing.Maximized));
             if (!await UntilAsync(() => Now(target) is { Maximized: true }, ComesForwardWithin, token))
                 throw new NotDone($"{Named(target)} did not let itself be maximized.", look: true);
             return $"{Named(target)} is maximized{where} now.";
@@ -1027,7 +1027,7 @@ public sealed partial class Operator(
                 : Places.Inside(now.Bounds with { X = room.X, Y = room.Y }, on.Room);
             if (Stands(now.Bounds, goal))
                 return;
-            pass.Do(() => desktop.Put(now, goal));
+            pass.Do(() => desktop.Arranger!.Put(now, goal));
             await UntilAsync(() => Now(target) is not { } moved || Stands(moved.Bounds, goal), AnswersWithin, token);
             await Task.Delay(Poll, clock, token);
         }
@@ -1041,34 +1041,34 @@ public sealed partial class Operator(
     // empty desktop takes it that nothing else is open.
     private async Task NextAsync(EmergencyStop.Pass pass, CancellationToken token)
     {
-        bool Empty() => desktop.Focused() is null or { Shell: true } or { Minimized: true };
-        if (await UntilAsync(() => !Empty(), AnswersWithin, token) || desktop.Windows().FirstOrDefault(w => !w.Minimized) is not { } next)
+        bool Empty() => desktop.Windows.Focused() is null or { Shell: true } or { Minimized: true };
+        if (await UntilAsync(() => !Empty(), AnswersWithin, token) || desktop.Windows.All().FirstOrDefault(w => !w.Minimized) is not { } next)
             return;
         pass.Check();
-        desktop.Bring(next);
+        desktop.Windows.Bring(next);
         await UntilAsync(() => !Empty(), ComesForwardWithin, token);
     }
 
-    private WindowInfo? Now(WindowInfo window) => desktop.Windows().FirstOrDefault(w => w.Id == window.Id);
+    private WindowInfo? Now(WindowInfo window) => desktop.Windows.All().FirstOrDefault(w => w.Id == window.Id);
 
     public Task<ToolOutcome> OpenAsync(CallMeta call, string program, CancellationToken cancellationToken) =>
         ActAsync(call, $"Started {program}.", cancellationToken, async (pass, token) =>
         {
             if (offLimits.ReasonToOpen(program) is { } reason)
                 throw new NotDone(reason);
-            var before = desktop.Focused()?.Id;
-            var open = desktop.Windows().Select(w => w.Id).ToHashSet();
+            var before = desktop.Windows.Focused()?.Id;
+            var open = desktop.Windows.All().Select(w => w.Id).ToHashSet();
             pass.Check();
-            if (!await Task.Run(() => desktop.Open(program), token))
+            if (!await Task.Run(() => desktop.Programs.Open(program), token))
                 throw new NotDone($"There is no program called '{program}' on this computer. {Installed()}");
             // Its window may open behind a notification, which has the keyboard then.
-            WindowInfo? New() => desktop.Windows().FirstOrDefault(w => !open.Contains(w.Id) && !w.Minimized);
-            await UntilAsync(() => desktop.Focused() is { Shell: false } now ? now.Id != before : New() is not null, OpensWithin, token);
-            if (desktop.Focused() is null or { Shell: true } && New() is { } hidden)
+            WindowInfo? New() => desktop.Windows.All().FirstOrDefault(w => !open.Contains(w.Id) && !w.Minimized);
+            await UntilAsync(() => desktop.Windows.Focused() is { Shell: false } now ? now.Id != before : New() is not null, OpensWithin, token);
+            if (desktop.Windows.Focused() is null or { Shell: true } && New() is { } hidden)
             {
                 pass.Check();
-                desktop.Bring(hidden);
-                await UntilAsync(() => desktop.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
+                desktop.Windows.Bring(hidden);
+                await UntilAsync(() => desktop.Windows.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
             }
         }, new Vain($"open {program}", " It has shown no window yet: wait for it before opening it again."));
 
@@ -1076,7 +1076,7 @@ public sealed partial class Operator(
     private string Installed()
     {
         const int most = 80;
-        var names = desktop.Programs().Where(p => offLimits.ReasonToOpen(p) is null).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = desktop.Programs.Names().Where(p => offLimits.ReasonToOpen(p) is null).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList();
         return names.Count == 0 ? "Its menu lists none."
             : $"Its programs are: {string.Join(", ", names.Take(most))}{(names.Count > most ? $" and {names.Count - most} more" : "")}.";
     }
@@ -1088,22 +1088,22 @@ public sealed partial class Operator(
             var (path, why) = Paths.Find(text);
             if (path is null)
                 throw new NotDone(why);
-            var (before, open) = (desktop.Focused(), desktop.Windows());
+            var (before, open) = (desktop.Windows.Focused(), desktop.Windows.All());
             pass.Check();
-            if (!await Task.Run(() => desktop.OpenPath(path), token))
+            if (!await Task.Run(() => desktop.Programs.OpenPath(path), token))
                 throw new NotDone($"This computer has no program set to open '{path}' with.");
             if (Board is not null && File.Exists(path))
                 _went = WentIn(Add(new ClipboardEntry { Kind = ClipboardEntry.KindOf(path), Files = [path] }));
-            bool Came() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title);
+            bool Came() => desktop.Windows.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title);
             // A program that is open already may show it in the window it has, on another workspace, and leave that out of sight.
             var name = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(path));
-            WindowInfo? Showing() => name.Length == 0 ? null : desktop.Windows().FirstOrDefault(w => w.Title.Contains(name, StringComparison.OrdinalIgnoreCase) && offLimits.Reason(w) is null);
+            WindowInfo? Showing() => name.Length == 0 ? null : desktop.Windows.All().FirstOrDefault(w => w.Title.Contains(name, StringComparison.OrdinalIgnoreCase) && offLimits.Reason(w) is null);
             await UntilAsync(() => Came() || (Showing() is { } there && !open.Any(w => w.Id == there.Id && w.Title == there.Title)), OpensWithin, token);
-            if (!await UntilAsync(Came, ComesForwardWithin, token) && Showing() is { } hidden && hidden.Id != desktop.Focused()?.Id)
+            if (!await UntilAsync(Came, ComesForwardWithin, token) && Showing() is { } hidden && hidden.Id != desktop.Windows.Focused()?.Id)
             {
                 pass.Check();
-                desktop.Bring(hidden);
-                await UntilAsync(() => desktop.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
+                desktop.Windows.Bring(hidden);
+                await UntilAsync(() => desktop.Windows.Focused()?.Id == hidden.Id, ComesForwardWithin, token);
             }
         }, new Vain($"open {text}", " It has shown no window yet: wait for it before opening it again."));
 
@@ -1119,11 +1119,11 @@ public sealed partial class Operator(
             there = await ToItsTabAsync(pass, uri, token);
             if (there)
                 return;
-            var before = desktop.Focused();
+            var before = desktop.Windows.Focused();
             pass.Check();
-            if (!await Task.Run(() => desktop.OpenAddress(uri), token))
+            if (!await Task.Run(() => desktop.Programs.OpenAddress(uri), token))
                 throw new NotDone("This computer has nothing set to open web addresses with. Open a browser with open_app and type the address there.");
-            await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
+            await UntilAsync(() => desktop.Windows.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
         }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."),
             came: _ => there ? "It was open in a tab already, which is in front now." : null, page: true, unseen: () => there);
     }
@@ -1131,19 +1131,19 @@ public sealed partial class Operator(
     // Brings the tab to the front that has an address open; false when no browser has one.
     private async Task<bool> ToItsTabAsync(EmergencyStop.Pass pass, Uri address, CancellationToken token)
     {
-        var browsers = desktop.Windows().Where(w => TabSearch.Of(w.Program) is not null && offLimits.Reason(w) is null)
+        var browsers = desktop.Windows.All().Where(w => TabSearch.Of(w.Program) is not null && offLimits.Reason(w) is null)
             .DistinctBy(w => w.Program, StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var browser in browsers)
         {
             // One that is minimized says nothing of itself.
             if (!browser.Minimized && !HasBar(await SaysAsync(browser)))
                 continue;
-            if (browser.Id != desktop.Focused()?.Id)
+            if (browser.Id != desktop.Windows.Focused()?.Id)
             {
                 pass.Check();
-                desktop.Bring(browser);
+                desktop.Windows.Bring(browser);
                 // The address opens all the same where the system keeps another window in front.
-                if (!await UntilAsync(() => desktop.Focused()?.Id == browser.Id, ComesForwardWithin, token))
+                if (!await UntilAsync(() => desktop.Windows.Focused()?.Id == browser.Id, ComesForwardWithin, token))
                     continue;
             }
 
@@ -1157,7 +1157,7 @@ public sealed partial class Operator(
         return false;
 
         async Task<IReadOnlyList<ControlInfo>> SaysAsync(WindowInfo window) =>
-            await Task.Run(() => desktop.Controls(window), CancellationToken.None).WaitAsync(token);
+            await Task.Run(() => desktop.Names?.Controls(window) ?? [], CancellationToken.None).WaitAsync(token);
     }
 
     private static bool IsBar(ControlInfo control) => control is { Kind: ControlKind.Field or ControlKind.Choice, Value: not null, Dialog: null };
@@ -1208,7 +1208,7 @@ public sealed partial class Operator(
         await ChordAsync(pass, ["escape"], token);
         return false;
 
-        async Task<IReadOnlyList<ControlInfo>> Controls() => await Task.Run(() => desktop.Controls(browser), CancellationToken.None).WaitAsync(token);
+        async Task<IReadOnlyList<ControlInfo>> Controls() => await Task.Run(() => desktop.Names?.Controls(browser) ?? [], CancellationToken.None).WaitAsync(token);
 
         async Task WriteAsync(string text)
         {
@@ -1216,9 +1216,9 @@ public sealed partial class Operator(
             {
                 pass.Do(() =>
                 {
-                    if (desktop.Focused()?.Id != browser.Id)
+                    if (desktop.Windows.Focused()?.Id != browser.Id)
                         throw new NotDone("The focus left the browser, so the address was not opened.", look: true);
-                    desktop.Type(rune);
+                    desktop.Hands.Type(rune);
                 });
                 await Task.Delay(BetweenCharacters, clock, token);
             }
@@ -1242,7 +1242,7 @@ public sealed partial class Operator(
                 "previous" or "back" => MediaActs.Previous,
                 _ => throw new NotDone($"The action is play, pause, next or previous, not '{action}'."),
             };
-            var all = await Task.Run(desktop.Media, token);
+            var all = await Task.Run(desktop.Media!.Now, token);
             if (Playing.For(act, program, all) is not { } it)
                 throw new NotDone(all.Count == 0
                     ? "Nothing on this computer plays or is paused, so there is nothing to control. Open what the person wants to hear or see and start it there."
@@ -1254,14 +1254,14 @@ public sealed partial class Operator(
             if (act == MediaActs.Play && it.Plays)
                 return ToolOutcome.Text($"{it.Called} plays already, in {it.Program}.");
             pass.Check();
-            if (!await Task.Run(() => desktop.Ask(it, act), token))
+            if (!await Task.Run(() => desktop.Media!.Ask(it, act), token))
                 throw new NotDone($"{it.Program} does not take that now. {it.Called} is {(it.Plays ? "playing" : "paused")} there: use its own buttons.");
             var now = it;
             var until = clock.GetUtcNow() + PlaysWithin;
             while (!Done() && clock.GetUtcNow() < until)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(50), clock, token);
-                now = (await Task.Run(desktop.Media, token)).FirstOrDefault(p => p.Source == it.Source && p.Number == it.Number) ?? now;
+                now = (await Task.Run(desktop.Media!.Now, token)).FirstOrDefault(p => p.Source == it.Source && p.Number == it.Number) ?? now;
             }
 
             return ToolOutcome.Text(Done()
@@ -1306,7 +1306,7 @@ public sealed partial class Operator(
                     = (null, call.TurnId, null, null, null, null, null, null, null, false, false, null, false, null, null, false, false, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
-            work.On(call.TurnId, MonitorOf(desktop.Focused()));
+            work.On(call.TurnId, MonitorOf(desktop.Windows.Focused()));
             try
             {
                 var outcome = await DoneOrToldAsync(pass, either.Token);
@@ -1423,7 +1423,7 @@ public sealed partial class Operator(
     private async Task<WindowInfo?> ToFrontAsync(EmergencyStop.Pass pass, string title, CancellationToken token)
     {
         var target = Find(title, orFront: true);
-        if (target.Id == desktop.Focused()?.Id)
+        if (target.Id == desktop.Windows.Focused()?.Id)
             return null;
         Allowed(target);
         await BringAsync(pass, target, token);
@@ -1431,7 +1431,7 @@ public sealed partial class Operator(
         await SettleAsync(token);
         var (names, _) = await SaidAsync(page: false, token);
         var (area, window) = Showing(null);
-        _view = new View(area, window, desktop.Glance(area), names, window is null ? [] : pages.Dialogs(window.Id));
+        _view = new View(area, window, desktop.Screen.Glance(area), names, window is null ? [] : pages.Dialogs(window.Id));
         (_unread, _read, _brought) = (false, window?.Id, true);
         return target;
     }
@@ -1439,8 +1439,8 @@ public sealed partial class Operator(
     private async Task BringAsync(EmergencyStop.Pass pass, WindowInfo target, CancellationToken token)
     {
         pass.Check();
-        desktop.Bring(target);
-        if (!await UntilAsync(() => desktop.Focused()?.Id == target.Id, ComesForwardWithin, token))
+        desktop.Windows.Bring(target);
+        if (!await UntilAsync(() => desktop.Windows.Focused()?.Id == target.Id, ComesForwardWithin, token))
             throw new NotDone($"The system did not bring {Named(target)} to the front. Click it instead, if look_at_monitor shows it.");
     }
 
@@ -1457,9 +1457,9 @@ public sealed partial class Operator(
     // the moment before the action: a program that was slow to answer the last one is seen now.
     private int Changed(bool butTheTouch = false)
     {
-        if (_view is not { } view || AreaOf(desktop.Focused(), view) != view.Area)
+        if (_view is not { } view || AreaOf(desktop.Windows.Focused(), view) != view.Area)
             return int.MaxValue;
-        var now = desktop.Glance(view.Area);
+        var now = desktop.Screen.Glance(view.Area);
         var touched = Cells(now, _touched, view.Area);
         // What is done to a video itself is never taken for nothing.
         var over = Already is { } moving && !touched.Overlaps(moving) ? moving : [];
@@ -1475,7 +1475,7 @@ public sealed partial class Operator(
     // Whether the page in front is on its way, and worth waiting for.
     private bool Loads()
     {
-        if (desktop.Focused() is not { } front)
+        if (desktop.Windows.Focused() is not { } front)
             return false;
         var loads = pages.IsLoading(front.Id);
         if (!loads && _endless == front.Id)
@@ -1487,9 +1487,9 @@ public sealed partial class Operator(
     // altogether says nothing of the kind.
     private Moving? Stirring()
     {
-        if (_view is not { } view || AreaOf(desktop.Focused(), view) != view.Area)
+        if (_view is not { } view || AreaOf(desktop.Windows.Focused(), view) != view.Area)
             return null;
-        var now = desktop.Glance(view.Area);
+        var now = desktop.Screen.Glance(view.Area);
         // Fewer are a caret that blinks.
         if (!now.DiffersFrom(view.Seen))
             return null;
@@ -1530,7 +1530,7 @@ public sealed partial class Operator(
         await Task.Delay(Poll, clock, cancellationToken);
         var until = clock.GetUtcNow() + SettleAtMost;
         var (area, window) = Showing(null);
-        var last = desktop.Glance(area);
+        var last = desktop.Screen.Glance(area);
         var moved = new Dictionary<int, int>();
         var looks = 0;
         _menuSaid = null;
@@ -1541,11 +1541,11 @@ public sealed partial class Operator(
             var rest = Poll - (clock.GetUtcNow() - at);
             await Task.Delay(rest > Breath ? rest : Breath, clock, cancellationToken);
             // Which menu is open decides what is looked at, and what is behind one is not waited for.
-            if (desktop.Signals is { } signals && signals.Menus != _menusRead)
+            if (desktop.Windows.Signals is { } signals && signals.Menus != _menusRead)
                 _menuSaid = await NamesAsync(cancellationToken) is { Behind: not null } said ? said : null;
             var (now, front) = Showing(null);
             at = clock.GetUtcNow();
-            var next = desktop.Glance(now);
+            var next = desktop.Screen.Glance(now);
             if (now == area && front?.Id == window?.Id)
             {
                 var over = PassedOver(window?.Id, area);
@@ -1608,7 +1608,7 @@ public sealed partial class Operator(
         while (true)
         {
             // The system says when a window comes or goes, and it is looked at then. What it says nothing of is looked for all the same.
-            var told = desktop.Signals?.Next;
+            var told = desktop.Windows.Signals?.Next;
             if (holds())
                 return true;
             if (clock.GetUtcNow() >= until)
@@ -1632,7 +1632,7 @@ public sealed partial class Operator(
         for (var taken = 1; ; taken++)
         {
             (area, window) = Showing(monitor);
-            (shown, seen) = desktop.Look(area);
+            (shown, seen) = desktop.Screen.Look(area);
             // A monitor asked for shows more windows than the one that is named.
             (names, var waited) = monitor is null ? await SaidAsync(page, cancellationToken) : (OnScreen.Nothing, false);
             // What was drawn while the page was loading is not what it came to, whatever still moves on it.
@@ -1651,7 +1651,7 @@ public sealed partial class Operator(
             bool Moved()
             {
                 var (now, front) = Showing(null);
-                return now != area || front?.Id != window?.Id || desktop.Glance(area) is var again && again.DiffersFrom(seen, Aside(again, window?.Id, area));
+                return now != area || front?.Id != window?.Id || desktop.Screen.Glance(area) is var again && again.DiffersFrom(seen, Aside(again, window?.Id, area));
             }
         }
 
@@ -1659,10 +1659,10 @@ public sealed partial class Operator(
         unsaved |= window is { Unsaved: true } && _view?.Window?.Id != window.Id;
         _view = new View(area, window, seen, monitor is null ? names : null, window is null ? [] : pages.Dialogs(window.Id));
         _unread = true;
-        var focused = window ?? desktop.Focused();
+        var focused = window ?? desktop.Windows.Focused();
         // One request to close a window is taken for the next one too, as another comes to the front.
         var uncovered = window is not null && _known is { Front: { } last } known && last.Id != window.Id
-            && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id || w.Minimized);
+            && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows.All().All(w => w.Id != last.Id || w.Minimized);
         var what = window is not null && names.Behind is not null
             ? $"The picture shows the menu that is open in {Named(window)}, and nothing else of the window."
             : window is not null
@@ -1674,7 +1674,7 @@ public sealed partial class Operator(
             before = before is null ? changes : $"{before} {changes}";
         if (window is not null)
             before = Waits(window) is { } waits ? $"{before}{(before is null ? "" : " ")}{waits}" : before;
-        var forGood = monitor is null && window is not null && await Task.Run(() => desktop.AsksToDeleteForGood(window), cancellationToken);
+        var forGood = monitor is null && window is not null && await Task.Run(() => desktop.Bin?.AsksToDeleteForGood(window) == true, cancellationToken);
         // Once a turn for each kind of window, as it is first shown. The notes speak of the assistant's clipboard, so they are for where it has one.
         var howTo = Board is not null && window is not null && names.Behind is null && HowTo.For(window, names) is { } note && _told.Add(note) ? HowTo.Told(note) : "";
         return ToolOutcome.Text((before is null ? "" : before + " ") + what + names.List(Board is null ? "" : WholePage) + (names is { HasPage: true, Dialogs.Count: > 0 } ? CookiesRefused : "") + (forGood ? "\nWindows asks here whether to delete for good." + ForGood : "") + howTo).WithPicture(picture, "image/png");
@@ -1692,24 +1692,24 @@ public sealed partial class Operator(
         const int many = 12, share = 3;
         var (start, waited) = (clock.GetUtcNow(), false);
         // A program shows its window before it can say what stands in it. A game never says so, and is waited for this once.
-        var met = desktop.Focused() is { } it && _asked.Contains(it.Id);
+        var met = desktop.Windows.Focused() is { } it && _asked.Contains(it.Id);
         while (true)
         {
-            var names = _menuSaid is { } menu && desktop.Signals?.Menus == _menusRead ? menu : await NamesAsync(cancellationToken);
+            var names = _menuSaid is { } menu && desktop.Windows.Signals?.Menus == _menusRead ? menu : await NamesAsync(cancellationToken);
             _menuSaid = null;
-            var first = !names.IsEmpty && desktop.Focused() is { } front && _asked.Add(front.Id);
+            var first = !names.IsEmpty && desktop.Windows.Focused() is { } front && _asked.Add(front.Id);
             // A menu names less than the window it is open in, and nothing is missing then.
-            var emptied = names.Behind is null && _view is { Names: { Behind: null } before } view && view.Window?.Id == desktop.Focused()?.Id
+            var emptied = names.Behind is null && _view is { Names: { Behind: null } before } view && view.Window?.Id == desktop.Windows.Focused()?.Id
                 && ((before.Count >= many && names.Count * share < before.Count) || (before.HasPage && !names.HasPage));
             // A system that names nothing names no page either.
             _named |= !names.IsEmpty;
-            var coming = first || emptied || (names.IsEmpty && _named && !met && desktop.Focused() is { Shell: false }) || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage && names.Behind is null);
+            var coming = first || emptied || (names.IsEmpty && _named && !met && desktop.Windows.Focused() is { Shell: false }) || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage && names.Behind is null);
             var loads = Loads();
             if (clock.GetUtcNow() - start is var past && (loads ? past >= LoadsWithin : !coming || past >= NamedWithin))
             {
                 if (loads)
-                    _endless = desktop.Focused()?.Id;
-                if (desktop.Focused() is { } asked)
+                    _endless = desktop.Windows.Focused()?.Id;
+                if (desktop.Windows.Focused() is { } asked)
                     _asked.Add(asked.Id);
                 return (names, waited);
             }
@@ -1723,14 +1723,14 @@ public sealed partial class Operator(
     private async Task<OnScreen> NamesAsync(CancellationToken cancellationToken)
     {
         // Counted before they are read: one that opens meanwhile is read next.
-        var menus = desktop.Signals?.Menus ?? 0;
-        if (desktop.Focused() is not { Minimized: false } front || offLimits.Reason(front) is not null)
+        var menus = desktop.Windows.Signals?.Menus ?? 0;
+        if (desktop.Windows.Focused() is not { Minimized: false } front || offLimits.Reason(front) is not null)
         {
             (_menu, _menusRead) = (null, menus);
             return OnScreen.Nothing;
         }
 
-        var controls = WithoutClosed(front, await Task.Run(() => desktop.Controls(front), CancellationToken.None).WaitAsync(cancellationToken));
+        var controls = WithoutClosed(front, await Task.Run(() => desktop.Names?.Controls(front) ?? [], CancellationToken.None).WaitAsync(cancellationToken));
         var open = OpenMenus(front, controls, menus);
         (_menu, _menusRead) = (null, menus);
         var names = OnScreen.Of(controls, Showing(null).Area);
@@ -1794,13 +1794,13 @@ public sealed partial class Operator(
     {
         if (monitor is not null)
             return (monitor.Bounds, null);
-        var focused = desktop.Focused();
+        var focused = desktop.Windows.Focused();
         var on = MonitorOf(focused).Bounds;
         if (focused is null or { Shell: true } or { Minimized: true })
             return (on, null);
         if (_menu is { } menu && menu.Window == focused.Id)
             return (menu.Area, focused);
-        var area = desktop.Popups(focused).Aggregate(focused.Bounds, (all, popup) => all.Around(popup)).Within(on);
+        var area = desktop.Windows.Popups(focused).Aggregate(focused.Bounds, (all, popup) => all.Around(popup)).Within(on);
         return area.Width < Least.Width || area.Height < Least.Height ? (on, null) : (area, focused);
     }
 
@@ -1812,7 +1812,7 @@ public sealed partial class Operator(
 
     private MonitorInfo MonitorAt(Area area)
     {
-        var monitors = desktop.Monitors();
+        var monitors = desktop.Screen.Monitors();
         var (x, y) = (area.X + area.Width / 2, area.Y + area.Height / 2);
         return (area.IsEmpty ? null : monitors.FirstOrDefault(m => m.Bounds.Contains(x, y))) ?? monitors.FirstOrDefault(m => m.Primary) ?? monitors[0];
     }
@@ -1840,7 +1840,7 @@ public sealed partial class Operator(
             throw new NotDone("That point was read before the last action, and the screen has changed since. Read the point on the newest picture, one action at a time.");
         if (x is < 0 or > Scale || y is < 0 or > Scale)
             throw new NotDone($"A point runs from 0 to {Scale} across and down the newest picture; {x}, {y} is outside it.");
-        if (AreaOf(desktop.Focused(), view) != view.Area)
+        if (AreaOf(desktop.Windows.Focused(), view) != view.Area)
             throw new NotDone("The window in front is not where or what it was in your picture, so nothing was done.", look: true);
         return (view.Area.X + Math.Min(view.Area.Width - 1, x * view.Area.Width / Scale), view.Area.Y + Math.Min(view.Area.Height - 1, y * view.Area.Height / Scale));
     }
@@ -1848,7 +1848,7 @@ public sealed partial class Operator(
     // The window in front, when it may be used.
     private WindowInfo? Front()
     {
-        var focused = desktop.Focused();
+        var focused = desktop.Windows.Focused();
         Allowed(focused);
         return focused;
     }
@@ -1871,7 +1871,7 @@ public sealed partial class Operator(
         if (offLimits.Reason(window) is { } reason)
             throw new NotDone(reason);
         // The keyboard is heard by the window in front, whatever is clicked: with an administrator's window there, the stop is not.
-        if (desktop.Focused() is { Elevated: true } front && front.Id != window?.Id && offLimits.Reason(front) is { } deaf)
+        if (desktop.Windows.Focused() is { Elevated: true } front && front.Id != window?.Id && offLimits.Reason(front) is { } deaf)
             throw new NotDone(deaf);
     }
 

@@ -51,7 +51,7 @@ public sealed partial class Operator
     {
         if (Board is not { } board || _went is not null)
             return _went;
-        if (desktop.Focused() is not { Shell: false } front)
+        if (desktop.Windows.Focused() is not { Shell: false } front)
             return null;
         if (board.Changes is var now && now != _changes)
         {
@@ -65,7 +65,7 @@ public sealed partial class Operator
             return Copied(copied, front) is { } entry ? WentIn(entry) : null;
         }
 
-        if (!selects || await Task.Run(() => desktop.Selected(front), CancellationToken.None).WaitAsync(token) is not { } text || string.IsNullOrWhiteSpace(text))
+        if (!selects || await Task.Run(() => desktop.Names?.Selected(front), CancellationToken.None).WaitAsync(token) is not { } text || string.IsNullOrWhiteSpace(text))
             return null;
         return WentIn(Add(new ClipboardEntry { Kind = EntryKind.Text, Text = text, Program = front.Program, Title = front.Title }, grows: true));
     }
@@ -202,8 +202,8 @@ public sealed partial class Operator
     // A document just opened has its cursor before its first word, which is hardly ever where a thing is meant to go. It is asked for once.
     private async Task SomewhereAsync(CancellationToken token)
     {
-        if (_where || desktop.Focused() is not { Shell: false } front || (await NamesAsync(token)).WithKeyboard is not { Control: { Kind: ControlKind.Field } control } at || OfOneLine(control)
-            || !await Task.Run(() => desktop.CursorAtStart(front), CancellationToken.None).WaitAsync(token))
+        if (_where || desktop.Windows.Focused() is not { Shell: false } front || (await NamesAsync(token)).WithKeyboard is not { Control: { Kind: ControlKind.Field } control } at || OfOneLine(control)
+            || !await Task.Run(() => desktop.Names?.CursorAtStart(front) == true, CancellationToken.None).WaitAsync(token))
             return;
         _where = true;
         throw new NotDone($"The cursor in '{at.Called}' stands before its first word, so nothing was pasted yet. Call paste again with below, which says where it goes: \"the last line\" for the end, or the words of the line it goes under. If it goes before all that is there, call paste as you did.");
@@ -242,13 +242,13 @@ public sealed partial class Operator
         if (Front() is not { Shell: false } into)
             throw new NotDone("No window has the focus, so nothing was pasted. Name its window in window.");
         // A folder that was clicked is selected and not open, and what is pasted would land beside it. Whoever clicks it and pastes means the folder.
-        var stays = entry.Files.Count > 0 && into.Program == entry.Program && into.Title == entry.Title && into.Class == HowTo.FolderWindow;
+        var stays = entry.Files.Count > 0 && into.Program == entry.Program && into.Title == entry.Title && into.Sort == WindowSort.Folder;
         if (stays && ChosenFolder(entry) is { } chosen)
         {
             await ChordAsync(pass, ["enter"], token);
-            if (await UntilAsync(() => desktop.Focused() is { Class: HowTo.FolderWindow } now && now.Title != into.Title, ComesForwardWithin, token))
+            if (await UntilAsync(() => desktop.Windows.Focused() is { Sort: WindowSort.Folder } now && now.Title != into.Title, ComesForwardWithin, token))
             {
-                (into, stays) = (desktop.Focused()!, false);
+                (into, stays) = (desktop.Windows.Focused()!, false);
                 opened = $"Opened the folder '{ComputerState.Plain(chosen)}'. ";
             }
         }
@@ -272,8 +272,8 @@ public sealed partial class Operator
 
     // A paste into "the window Trip" just after Trip was clicked in a folder means that folder, which is opened for it: no window has its name yet.
     private string? ButTheChosen(string? window) =>
-        window is not null && _selected is { } chosen && desktop.Focused() is { Class: HowTo.FolderWindow } && Unnumbered(chosen).Equals(window.Trim(), StringComparison.OrdinalIgnoreCase)
-        && !desktop.Windows().Any(w => w.Title.Contains(window.Trim(), StringComparison.OrdinalIgnoreCase)) ? null : window;
+        window is not null && _selected is { } chosen && desktop.Windows.Focused() is { Sort: WindowSort.Folder } && Unnumbered(chosen).Equals(window.Trim(), StringComparison.OrdinalIgnoreCase)
+        && !desktop.Windows.All().Any(w => w.Title.Contains(window.Trim(), StringComparison.OrdinalIgnoreCase)) ? null : window;
 
     // Of several things with one name each is told with a number behind it.
     private static string Unnumbered(string called) => called.LastIndexOf(" #", StringComparison.Ordinal) is > 0 and var number ? called[..number] : called;
@@ -289,7 +289,7 @@ public sealed partial class Operator
 
     // What the model took to put somewhere, told as another folder is shown: it goes on as if it were done.
     private string? Waits(WindowInfo window) =>
-        !_pasted && window.Class == HowTo.FolderWindow && _newest is { Captured: false, Files.Count: > 0, Program: "explorer" } taken && taken.Title != window.Title
+        !_pasted && window.Sort == WindowSort.Folder && _newest is { Captured: false, Files.Count: > 0 } taken && taken.Program == window.Program && taken.Title != window.Title
             ? $"{(taken.Files.Count == 1 ? $"The {taken.Called} {NameOf(taken.Files[0])} is" : $"The {taken.Called} are")} {(taken.Cut ? "cut" : "copied")} and not pasted yet: press Ctrl+V to put {(taken.Files.Count == 1 ? "it" : "them")} into the folder '{ComputerState.Plain(window.Title)}'."
             : null;
 }

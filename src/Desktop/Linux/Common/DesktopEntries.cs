@@ -3,7 +3,7 @@ using System.Text;
 
 using TheKrystalShip.Desktop.Screen;
 
-namespace TheKrystalShip.Desktop.Linux;
+namespace TheKrystalShip.Desktop.Linux.Common;
 
 /// <summary>The programs of this computer's menu, from their desktop entries, and how one is started apart from this program.</summary>
 internal static class DesktopEntries
