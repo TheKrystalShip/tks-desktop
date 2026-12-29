@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.1
+
+- **The slider for how well a file has to match keeps the keyboard** after each step, and goes on from where it was moved to.
+- **A new file is found soon after the app started,** not up to two minutes later. It takes a harness from 25.8.1.
+
 ## 0.34.0
 
 - **The assistant finds the person's files, by what is in them.** Folders are given to it in the settings, under *Files*. What fits a message stands beside it with the file's path, so "When does my car insurance end?" is answered from a PDF called `scan_0043`. PDFs, Office documents and text are read; photos and scans are found by name; what is only in OneDrive is not touched.

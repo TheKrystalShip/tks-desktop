@@ -424,6 +424,18 @@ it("sets how near a file has to come, and brings the first value back", async ()
   expect(asked).toContainEqual({ kind: "filesMatch", number: 72 });
 });
 
+it("goes on from where the slider was moved to with the keyboard, before the app has answered", async () => {
+  await shownFiles(FILES);
+  const slider = () => screen.getByRole("slider", { name: "Use files that match at least" });
+  const first = slider();
+  fireEvent.keyDown(first, { key: "ArrowLeft" });
+  fireEvent.keyDown(first, { key: "ArrowLeft" });
+  expect(asked.filter((a) => a.kind === "filesMatch").map((a) => a.number)).toEqual([71, 70]);
+  await tell({ ...TOLD, files: { ...FILES, index: { ...INDEX, match: 71 } } });
+  expect(slider()).toBe(first);
+  expect(first.getAttribute("aria-valuenow")).toBe("70");
+});
+
 it("says of another company's agent that pieces of the files go to it, once there are folders", async () => {
   await shown();
   tab("Model");

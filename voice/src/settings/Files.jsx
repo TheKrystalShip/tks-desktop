@@ -27,7 +27,7 @@ function State({ app, index, models }) {
       );
     case "running":
       return (
-        <SettingsRow icon="search" title="Indexing" sub={<>{number(done)} of {count(files)}, about {minutes} min left<Bar value={done} max={files} label="Indexed" /></>}>
+        <SettingsRow icon="search" title="Indexing" sub={<>{files > 0 ? `${number(done)} of ${count(files)}, about` : "About"} {minutes} min left<Bar value={done} max={files} label="Indexed" /></>}>
           <Button variant="secondary" size="sm" icon="square" onClick={() => app.ask("stopIndexing")}>Stop</Button>
         </SettingsRow>
       );
@@ -51,6 +51,9 @@ function Index({ app, index, models }) {
   // What is chosen while the index of another model would go with it.
   const [changing, setChanging] = React.useState(/** @type {{ go: () => void } | null} */ (null));
   const { unread, match, matchAtFirst } = index;
+  // Where the slider was moved to, until the app says the same.
+  const [moved, setMoved] = React.useState(/** @type {number | null} */ (null));
+  React.useEffect(() => { setMoved((n) => (n === match ? null : n)); }, [match]);
   const indexed = ["done", "few"].includes(index.state) && index.files > 0;
   const running = index.state === "running";
   return (
@@ -61,11 +64,11 @@ function Index({ app, index, models }) {
           rows={unread.map((f, i) => <SettingsRow key={i} icon="file" title={f.name} sub={f.why} />)} />
       )}
       <Job app={app} models={models} icon="box" title="Model" list={models.finding} kind="finding" own="ownFinding" disabled={running}
-        onChoose={(go) => (indexed ? setChanging({ go }) : go())} />
+        onChoose={(go) => { const chosen = () => { setMoved(null); go(); }; if (indexed) setChanging({ go: chosen }); else chosen(); }} />
       <SettingsRow icon="gauge" title="Use files that match at least">
-        {match !== matchAtFirst && <IconButton icon="rotate-ccw" size="sm" label={`${matchAtFirst}% again`} onClick={() => app.ask("filesMatch", { number: matchAtFirst })} />}
+        {match !== matchAtFirst && <IconButton icon="rotate-ccw" size="sm" label={`${matchAtFirst}% again`} onClick={() => { setMoved(null); app.ask("filesMatch", { number: matchAtFirst }); }} />}
         <span className="settings__slider">
-          <Slider key={match} label="Use files that match at least" min={20} max={95} step={1} defaultValue={match} format={(n) => `${n}%`} showValue
+          <Slider label="Use files that match at least" min={20} max={95} step={1} value={moved ?? match} onChange={setMoved} format={(n) => `${n}%`} showValue
             onChangeEnd={(n) => { if (n !== match) app.ask("filesMatch", { number: n }); }} />
         </span>
       </SettingsRow>
