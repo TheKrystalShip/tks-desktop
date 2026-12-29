@@ -4,10 +4,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>Another company's agent in place of the language model: how it is got, signed in to and shown, and what is said when it cannot answer.</summary>
 internal sealed partial class DesktopApp
@@ -95,7 +94,7 @@ internal sealed partial class DesktopApp
     {
         if (agent.Program is null)
             return Installed.Needless;
-        var file = Installed.Find(agent.Program, Environment.ExpandEnvironmentVariables, PersonChoices.SearchPath, File.Exists);
+        var file = Installed.Find(agent.Program, Environment.ExpandEnvironmentVariables, _parts.Person.SearchPath, File.Exists);
         var written = file is null ? default : File.GetLastWriteTimeUtc(file);
         if (_found.TryGetValue(agent.Id, out var known) && known.File == file && known.Written == written)
             return known.Found;
@@ -213,16 +212,16 @@ internal sealed partial class DesktopApp
                 SignIn(agent);
                 break;
             case PageAct.Install when _selection.Agent?.Program?.Page is { } page:
-                Programs.Start(page);
+                _parts.Person.Open(page);
                 break;
             case PageAct.Local:
                 AnswerHere();
                 break;
             case PageAct.OpenCapture when _captured is { } file && File.Exists(file):
-                Programs.Start(file);
+                _parts.Person.Open(file);
                 break;
             case PageAct.ShowCapture when _captured is { } file && File.Exists(file):
-                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{file}\"").Dispose();
+                _parts.Person.Show(file);
                 break;
             case PageAct.StopIndexing:
                 _ = AskHarnessAsync(HttpMethod.Delete, "/knowledge/index");
@@ -254,7 +253,7 @@ internal sealed partial class DesktopApp
 
         if (agent.Program is null)
         {
-            if (Secret.Read(KeyOf(agent)) is not null)
+            if (_parts.Secrets.Read(KeyOf(agent)) is not null)
                 SignedIn(agent);
             else
                 SignIn(agent);
@@ -325,7 +324,7 @@ internal sealed partial class DesktopApp
             {
                 while (await asked.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
                     if (!opened && Installed.PageIn(line, begins) is { } page)
-                        opened = Programs.Start(page);
+                        opened = _parts.Person.Open(page);
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or ObjectDisposedException)
             {
@@ -367,9 +366,9 @@ internal sealed partial class DesktopApp
         try
         {
             using var asked = new RouterSignIn();
-            Programs.Start(asked.Page);
+            _parts.Person.Open(asked.Page);
             if (await asked.KeyAsync(Asking, waiting.Token).ConfigureAwait(false) is { } key)
-                Secret.Write(KeyOf(agent), key);
+                _parts.Secrets.Write(KeyOf(agent), key);
             else
                 why = "it was refused";
         }

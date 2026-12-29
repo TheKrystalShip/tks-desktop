@@ -1,6 +1,4 @@
-using TheKrystalShip.Desktop.App;
-
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>The model of another computer in place of this one's: what the person types of it is tried by itself, and it is asked again for as long as it is away.</summary>
 internal sealed partial class DesktopApp
@@ -15,7 +13,7 @@ internal sealed partial class DesktopApp
     private string TypedAddress => _reached.Address.Length > 0 ? _reached.Address : _selection.Other?.Address ?? "";
 
     // A key is told to the server it was typed for and to no other.
-    private string? KeyFor(string address) => _typedKey ?? (_selection.Other is { } other && SameServer(other.Address, address) ? Secret.Read(StackPlan.RemoteKeyFile(Kept)) : null);
+    private string? KeyFor(string address) => _typedKey ?? (_selection.Other is { } other && SameServer(other.Address, address) ? _parts.Secrets.Read(StackPlan.RemoteKeyFile(Kept)) : null);
 
     private bool HasRemoteKey => _typedKey is not null ? _typedKey.Length > 0 : File.Exists(StackPlan.RemoteKeyFile(Kept)) && KeyFor(OtherComputer.AddressOf(TypedAddress) ?? "") is { Length: > 0 };
 
@@ -126,7 +124,7 @@ internal sealed partial class DesktopApp
         var typed = _typedKey;
         _typedKey = null;
         if (typed is { Length: > 0 })
-            Secret.Write(StackPlan.RemoteKeyFile(Kept), typed);
+            _parts.Secrets.Write(StackPlan.RemoteKeyFile(Kept), typed);
         else if (typed is not null || _selection.Other is { } other && !SameServer(other.Address, computer.Address))
             File.Delete(StackPlan.RemoteKeyFile(Kept));
         if (_selection.Remote is not null && !_first)

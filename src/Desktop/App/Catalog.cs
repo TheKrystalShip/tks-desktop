@@ -61,7 +61,7 @@ public sealed record OnlineAgent(string Id, string Name, string Goes, MakersProg
 /// <param name="Script">Within the folder they are unpacked to, as <see cref="Node"/> is.</param>
 public sealed record Adapter(string Release, IReadOnlyList<RemoteFile> Files, string Script)
 {
-    public const string Node = "node.exe";
+    public static string Node { get; } = OnThis.Program("node");
 }
 
 /// <summary>A program the person installs.</summary>
@@ -83,11 +83,26 @@ public static class Catalog
     public const int EngineDriver = 580;
 
     /// <summary>llama.cpp's server for NVIDIA cards and the CUDA libraries beside it, which whisper loads too.</summary>
-    public static IReadOnlyList<RemoteFile> Engine { get; } =
+    public static IReadOnlyList<RemoteFile> Engine { get; } = OnThis.Windows ?
     [
         new("", "llama.cpp.zip", Llama + "llama-b12359-bin-win-cuda-13.5-x64.zip", 179_546_112, "1de9ca1ff408d6e348ea0007c6880ad2393311a02e7799bcde26dc16daef03dd"),
         new("", "cuda.zip", Llama + "cudart-llama-bin-win-cuda-13.5-x64.zip", 426_314_199, "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"),
+    ] :
+    [
+        new("", "llama.cpp.tar.gz", Llama + "llama-b12359-bin-ubuntu-cuda-13.5-x64.tar.gz", 178_419_847, "9440f417615bed0e191acef03bff0249117d2be74335358265a6d28475a9baf0") { Take = LlamaFolder },
+        new("", "cuda.tar.gz", Llama + "cudart-llama-b12359-bin-ubuntu-cuda-13.5-x64.tar.gz", 444_078_822, "976a9146bb8a487a6ea701224d7fb14b05e494ab3c8f5c1799ffc4e5805d640c") { Take = "cudart-llama-b12359-bin-ubuntu-cuda-13.5-x64" },
     ];
+
+    /// <summary>The same server for a computer without a card, where it only finds files.</summary>
+    public static IReadOnlyList<RemoteFile> PlainEngine { get; } =
+    [
+        OnThis.Windows
+            ? new("", "llama.cpp.zip", Llama + "llama-b12359-bin-win-cpu-x64.zip", 25_097_509, "837c1655e87df3b66989f4be33a792a1399c785bf259038dc75c900096683e69")
+            : new("", "llama.cpp.tar.gz", Llama + "llama-b12359-bin-ubuntu-x64.tar.gz", 23_311_084, "0bc1f091e8916102b6d8f2cf944233a620e90a0f856c72d0ce41150c65c2e72e") { Take = LlamaFolder },
+    ];
+
+    // The one folder in its archives for Linux.
+    private const string LlamaFolder = "llama-" + EngineRelease;
 
     /// <summary>The language models, the one to recommend first.</summary>
     public static IReadOnlyList<ModelSet> Models { get; } =
@@ -157,9 +172,10 @@ public static class Catalog
     [
         new("claude-code", "Claude Code", "Anthropic",
             new("claude", "https://code.claude.com/docs/en/setup", new(2, 1, 327),
+            OnThis.Windows ?
             [
                 @"%USERPROFILE%\.local\bin\claude.exe", @"%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe", @"%LOCALAPPDATA%\Microsoft\WinGet\Links\claude.exe",
-            ]),
+            ] : ["%HOME%/.local/bin/claude"]),
             SignIn: "auth login", SignedIn: "auth status", (0xD7, 0x77, 0x57))
         {
             Adapter = new("0.120.1 on Node 26.15.1",
@@ -175,11 +191,12 @@ public static class Catalog
         },
         new("codex", "Codex", "OpenAI",
             new("codex", "https://learn.chatgpt.com/docs/codex/cli", new(0, 180, 0),
+            OnThis.Windows ?
             [
                 @"%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe",
                 @"%APPDATA%\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe",
                 @"%LOCALAPPDATA%\Microsoft\WinGet\Links\codex.exe",
-            ]),
+            ] : ["%HOME%/.local/bin/codex"]),
             SignIn: "login", SignedIn: "login status", (0x7C, 0x6C, 0xF6))
         {
             Adapter = new("2.18.0 on Node 26.15.1",
@@ -188,13 +205,13 @@ public static class Catalog
             HomeVariables = new Dictionary<string, string> { ["CODEX_HOME"] = "" },
         },
         new("antigravity", "Antigravity", "Google",
-            new("agy", "https://antigravity.google/docs/getting-started/?tab=cli", new(1, 6, 2), [@"%LOCALAPPDATA%\agy\bin\agy.exe"]),
+            new("agy", "https://antigravity.google/docs/getting-started/?tab=cli", new(1, 6, 2), OnThis.Windows ? [@"%LOCALAPPDATA%\agy\bin\agy.exe"] : ["%HOME%/.local/bin/agy"]),
             SignIn: "login", SignedIn: "login --status", (0x31, 0x86, 0xFF))
         {
             HomeVariables = new Dictionary<string, string> { ["HOME"] = "", ["USERPROFILE"] = "" },
         },
         new("opencode", "OpenCode", "OpenCode and the model's maker",
-            new("opencode", null, new(2, 4, 4), [@"%USERPROFILE%\.opencode\bin\opencode.exe", @"%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe"]),
+            new("opencode", null, new(2, 4, 4), OnThis.Windows ? [@"%USERPROFILE%\.opencode\bin\opencode.exe", @"%APPDATA%\npm\node_modules\@opencode\cli\bin\opencode.exe"] : ["%HOME%/.opencode/bin/opencode"]),
             SignIn: "auth login opencode --method device --standalone", SignedIn: "auth list --standalone", (0x4B, 0x4B, 0x4B))
         {
             Nobody = "No authenticated integrations",
@@ -212,11 +229,17 @@ public static class Catalog
     public static ModelSet? For(GraphicsCard? card) => card is { Problem: null } ? Models.FirstOrDefault(m => m.Memory == 0 && card.Holds(m)) : null;
 
     // What runs the adapters: of its archive the program alone.
-    private static RemoteFile Node => new("outside", "node.zip", "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip", 41_382_715, "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e")
-    {
-        Take = "node-v26.15.1-win-x64/node.exe",
-        To = Adapter.Node,
-    };
+    private static RemoteFile Node => OnThis.Windows
+        ? new("outside", "node.zip", "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip", 41_382_715, "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e")
+        {
+            Take = "node-v26.15.1-win-x64/node.exe",
+            To = Adapter.Node,
+        }
+        : new("outside", "node.tar.gz", "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz", 64_168_271, "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd")
+        {
+            Take = "node-v26.15.1-linux-x64/bin/node",
+            To = Adapter.Node,
+        };
 
     private static RemoteFile Npm(string package, string version, long bytes, string sha256)
     {

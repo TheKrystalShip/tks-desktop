@@ -7,12 +7,13 @@ namespace TheKrystalShip.Desktop.Linux.X11;
 [SupportedOSPlatform("linux")]
 internal static unsafe partial class X
 {
-    private const string X11 = "libX11.so.6", Test = "libXtst.so.6", Input = "libXi.so.6", Randr = "libXrandr.so.2", Fixes = "libXfixes.so.3", Shape = "libXext.so.6";
+    private const string X11 = "libX11.so.6", Test = "libXtst.so.6", Input = "libXi.so.6", Randr = "libXrandr.so.2", Fixes = "libXfixes.so.3", Shape = "libXext.so.6", Composite = "libXcomposite.so.1";
 
     [StructLayout(LayoutKind.Explicit, Size = 136)]
     public struct Attributes
     {
-        [FieldOffset(0)] public int X; [FieldOffset(4)] public int Y; [FieldOffset(8)] public int Width; [FieldOffset(12)] public int Height;
+        [FieldOffset(0)] public int X; [FieldOffset(4)] public int Y; [FieldOffset(8)] public int Width; [FieldOffset(12)] public int Height; [FieldOffset(16)] public int Border; [FieldOffset(20)] public int Depth;
+        [FieldOffset(32)] public nint Visual; [FieldOffset(44)] public int Kind;
         [FieldOffset(92)] public int MapState; [FieldOffset(120)] public int OverrideRedirect;
     }
 
@@ -36,6 +37,8 @@ internal static unsafe partial class X
         [FieldOffset(0)] public int Type;
         // A generic event's cookie.
         [FieldOffset(32)] public int Extension; [FieldOffset(36)] public int Kind; [FieldOffset(48)] public void* Data;
+        // A button of the mouse.
+        [FieldOffset(72)] public int RootX; [FieldOffset(76)] public int RootY; [FieldOffset(84)] public uint Button;
         // A client message.
         [FieldOffset(32)] public nint Window; [FieldOffset(40)] public nint MessageType; [FieldOffset(48)] public int Format;
         [FieldOffset(56)] public fixed long Longs[5];
@@ -59,7 +62,7 @@ internal static unsafe partial class X
     [StructLayout(LayoutKind.Explicit, Size = 112)]
     public struct WindowSettings
     {
-        [FieldOffset(8)] public nuint Background; [FieldOffset(24)] public nuint Border; [FieldOffset(88)] public int OverrideRedirect; [FieldOffset(96)] public nint Colours;
+        [FieldOffset(8)] public nuint Background; [FieldOffset(24)] public nuint Border; [FieldOffset(72)] public nint Events; [FieldOffset(88)] public int OverrideRedirect; [FieldOffset(96)] public nint Colours;
     }
 
     [LibraryImport(X11)] public static partial int XInitThreads();
@@ -127,6 +130,9 @@ internal static unsafe partial class X
     [LibraryImport(Fixes)] public static partial void XFixesSetWindowShapeRegion(nint display, nint window, int kind, int x, int y, nint region);
     [LibraryImport(Fixes)] public static partial void XFixesDestroyRegion(nint display, nint region);
     [LibraryImport(Shape)] public static partial void XShapeCombineMask(nint display, nint window, int kind, int x, int y, nint mask, int operation);
+
+    [LibraryImport(X11)] public static partial int XRestackWindows(nint display, nint* windows, int count);
+    [LibraryImport(Composite)] public static partial nint XCompositeNameWindowPixmap(nint display, nint window);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Waited { public int File; public short Wanted, Got; }

@@ -3,7 +3,7 @@ using System.IO.Compression;
 
 namespace TheKrystalShip.Desktop.App;
 
-/// <summary>Unpacks a <c>.zip</c> or a <c>.tgz</c>, or the part of it that is wanted.</summary>
+/// <summary>Unpacks a <c>.zip</c>, a <c>.tgz</c> or a <c>.tar.gz</c>, or the part of it that is wanted.</summary>
 public static class Archive
 {
     /// <param name="from">The archive.</param>
@@ -13,15 +13,26 @@ public static class Archive
     {
         Directory.CreateDirectory(folder);
         var any = false;
-        if (Path.GetExtension(from) == ".tgz")
+        if (Path.GetExtension(from) is ".tgz" or ".gz")
         {
             using var tar = new TarReader(new GZipStream(File.OpenRead(from), CompressionMode.Decompress));
             while (tar.GetNextEntry() is { } entry)
             {
-                if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) || Wanted(entry.Name) is not { } to)
+                // A library's short name is a link to the file beside it. Any other link is left out.
+                var link = entry.EntryType == TarEntryType.SymbolicLink && entry.LinkName is { Length: > 0 } name && Path.GetFileName(name) == name && name != "..";
+                if (!link && entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) || Wanted(entry.Name) is not { } to)
                     continue;
+                if (link)
+                {
+                    if (!OperatingSystem.IsWindows())
+                        File.CreateSymbolicLink(to, entry.LinkName);
+                    continue;
+                }
+
                 using var written = File.Create(to);
                 entry.DataStream?.CopyTo(written);
+                if (!OperatingSystem.IsWindows() && (entry.Mode & UnixFileMode.UserExecute) != 0)
+                    File.SetUnixFileMode(written.SafeFileHandle, File.GetUnixFileMode(written.SafeFileHandle) | UnixFileMode.UserExecute);
             }
         }
         else

@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.39.0</Version>
+    <Version>0.40.0</Version>
     <!-- What Task Manager calls the program. -->
     <AssemblyTitle>TKS Assistant</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -36,6 +36,11 @@
     <Content Include="off-limits.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
+  <!-- What the app has beside it on Linux. -->
+  <ItemGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+    <Content Include="Linux/Common/Gtk/ear.conf;app.png" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.13.0" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
@@ -53,6 +58,7 @@
   <ItemGroup>
     <!-- What the model is told of how common things are done, by the kind of window (Tools/HowTo.cs). -->
     <EmbeddedResource Include="Notes/*.md" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Linux/Common/Gtk/link.js" LogicalName="link.js" />
   </ItemGroup>
 
 </Project>

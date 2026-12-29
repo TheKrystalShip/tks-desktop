@@ -2,6 +2,8 @@
 
 **One file says what a desktop is made of** (`X11/X11Desktop.cs`): which part it has, and from which folder. What is null there the model is not offered.
 
+A desktop with the app too has a second one (`X11/X11App.cs`), and `App` in its line of `LinuxDesktops.cs`.
+
 `dotnet test` runs only the parts of this folder that ask nothing of an X server. The rest is tried by
 `tests/Checks/run.sh linux <new folder>` in the test machine.
 
@@ -14,7 +16,21 @@
 - **Firefox tells nothing of what is behind a modal dialog of a page,** and gives no place for the page itself: it fills what it stands in.
 - **AT-SPI knows no parts that scroll,** so `Scrolling` is empty and the picture says how far a page went.
 
+## `Common/Gtk`, the app's windows
+
+- **WebKit says that it takes the echo out of the microphone, and does not.** `ear.conf` is a program of PipeWire's that does, and `link.js` has the pages open that one. Where it does not run, `link.js` tells them that the echo stays. Believe no other `echoCancellation` here.
+- **`link.js` is what makes a page find the app** (`window.chrome.webview`, as Edge's view has it), so the pages in `voice/` know no difference.
+- **Nothing thrown may pass into GTK:** a signal's handler goes through `GtkApp.Try`. A handler gets one pointer, which is a `GCHandle` that lives as long as the window.
+- **An object of WebKit's that takes something only as it is made** is made with `G.New`, with the exact type of each property.
+- **A menu has a loop within the loop** (`GtkApp.Choose`), so the app goes on while it is open, and `Quit` leaves it first.
+- **The kernel ends a program when the thread that started it ends** (`Tether`), not when the process does: they are all started on one thread that lasts.
+
 ## `X11`
+
+- **The person's mouse is told from the agent's by its device** (`XMouse`). `xdotool` is the agent's to it. To try a press at the bubble, make a mouse of the kernel's (`/dev/uinput`).
+- **The app's windows are left out of the agent's pictures by a mark on them** (`XProperties.IsTheAssistants`): `XScreen` puts together what lies below from the windows' own content, which only a compositor keeps. Shadows are the compositor's, and are not in it.
+- **Without a compositor nothing is see-through:** the words stand off the screen then, and the bubble is cut to its outline.
+- **A bar need not be in the window manager's list,** as in i3: `XProperties.Room` looks at every window for a strut.
 
 - **There are two connections, each with a lock:** `XEyes` for reading, and the one in `XHands` for input. An
   input sent over the first waits for a picture being taken, and the emergency stop with it.

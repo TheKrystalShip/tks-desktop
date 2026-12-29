@@ -24,11 +24,20 @@ internal static class X11Desktop
             Windows = new XWindows(eyes),
             Hands = hands,
             Programs = new MenuPrograms(),
-            Watch = stop => new XWatch(stop),
+            Watch = stop => new Watches(new XWatch(stop), new StopSocket(stop)),
             Bubble = new XBubble(cover, new Motion(session)),
             Names = names,
             Media = session is null ? null : new Mpris(session),
             Holds = [hands, .. names is null ? (IDisposable[])[] : [names, session!]],
         };
+    }
+
+    private sealed class Watches(XWatch keys, StopSocket button) : IDisposable
+    {
+        public void Dispose()
+        {
+            keys.Dispose();
+            button.Dispose();
+        }
     }
 }

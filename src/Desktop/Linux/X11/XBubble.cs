@@ -15,6 +15,9 @@ internal sealed unsafe class XBubble(Cover cover, Motion motion) : IBubbleSurfac
 {
     private const int ShapeBounding = 0, ShapeInput = 2;
 
+    /// <summary>The window of the words, which stands right above the bubble; 0 where there is none.</summary>
+    public nint Under { get; init; }
+
     private nint _display;
     private nint _window;
     private nint _gc;
@@ -43,39 +46,19 @@ internal sealed unsafe class XBubble(Cover cover, Motion motion) : IBubbleSurfac
         X.XFixesDestroyRegion(_display, nowhere);
 
         // Compositors give no shadow to a window that says it draws its own, by the width of its border.
-        const int cardinal = 6;
-        var ownBorder = stackalloc long[4];
-        X.XChangeProperty(_display, _window, _properties.Atom("_GTK_FRAME_EXTENTS"), cardinal, 32, 0, ownBorder, 4);
+        _properties.DrawsItsOwnShadow(_window);
+        if (Under != 0)
+            _properties.IsTheAssistants(_window);
         X.XSync(_display, 0);
     }
 
-    private bool Composited => X.XGetSelectionOwner(_display, _properties!.Atom("_NET_WM_CM_S0")) != 0;
-
-    /// <summary>The monitor less what bars keep for themselves, as they say it in their struts.</summary>
-    public Area WorkArea(MonitorInfo monitor)
-    {
-        var root = X.XDefaultRootWindow(_display);
-        var all = _properties!.Place(root)?.Area ?? monitor.Bounds;
-        var room = monitor.Bounds;
-        foreach (nint window in _properties.Numbers(root, "_NET_CLIENT_LIST"))
-        {
-            // left, right, top, bottom, then where along each edge the bar runs.
-            if (_properties.Numbers(window, "_NET_WM_STRUT_PARTIAL") is not { Length: 12 } strut)
-                continue;
-            if (strut[3] > 0 && strut[10] < monitor.Bounds.Right && strut[11] >= monitor.Bounds.X)
-                room = room with { Height = Math.Min(room.Height, (int)(all.Height - strut[3]) - room.Y) };
-            if (strut[1] > 0 && strut[6] < monitor.Bounds.Bottom && strut[7] >= monitor.Bounds.Y)
-                room = room with { Width = Math.Min(room.Width, (int)(all.Width - strut[1]) - room.X) };
-        }
-
-        return room.IsEmpty ? monitor.Bounds : room;
-    }
+    public Area WorkArea(MonitorInfo monitor) => _properties!.Room(monitor);
 
     public void Draw(int x, int y, int size, ReadOnlySpan<byte> pixels)
     {
         const int zPixmap = 2;
         var at = new Area(x, y, size, size);
-        var blended = Composited;
+        var blended = _properties!.Composited;
         fixed (byte* data = pixels)
         {
             var image = X.XCreateImage(_display, _visual, 32, zPixmap, 0, data, (uint)size, (uint)size, 32, size * 4);
@@ -86,6 +69,8 @@ internal sealed unsafe class XBubble(Cover cover, Motion motion) : IBubbleSurfac
                 {
                     X.XMoveResizeWindow(_display, _window, x, y, (uint)size, (uint)size);
                     X.XMapRaised(_display, _window);
+                    if (Under != 0)
+                        KeepUnder();
                     if (blended)
                         X.XShapeCombineMask(_display, _window, ShapeBounding, 0, 0, 0, 0);
                 }
@@ -101,6 +86,12 @@ internal sealed unsafe class XBubble(Cover cover, Motion motion) : IBubbleSurfac
 
         while (X.XPending(_display) > 0)
             X.XNextEvent(_display, out _);
+    }
+
+    private void KeepUnder()
+    {
+        var order = stackalloc nint[] { Under, _window };
+        X.XRestackWindows(_display, order, 2);
     }
 
     // The pixels the bubble covers for the most part, one bit each.

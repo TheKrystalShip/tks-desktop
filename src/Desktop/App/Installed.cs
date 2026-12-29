@@ -19,9 +19,12 @@ public sealed record Installed(string? File, Version? Version)
     /// <summary>Looks for it: where its installers put it, and then in the search path.</summary>
     /// <param name="expand">Puts the system's variables into a place.</param>
     /// <param name="path">The search path, as it is now: this process has the one from its start, and the program may have been installed since.</param>
-    public static string? Find(MakersProgram program, Func<string, string> expand, string path, Predicate<string> exists)
+    /// <param name="windows">Whether it is looked for as on Windows.</param>
+    public static string? Find(MakersProgram program, Func<string, string> expand, string path, Predicate<string> exists, bool? windows = null)
     {
-        foreach (var place in program.Places.Select(expand).Concat(path.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(d => $"{expand(d).TrimEnd('\\')}\\{program.Name}.exe")))
+        var (between, within, ending) = windows ?? OnThis.Windows ? (';', '\\', ".exe") : (':', '/', "");
+        var folders = path.Split(between, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var place in program.Places.Select(expand).Concat(folders.Select(d => $"{expand(d).TrimEnd(within)}{within}{program.Name}{ending}")))
             if (!place.Contains('%') && exists(place))
                 return place;
         return null;

@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.App;
+
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
@@ -14,7 +16,7 @@ namespace TheKrystalShip.Desktop.Windows.App;
 /// are strewn over the background processes. The button is that of a window that is minimised from its first moment and refuses to be opened.
 /// </remarks>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed unsafe class AppWindow : IDisposable
+internal sealed unsafe class AppWindow : IAppWindow
 {
     /// <summary>The kind of the app's own windows, by which the agent, a process of its own, tells them from the person's.</summary>
     public const string Kind = "TksDesktopApp";
@@ -32,7 +34,6 @@ internal sealed unsafe class AppWindow : IDisposable
 
     public nint Handle { get; }
 
-    /// <summary>Asked to show the menu.</summary>
     public Action? Menu { get; set; }
 
     public AppWindow(string title)
@@ -64,21 +65,21 @@ internal sealed unsafe class AppWindow : IDisposable
         ShowIcon(add: true);
     }
 
-    /// <summary>Has the window's thread do something, from any thread.</summary>
     public void Do(Action what)
     {
         _asked.Enqueue(what);
         AppNative.PostMessageW(Handle, Asked, 0, 0);
     }
 
-    /// <summary>Handles messages until <see cref="Quit"/>.</summary>
-    public static void Run()
+    public void Run()
     {
         while (Native.GetMessageW(out var message, 0, 0, 0) > 0)
             Native.DispatchMessageW(message);
     }
 
-    public static void Quit() => AppNative.PostQuitMessage(0);
+    public void Quit() => End();
+
+    private static void End() => AppNative.PostQuitMessage(0);
 
     [UnmanagedCallersOnly]
     private static nint Procedure(nint window, uint message, nuint w, nint l)
@@ -101,7 +102,7 @@ internal sealed unsafe class AppWindow : IDisposable
                         s_one.Do(menu);
                     return 0;
                 case Close or EndSession:
-                    Quit();
+                    End();
                     return 0;
             }
 
@@ -124,7 +125,6 @@ internal sealed unsafe class AppWindow : IDisposable
         AppNative.Shell_NotifyIconW(add ? 0u : 2u, data);
     }
 
-    /// <summary>Shows a menu where the pointer is and answers the place of what was chosen, or -1. One with no text is a line between the others.</summary>
     public int Choose(params (string Text, bool Usable)[] items)
     {
         const uint answer = 0x100, rightButton = 0x2, line = 0x800, greyed = 0x1;
@@ -137,6 +137,15 @@ internal sealed unsafe class AppWindow : IDisposable
         var chosen = AppNative.TrackPopupMenu(menu, answer | rightButton, at.X, at.Y, 0, Handle, 0);
         AppNative.DestroyMenu(menu);
         return chosen - 1;
+    }
+
+    public void Tell(string problem) => Say(_title, problem);
+
+    /// <summary>The same where there is no window yet.</summary>
+    public static void Say(string title, string problem)
+    {
+        const uint warning = 0x30, inFront = 0x10000;
+        AppNative.MessageBoxW(0, problem, title, warning | inFront);
     }
 
     public void Dispose()

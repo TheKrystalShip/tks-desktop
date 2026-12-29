@@ -114,7 +114,7 @@ public sealed record FilesTold(IReadOnlyList<FolderTold> Folders, IReadOnlyList<
         // The index reads less of a plain text, which is all of it words.
         "large" => System.IO.Path.GetExtension(unread.Path).ToLowerInvariant() is ".pdf" or ".docx" or ".docm" or ".xlsx" or ".xlsm" or ".pptx" or ".pptm" or ".odt" or ".ods" or ".odp"
             ? "Larger than 64 MB" : "Larger than 4 MB",
-        _ => "Windows did not open it",
+        _ => "The system did not open it",
     };
 
     private static string NameOf(string path, IReadOnlyList<(string Name, string Path)> known) =>

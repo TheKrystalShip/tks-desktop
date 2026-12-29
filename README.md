@@ -1,13 +1,13 @@
 # tks-desktop
 
-The assistant on a person's own computer, worked by voice. On Windows it is an app: started, it listens, answers aloud and works the
+The assistant on a person's own computer, worked by voice. On Windows and on Linux with X11 it is an app: started, it listens, answers aloud and works the
 desktop; closed, it is gone with everything it started. Under it is the agent that sees the screen in pictures and uses the mouse, the keyboard,
 the windows and the programs, on Windows and on Linux with X11: an MCP server over stdio that the assistant harness starts as its child, in the
 person's own signed-in session. What it is for and what the owner decided: `../kgsm-docs/plans/desktop-agent.md`.
 
 ## The app
 
-`tks-desktop.exe` with no argument. It is seen as the speaking bubble, at the top of the first monitor in the middle, and the words beside it:
+`tks-desktop` with no argument. It is seen as the speaking bubble, at the top of the first monitor in the middle, and the words beside it:
 
 | The bubble | Means |
 |---|---|
@@ -40,9 +40,17 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 The setup program is on the [releases page](https://github.com/TheKrystalShip/tks-desktop/releases). `TKS-Assistant-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. Windows warns of a program it has not seen often: *More info*, then *Run anyway*.
 On its first start the app gets the rest itself, about 9 GB with the model for a card of 12 GB, into a folder the person picks. A download that is stopped goes on from where it was, also after the app was closed.
 
+**On Linux** there is no setup program yet. It is built from the sources, and `deploy-linux.sh` puts it on a computer over ssh, for the person who signs in:
+
+```bash
+scripts/publish.sh <folder>/build && scripts/bundle.sh <folder> linux
+scripts/deploy-linux.sh <host> <folder>
+```
+
 It needs:
 
 - Windows 10 from version 2004, and leave for desktop apps to use the microphone. The setup program installs Microsoft's WebView2 where it is missing.
+- Or Linux with X11 and a compositor such as picom, WebKitGTK 4.1 built with the microphone (Arch builds it so), and PipeWire. There the assistant has no clipboard of its own, arranges no windows and captures nothing.
 - An NVIDIA card with 6 GB or more, and a driver from version 580. Without one, a llama.cpp server on another computer that does have what a model needs.
 
 | Model | Download | Graphics card | |

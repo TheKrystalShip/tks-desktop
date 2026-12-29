@@ -70,7 +70,7 @@ public sealed class FilesTests : IDisposable
     {
         var told = Told(Folders() with { Unread = [new("b.xlsx", "locked"), new("c.pdf", "large"), new("d.csv", "large"), new("e.docx", "damaged"), new("f.txt", "refused")] });
 
-        told.Index!.Unread.Select(u => u.Why).Should().Equal("Needs a password", "Larger than 64 MB", "Larger than 4 MB", "Damaged", "Windows did not open it");
+        told.Index!.Unread.Select(u => u.Why).Should().Equal("Needs a password", "Larger than 64 MB", "Larger than 4 MB", "Damaged", "The system did not open it");
     }
 
     // ---- the model that finds them ----------------------------------------------------------------
@@ -131,7 +131,7 @@ public sealed class FilesTests : IDisposable
     public void The_model_has_a_server_on_the_processor_and_one_on_the_card_that_runs_when_it_is_named()
     {
         Directory.CreateDirectory(Path.Combine(_folder, "llama.cpp"));
-        File.WriteAllText(Path.Combine(_folder, "llama.cpp", "llama-server.exe"), "");
+        File.WriteAllText(Path.Combine(_folder, "llama.cpp", OnThis.Program("llama-server")), "");
         var own = Model("own-q8_0.gguf", ("general.architecture", "bert"), ("bert.embedding_length", 1024), ("bert.pooling_type", 2));
         var chosen = new Selection(_folder, "gemma-4-12b", "whisper-small", "smart-turn") { Finding = own, Match = 0.6 };
         StackPlan Plan(Selection models) => StackPlan.For(_folder, "kept", "app.exe", SettingsFile.Defaults, models, "secret", "");

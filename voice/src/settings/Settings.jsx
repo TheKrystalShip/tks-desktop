@@ -14,15 +14,18 @@ import "./settings.css";
 
 /** @typedef {ReturnType<typeof import("./appSettings.js").createAppSettings>} Store */
 
-function Voice({ app }) {
+// A web view that plays only where the system does has no speaker to choose.
+const picksSpeaker = "setSinkId" in HTMLMediaElement.prototype || "sinkId" in HTMLMediaElement.prototype;
+
+function Voice({ app, system }) {
   const { microphone, speaker } = useStore(choices, (s) => s);
   const { state, level } = useMicrophoneLevel(microphone);
-  const { microphones, speakers } = useDevices(state === "open");
+  const { microphones, speakers } = useDevices(state === "open", system);
   return (
     <SettingsSection icon="mic" title="Voice">
       {state === "denied" ? (
-        <SettingsRow icon="mic-off" title="Microphone" tone="danger" sub="Windows blocks it for desktop apps">
-          <Button variant="secondary" size="sm" icon="external-link" onClick={() => app.ask("openMicrophone")}>Open Windows settings</Button>
+        <SettingsRow icon="mic-off" title="Microphone" tone="danger" sub={`${system} does not let the assistant hear`}>
+          <Button variant="secondary" size="sm" icon="external-link" onClick={() => app.ask("openMicrophone")}>{system === "Windows" ? "Open Windows settings" : "Open sound settings"}</Button>
         </SettingsRow>
       ) : (
         <SettingsRow icon="mic" title="Microphone" tone={state === "missing" ? "danger" : undefined}
@@ -30,9 +33,11 @@ function Voice({ app }) {
           <Select variant="inline" size="sm" aria-label="Microphone" value={microphone} options={microphones} onChange={(e) => choose({ microphone: e.target.value })} />
         </SettingsRow>
       )}
-      <SettingsRow icon="volume-2" title="Speaker">
-        <Select variant="inline" size="sm" aria-label="Speaker" value={speaker} options={speakers} onChange={(e) => choose({ speaker: e.target.value })} />
-      </SettingsRow>
+      {picksSpeaker && (
+        <SettingsRow icon="volume-2" title="Speaker">
+          <Select variant="inline" size="sm" aria-label="Speaker" value={speaker} options={speakers} onChange={(e) => choose({ speaker: e.target.value })} />
+        </SettingsRow>
+      )}
     </SettingsSection>
   );
 }
@@ -41,7 +46,7 @@ function General({ app, told }) {
   const words = useStore(choices, (s) => s.words);
   return (
     <div className="settings__column">
-      <Voice app={app} />
+      <Voice app={app} system={told.system} />
       <SettingsSection icon="monitor" title="On the screen">
         <SettingsRow icon="monitor" title="Monitor">
           <Select variant="inline" size="sm" aria-label="Monitor" value={told.monitor} onChange={(e) => app.ask("monitor", { number: Number(e.target.value) })}
@@ -51,11 +56,13 @@ function General({ app, told }) {
           <Toggle on={words} label="Words beside the bubble" onChange={(on) => choose({ words: on })} />
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection icon="power" title="Start">
-        <SettingsRow icon="power" title="Start with Windows">
-          <Toggle on={told.startsWithWindows} label="Start with Windows" onChange={(on) => app.ask("startWithWindows", { on })} />
-        </SettingsRow>
-      </SettingsSection>
+      {told.startsAtSignIn !== null && (
+        <SettingsSection icon="power" title="Start">
+          <SettingsRow icon="power" title={`Start with ${told.system}`}>
+            <Toggle on={told.startsAtSignIn} label={`Start with ${told.system}`} onChange={(on) => app.ask("startAtSignIn", { on })} />
+          </SettingsRow>
+        </SettingsSection>
+      )}
     </div>
   );
 }
@@ -140,9 +147,11 @@ function Speech({ app, told, client }) {
           <Select variant="inline" size="sm" aria-label="Processor threads" value={threads} onChange={(e) => app.ask("speechThreads", { number: Number(e.target.value) })}
             options={counts.map((n) => ({ value: n, label: String(n) }))} />
         </SettingsRow>
-        <SettingsRow icon="memory-stick" title="Keep memory ready" sub="Uses 250 MB of graphics memory, saves 10 ms">
-          <Toggle on={keepMemory} label="Keep memory ready" onChange={(on) => app.ask("speechMemory", { on })} />
-        </SettingsRow>
+        {told.models.card && !told.models.card.problem && (
+          <SettingsRow icon="memory-stick" title="Keep memory ready" sub="Uses 250 MB of graphics memory, saves 10 ms">
+            <Toggle on={keepMemory} label="Keep memory ready" onChange={(on) => app.ask("speechMemory", { on })} />
+          </SettingsRow>
+        )}
       </SettingsSection>
       <SettingsSection icon="volume-2" title="Speaking">
         <SettingsRow icon="gauge" title="Speed">
@@ -169,7 +178,7 @@ function Programs({ app, told }) {
         </Menu>
       )}>
         {told.terminals !== null && (
-          <SettingsRow icon="square-terminal" title="Terminals" sub="Command Prompt, PowerShell, Windows Terminal and others">
+          <SettingsRow icon="square-terminal" title="Terminals" sub={told.system === "Windows" ? "Command Prompt, PowerShell, Windows Terminal and others" : "Alacritty, Konsole, xterm and others"}>
             <Toggle on={told.terminals} label="Keep the assistant out of terminals" onChange={(on) => app.ask("terminals", { on })} />
           </SettingsRow>
         )}

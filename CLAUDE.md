@@ -38,9 +38,10 @@ Shut them down when they are not in use: their memory is the game servers'.
 
 ## Layout
 
-- `src/Desktop/App`: the app's parts that no system owns: its settings, what it starts and with what, the models it can get (`Catalog`) and how (`Downloads`), the messages of its two pages.
-- `src/Desktop/Windows/App`: the app: `DesktopApp`, the programs it runs (`Stack`), the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
-- `src/Desktop/App/PersonFolders.cs`, `src/Desktop/Windows/App/DesktopApp.Files.cs`: the folders the assistant searches. The harness holds the index and the app asks it (`/knowledge/files`); `FilesTold` is what the page is told, and a run that indexes swaps the server that embeds (`StackPlan.FilesName` on the processor, `FilesCardName` on the card, one address) and stops what is in the way on the card.
+- `src/Desktop/App`: the app: `DesktopApp`, the programs it runs (`Stack`), its settings, what it starts and with what, the models it can get (`Catalog`) and how (`Downloads`), the messages of its two pages, and the parts it needs of a system (`AppParts`).
+- `src/Desktop/Windows/App`: those parts on Windows: the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
+- `src/Desktop/Linux/Common/Gtk`, `src/Desktop/Linux/X11`: the same on Linux: GTK and WebKitGTK for every desktop, and the window of the words, the mouse and the bubble on X11.
+- `src/Desktop/App/PersonFolders.cs`, `DesktopApp.Files.cs`: the folders the assistant searches. The harness holds the index and the app asks it (`/knowledge/files`); `FilesTold` is what the page is told, and a run that indexes swaps the server that embeds (`StackPlan.FilesName` on the processor, `FilesCardName` on the card, one address) and stops what is in the way on the card.
 - `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is rows 17 and 18. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).

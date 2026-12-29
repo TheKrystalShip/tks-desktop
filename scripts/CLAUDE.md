@@ -14,3 +14,4 @@
   version restored here once.
 - **`previous` on the computer holds what the last deploy replaced,** and no more. After two in a row the version that worked is gone.
 - **`installer.sh` packs `<folder>/app` as it finds it.** Build all parts anew before it, or the setup program holds an older one.
+- **For Linux everything is built here:** `publish.sh <folder>/build`, `bundle.sh <folder> linux`, `deploy-linux.sh <host> <folder>`. `publish.sh` builds from the working folders, and not from the last commit. A program built here needs a C library as new as this machine's.

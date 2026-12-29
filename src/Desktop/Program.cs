@@ -8,18 +8,24 @@ using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
+using TheKrystalShip.Desktop.Linux;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
 using TheKrystalShip.Desktop.Windows.App;
 
-if (args is [StackPlan.RemoveRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+if (args is [StackPlan.RemoveRole])
     return DesktopApp.RemoveModels();
 
-// The harness starts this program as the agent. Started by a person on Windows it is the app, which runs everything.
-if (args is not [StackPlan.AgentRole] && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-    return DesktopApp.Run();
+// The harness starts this program as the agent. Started by a person it is the app, which runs everything.
+if (args is not [StackPlan.AgentRole])
+{
+    if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        return DesktopApp.Run(WindowsApp.Start);
+    if (OperatingSystem.IsLinux())
+        return DesktopApp.Run(LinuxDesktops.App);
+}
 
 DesktopSettings settings;
 OffLimits offLimits;

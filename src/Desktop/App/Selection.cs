@@ -61,8 +61,11 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     public bool Has(ModelSet model) => model.Files.All(Has);
 
+    /// <summary>llama.cpp for this computer.</summary>
+    public Part Engine => Cardless ? Part.PlainEngine : Part.Engine;
+
     /// <summary>llama.cpp's server, as the app is tried with it or as the person put it there.</summary>
-    public bool HasEngine => Has(Part.Engine.Into!, "llama-server.exe");
+    public bool HasEngine => Has(Engine.Into!, OnThis.Program("llama-server"));
 
     /// <summary>Whether what joins an agent to the harness is there. One that needs nothing has it.</summary>
     public bool Has(OnlineAgent agent) => Part.Of(agent) is not { } part || Has(part.Into!, Adapter.Node);
@@ -87,7 +90,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     /// <summary>What is still to be got before their files can be found.</summary>
     public IReadOnlyList<Part> MissingToFind() =>
-        [.. HasEngine ? [] : new[] { Part.Engine }, .. Find(Catalog.Finding, Finding) is { } known && !Has(known.File) ? [Part.Of(known)] : Array.Empty<Part>()];
+        [.. HasEngine ? [] : new[] { Engine }, .. Find(Catalog.Finding, Finding) is { } known && !Has(known.File) ? [Part.Of(known)] : Array.Empty<Part>()];
 
     /// <summary>Why a file the person picked cannot find their files; null when it can.</summary>
     public static string? RefusedFinding(string model) => Gguf.Embeds(model) switch
@@ -129,7 +132,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
                 parts.Add(Part.Of(speech));
         // What hears on the card needs what llama.cpp needs there. Without one, only the search of files runs it, and gets it.
         if (!HasEngine && !Cardless)
-            parts.Add(Part.Engine);
+            parts.Add(Engine);
         if (Agent is { } agent)
         {
             if (!Has(agent) && Part.Of(agent) is { } part)
@@ -257,7 +260,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         var here = new Selection(folder, "", "", None);
         RemoteFile[] files =
         [
-            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Finding.Select(f => f.File), .. Catalog.Engine,
+            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Finding.Select(f => f.File), .. Catalog.Engine, .. Catalog.PlainEngine,
             .. Catalog.Online.SelectMany(a => a.Adapter?.Files ?? []),
         ];
         foreach (var file in files)
@@ -283,6 +286,8 @@ public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> File
     public const string EngineId = "engine";
 
     public static Part Engine { get; } = new(EngineId, "NVIDIA support", Catalog.Engine, new(Selection.EngineFolder, Catalog.EngineRelease));
+
+    public static Part PlainEngine { get; } = new(EngineId, "llama.cpp", Catalog.PlainEngine, new(Selection.EngineFolder, Catalog.EngineRelease + " without a card"));
 
     public static Part Of(ModelSet model) => new(model.Id, model.Name, model.Files);
 

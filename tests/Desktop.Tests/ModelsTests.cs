@@ -166,7 +166,7 @@ public sealed class ModelsTests : IDisposable
     [Fact]
     public async Task Llama_cpp_stands_whole_in_its_folder_with_the_release_it_is()
     {
-        var part = Part.Engine with { Files = [Offer("server.zip", Zip("llama-server.exe")), Offer("cuda.zip", Zip("cublas64_13.dll"))] };
+        var part = Part.Engine with { Files = [Offer("server.zip", Zip(OnThis.Program("llama-server"))), Offer("cuda.zip", Zip("cublas64_13.dll"))] };
         var watched = new Watched(_remote);
         Here.HasEngine.Should().BeFalse();
 
@@ -175,7 +175,7 @@ public sealed class ModelsTests : IDisposable
 
         watched.Downloads.Standing.Problem.Should().BeNull();
         Here.HasEngine.Should().BeTrue();
-        Directory.GetFiles(Path.Combine(_folder, "llama.cpp")).Select(Path.GetFileName).Should().BeEquivalentTo("llama-server.exe", "cublas64_13.dll", "tks-release.txt");
+        Directory.GetFiles(Path.Combine(_folder, "llama.cpp")).Select(Path.GetFileName).Should().BeEquivalentTo(OnThis.Program("llama-server"), "cublas64_13.dll", "tks-release.txt");
         Here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "gemma-4-12b");
 
         // One the person put there is theirs, whatever release it is.
@@ -303,7 +303,7 @@ public sealed class ModelsTests : IDisposable
         here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine", "claude-code");
 
         var watched = new Watched(_remote);
-        var (node, script) = (Offer("node.zip", Zip("node-v1/node.exe", "node-v1/npm.cmd")) with { Take = "node-v1/node.exe", To = "node.exe" },
+        var (node, script) = (Offer("node.zip", Zip("node-v1/node.exe", "node-v1/npm.cmd")) with { Take = "node-v1/node.exe", To = Adapter.Node },
             Offer("acp.tgz", Tgz("package/dist/index.js")) with { Take = "package", To = "node_modules/@agentclientprotocol/claude-agent-acp" });
         watched.Downloads.Get([Part.Of(claude)! with { Files = [node, script] }], here);
         await watched.Until(s => s is { Running: false, Parts.Count: 1 });
@@ -370,12 +370,13 @@ public sealed class ModelsTests : IDisposable
     [Fact]
     public void A_maker_s_program_is_looked_for_where_its_installers_put_it_and_then_in_the_search_path()
     {
-        var codex = Catalog.Online.Single(a => a.Id == "codex").Program;
-        string? Find(string path, params string[] there) => Installed.Find(codex, p => p.Replace("%LOCALAPPDATA%", @"C:\local"), path, there.Contains);
+        var codex = Catalog.Online.Single(a => a.Id == "codex").Program! with { Places = [@"%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe"] };
+        string? Find(string path, params string[] there) => Installed.Find(codex, p => p.Replace("%LOCALAPPDATA%", @"C:\local"), path, there.Contains, windows: true);
 
         Find(@"D:\tools", @"C:\local\Programs\OpenAI\Codex\bin\codex.exe", @"D:\tools\codex.exe").Should().Be(@"C:\local\Programs\OpenAI\Codex\bin\codex.exe");
         Find(@"E:\none;D:\tools\;", @"D:\tools\codex.exe").Should().Be(@"D:\tools\codex.exe");
         Find(@"E:\none").Should().BeNull();
+        Installed.Find(codex with { Places = ["%HOME%/.local/bin/codex"] }, p => p.Replace("%HOME%", "/home/m"), "/usr/local/bin/:/usr/bin", new[] { "/usr/bin/codex" }.Contains, windows: false).Should().Be("/usr/bin/codex");
 
         Installed.Not.Problem(codex).Should().Be("Not installed");
         new Installed("x", Installed.VersionIn("codex-cli 0.150.2")).Problem(codex).Should().Be("Version 0.150.2 is too old, 0.180.0 is needed");
@@ -481,14 +482,14 @@ public sealed class ModelsTests : IDisposable
     [Fact]
     public void Only_what_the_app_got_is_deleted_with_it()
     {
-        foreach (var file in new[] { Here.At(Catalog.Models[0].Model), Here.At(Catalog.Models[1].Model) + ".part", Here.At(Catalog.Voice.File), Path.Combine(_folder, "models", "mine.gguf"), Path.Combine(_folder, "llama.cpp", "llama-server.exe") })
+        foreach (var file in new[] { Here.At(Catalog.Models[0].Model), Here.At(Catalog.Models[1].Model) + ".part", Here.At(Catalog.Voice.File), Path.Combine(_folder, "models", "mine.gguf"), Path.Combine(_folder, "llama.cpp", OnThis.Program("llama-server")) })
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file, "x");
         }
 
         Selection.DeleteAll(_folder);
-        Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Should().BeEquivalentTo("mine.gguf", "llama-server.exe");
+        Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Should().BeEquivalentTo("mine.gguf", OnThis.Program("llama-server"));
         Directory.Exists(Path.Combine(_folder, "voice-models")).Should().BeFalse();
 
         Selection.Name(Path.Combine(_folder, "llama.cpp"), "b1");

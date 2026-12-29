@@ -1,9 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 
-using TheKrystalShip.Desktop.App;
-
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>The folders the assistant searches, and the run that indexes them, which makes room on the card before it begins and puts everything back after.</summary>
 internal sealed partial class DesktopApp
@@ -21,17 +19,17 @@ internal sealed partial class DesktopApp
     {
         var part = _downloads.Standing.Parts.FirstOrDefault(p => (p.Id == _selection.Finding || p.Id == Part.EngineId) && !p.Done);
         return FilesTold.Of(
-            _folders, PersonChoices.KnownFolders(), _indexing, _selection.FindingBytes, _selection.MissingToFind().Sum(p => p.Bytes),
+            _folders, _parts.Person.KnownFolders(), _indexing, _selection.FindingBytes, _selection.MissingToFind().Sum(p => p.Bytes),
             part is null ? null : (int)(part.Got / 1_000_000), _remembered.IndexSpeed ?? (_selection.Cardless ? FilesTold.FirstSpeedWithoutCard(_selection.FindingBytes) : null), _selection.Local, _selection.Match);
     }
 
     /// <summary>Takes what the page asks of the folders; false when it is nothing of theirs.</summary>
-    private bool AskedOfFiles(FromSettings asked, nint window)
+    private bool AskedOfFiles(FromSettings asked, ISettingsWindow window)
     {
         switch (asked.Kind)
         {
             case "addFolder":
-                if ((asked.Id is { } named ? PersonChoices.KnownFolders().FirstOrDefault(k => k.Name == named).Path : PersonChoices.PickFolder(window, "A folder the assistant searches")) is { } folder)
+                if ((asked.Id is { } named ? _parts.Person.KnownFolders().FirstOrDefault(k => k.Name == named).Path : _parts.Person.PickFolder(window, "A folder the assistant searches")) is { } folder)
                     _ = GiveAsync(folder);
                 return true;
             case "removeFolder" when asked.Id is { } source:
@@ -41,7 +39,7 @@ internal sealed partial class DesktopApp
                 FindWith(id);
                 return true;
             case "ownFinding":
-                if (PersonChoices.Pick(window, "Use an embedding model of your own", "Models", "*.gguf") is { } own)
+                if (_parts.Person.Pick(window, "Use an embedding model of your own", "Models", "*.gguf") is { } own)
                 {
                     if (Selection.RefusedFinding(own) is { } refused)
                         Tell(refused + ".");

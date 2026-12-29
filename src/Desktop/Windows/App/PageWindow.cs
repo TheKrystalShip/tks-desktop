@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Windows.App;
@@ -10,22 +11,22 @@ namespace TheKrystalShip.Desktop.Windows.App;
 /// bubble it is in no screenshot, and every click goes through it.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed unsafe class PageWindow : IDisposable
+internal sealed unsafe class PageWindow(string profile) : IPageWindow
 {
     // Room for a side at its widest and the shadow around it, twice, and for the card below the bubble with an answer and what was captured.
     private const int Width = 800, Height = 600;
 
     private const string Kind = "TksDesktopPage";
 
-    public nint Handle { get; }
+    private WebView? _view;
 
-    /// <summary>Where it stands on the desktop.</summary>
+    public nint Handle { get; } = Open();
+
     public Area Area { get; private set; }
 
-    /// <summary>How many pixels of the desktop one of the page's takes.</summary>
     public double Scale { get; private set; } = 1;
 
-    public PageWindow()
+    private static nint Open()
     {
         const int black = 4;
         fixed (char* name = Kind)
@@ -38,13 +39,12 @@ internal sealed unsafe class PageWindow : IDisposable
             AppNative.RegisterClassExW(type);
         }
 
-        Handle = BubbleWindow.OpenOverlay(Kind);
+        return BubbleWindow.OpenOverlay(Kind);
     }
 
     [UnmanagedCallersOnly]
     private static nint Procedure(nint window, uint message, nuint w, nint l) => AppNative.DefWindowProcW(window, message, w, l);
 
-    /// <summary>Stands it on a monitor; true when its place or its size is another one than before.</summary>
     public bool Stand(MonitorInfo monitor)
     {
         const nint topMost = -1;
@@ -56,10 +56,12 @@ internal sealed unsafe class PageWindow : IDisposable
             return false;
         (Area, Scale) = (area, monitor.Scale);
         Native.SetWindowPos(Handle, topMost, area.X, area.Y, area.Width, area.Height, noActivate | show);
+        _view?.Fill((area.Width, area.Height));
         return true;
     }
 
-    /// <summary>Puts a text on the clipboard.</summary>
+    public IPageView Open(Uri page, Action<string> heard, Action<string> failed) => _view = new WebView(Handle, (Area.Width, Area.Height), background: 0, profile, page, heard, failed);
+
     public void Copy(string text)
     {
         const uint unicode = 13, movable = 2;

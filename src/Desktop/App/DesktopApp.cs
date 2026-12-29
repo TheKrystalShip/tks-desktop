@@ -1,25 +1,22 @@
 using System.Net.Http.Json;
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Bubble;
 using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
 
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>
 /// The app a person starts: it runs the assistant's programs, listens and answers aloud, and is seen as the bubble, the words beside it and a button on the taskbar.
 /// Closing it ends everything it started.
 /// </summary>
-[SupportedOSPlatform("windows10.0.19041")]
 internal sealed partial class DesktopApp : IDisposable
 {
     private const string Title = "TKS Assistant";
@@ -32,62 +29,62 @@ internal sealed partial class DesktopApp : IDisposable
     private static StreamWriter? s_log;
 
     private readonly string _folder = AppContext.BaseDirectory;
-    private readonly WindowsScreen _screen = new();
-    private readonly OpenWindows _windows = new();
+    private readonly AppParts _parts;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(3) };
     private readonly CancellationTokenSource _ending = new();
-    private readonly AppWindow _window = new(Title);
+    private readonly IAppWindow _window;
     private readonly BubbleThread _bubble;
-    private readonly PageWindow _page = new();
-    private readonly BubbleMouse _mouse;
+    private readonly IPageWindow _page;
+    private readonly IDisposable _mouse;
     private readonly EmergencyStop _stop;
-    private readonly KeyboardWatch _keyboard;
+    private readonly IDisposable _keyboard;
     private readonly CaptureEar _captures;
     private string? _captured;
     private Stack? _stack;
-    private WebView? _voice;
-    private SettingsWindow? _settings;
+    private IPageView? _voice;
+    private ISettingsWindow? _settings;
     private string _modelServer = "";
     private IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
     private bool _up;
     private bool _restarting;
     private FromPage? _standing;
     private volatile Remembered _remembered = Remembered.Read(RememberedFile);
-    private volatile PointerPlaces _places = new(null, [], default);
+    private static readonly PointerPlaces Nowhere = new(null, [], default);
+    private volatile PointerPlaces _places = Nowhere;
+    private volatile bool _choosing;
     private FromPage? _shown;
     private bool _muted;
     private bool _toldOfMicrophone;
 
     /// <summary>Runs the app until the person closes it; a second one started beside it ends at once.</summary>
-    public static int Run()
+    public static int Run(AppStart start)
     {
-        using var alone = new Mutex(initiallyOwned: true, "TKS Assistant", out var first);
-        if (!first)
+        using var alone = start.Alone();
+        if (alone is null)
             return 0;
 
         var code = 0;
         var thread = new Thread(() =>
         {
-            const uint singleThreaded = 2;
-            AppNative.CoInitializeEx(0, singleThreaded);
             try
             {
                 Directory.CreateDirectory(Logs);
                 s_log = new StreamWriter(new FileStream(Path.Combine(Logs, "app.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
                 // What the app shares with the agent reports there, and nobody sees a console here.
                 Console.SetError(new ErrorLog());
-                using var app = new DesktopApp();
+                using var app = new DesktopApp(start.Make(Title, Kept));
                 app.Start();
-                AppWindow.Run();
+                app._parts.Window.Run();
             }
             catch (Exception ex)
             {
                 Log(ex.ToString());
-                Tell(ex.Message);
+                start.Tell(ex.Message);
                 code = 1;
             }
         }) { Name = "app" };
-        thread.SetApartmentState(ApartmentState.STA);
+        if (OperatingSystem.IsWindows())
+            thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
         return code;
@@ -114,28 +111,27 @@ internal sealed partial class DesktopApp : IDisposable
         public override void WriteLine(string? value) => Log(value ?? "");
     }
 
-    private static void Tell(string problem)
-    {
-        const uint warning = 0x30, inFront = 0x10000;
-        AppNative.MessageBoxW(0, problem, Title, warning | inFront);
-    }
+    private void Tell(string problem) => _parts.Window.Tell(problem);
 
-    private DesktopApp()
+    private DesktopApp(AppParts parts)
     {
-        _bubble = new BubbleThread(new BubbleWindow { Under = _page.Handle }, Accent, BubblePlace.TopCentre);
-        _mouse = new BubbleMouse(
-            () => _places with { Bubble = _bubble.Spot },
+        (_parts, _window, _page) = (parts, parts.Window, parts.Page);
+        _card = parts.Machine.Card();
+        _bubble = new BubbleThread(parts.Bubble, Accent, BubblePlace.TopCentre);
+        _mouse = parts.WatchMouse(
+            // A menu may lie over the words, and has the press then.
+            () => _choosing ? Nowhere : _places with { Bubble = _bubble.Spot },
             over => _window.Do(() => Say(ToPage.Point(over))),
             (on, right, x, y) => _window.Do(() => Pressed(on, right, x, y)));
         _window.Menu = Menu;
         _downloads = new Downloads(new Fetch(Remote), DownloadsChanged);
         _remembered = Standing(_remembered);
-        _selection = Selection.Of(_remembered, _card, Hardware.ModelsFolder());
+        _selection = Selection.Of(_remembered, _card, parts.Machine.ModelsFolder());
         Look();
         // The agent hears the stop by itself and cuts what it does. Here the voice falls silent, and the bubble leaves for a moment: it was heard.
         _stop = new EmergencyStop(TimeProvider.System, () => { });
         _stop.Pulled += () => _window.Do(Hush);
-        _keyboard = new KeyboardWatch(_stop);
+        _keyboard = parts.WatchKeys(_stop);
         _captures = new CaptureEar(() => Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, told => _window.Do(() => Capturing(told)));
     }
 
@@ -166,7 +162,7 @@ internal sealed partial class DesktopApp : IDisposable
             throw new InvalidOperationException("An assistant is already running on this computer, started some other way. Stop it first.");
         Directory.CreateDirectory(Path.Combine(Kept, "run"));
         _key = Key();
-        _stack = new Stack(Logs);
+        _stack = new Stack(Logs, _parts.Tether());
         _first = !_selection.IsReady;
         Pose();
         _ = StandAsync(_ending.Token);
@@ -200,7 +196,7 @@ internal sealed partial class DesktopApp : IDisposable
             {
                 if (!_away && !_first)
                 {
-                    var on = _remembered.On(_screen.Monitors());
+                    var on = _remembered.On(_parts.Screen.Monitors());
                     _bubble.Show(on);
                     _window.Do(() => Stand(on));
                 }
@@ -216,10 +212,8 @@ internal sealed partial class DesktopApp : IDisposable
 
     private void Stand(MonitorInfo monitor)
     {
-        if (!_page.Stand(monitor))
-            return;
-        _voice?.Fill((_page.Area.Width, _page.Area.Height));
-        Place();
+        if (_page.Stand(monitor))
+            Place();
     }
 
     // Where the words are on the desktop, for the mouse.
@@ -232,7 +226,7 @@ internal sealed partial class DesktopApp : IDisposable
         if (on == PointerOver.Stop)
         {
             // The agent is another program: it cuts what it does and has the harness stop, as it does for the keys.
-            StopSignal.Give();
+            _parts.GiveStop();
             _stop.Pull();
         }
         else if (on is PointerOver.Card or PointerOver.Voice)
@@ -282,7 +276,7 @@ internal sealed partial class DesktopApp : IDisposable
                 _window.Do(() =>
                 {
                     Tell($"The assistant has not come up in four minutes. What happened is in {Logs}.");
-                    AppWindow.Quit();
+                    _window.Quit();
                 });
                 return;
             }
@@ -318,7 +312,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     private void OpenVoice()
     {
-        _voice = new WebView(_page.Handle, (_page.Area.Width, _page.Area.Height), background: 0, Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/"), Heard, why =>
+        _voice = _page.Open(new Uri(StackPlan.Front + "/"), Heard, why =>
         {
             Log(why);
             (_standing, _shown) = (null, null);
@@ -383,7 +377,7 @@ internal sealed partial class DesktopApp : IDisposable
                 if (told.State == "denied" && !_toldOfMicrophone)
                 {
                     _toldOfMicrophone = true;
-                    _window.Do(() => Tell("Windows does not let the assistant hear you. Under Settings, Privacy, Microphone, allow apps and desktop apps to use the microphone, then start the assistant again."));
+                    _window.Do(() => Tell(_parts.Person.MicrophoneBlocked));
                 }
 
                 break;
@@ -417,7 +411,10 @@ internal sealed partial class DesktopApp : IDisposable
     private void Menu()
     {
         // The settings are a page of the front's, which is there once everything is up.
-        switch (_window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up || _first), ("", true), ("Close " + Title, true)))
+        _choosing = true;
+        var chosen = _window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up || _first), ("", true), ("Close " + Title, true));
+        _choosing = false;
+        switch (chosen)
         {
             case 0:
                 Mute(!_muted);
@@ -426,7 +423,7 @@ internal sealed partial class DesktopApp : IDisposable
                 OpenSettings();
                 break;
             case 3:
-                AppWindow.Quit();
+                _window.Quit();
                 break;
         }
     }
@@ -444,7 +441,9 @@ internal sealed partial class DesktopApp : IDisposable
             return;
         }
 
-        _settings = new SettingsWindow(_first ? Title : Title + " settings", _remembered.On(_screen.Monitors()), Path.Combine(Kept, "webview"), new Uri(StackPlan.Front + "/settings.html" + (tab is null ? "" : "#" + tab)), json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? AppWindow.Quit : CloseSettings));
+        _settings = _parts.OpenSettings(new SettingsAsked(
+            _first ? Title : Title + " settings", _remembered.On(_parts.Screen.Monitors()), new Uri(StackPlan.Front + "/settings.html" + (tab is null ? "" : "#" + tab)),
+            json => _window.Do(() => Asked(json)), () => _ = LookForAllAsync(), () => _window.Do(_first ? _window.Quit : CloseSettings)));
     }
 
     private void CloseSettings()
@@ -458,7 +457,7 @@ internal sealed partial class DesktopApp : IDisposable
     {
         if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
             return;
-        if (AskedOfModels(asked, window.Handle) || AskedOfFiles(asked, window.Handle))
+        if (AskedOfModels(asked, window) || AskedOfFiles(asked, window))
         {
             TellSettings();
             return;
@@ -487,24 +486,24 @@ internal sealed partial class DesktopApp : IDisposable
             case "speechRate":
                 Tune(_remembered with { SpeechRate = asked.Number });
                 break;
-            case "startWithWindows":
-                PersonChoices.StartsWithWindows = asked.On;
+            case "startAtSignIn":
+                _parts.Person.StartsAtSignIn = asked.On;
                 break;
             case "terminals":
                 (Choices() with { Terminals = asked.On }).Write(ChoicesFile);
                 break;
             case "addProgram":
-                if (Meant(asked.Program, window.Handle) is { } program)
+                if (Meant(asked.Program, window) is { } program)
                     Choices().With(program).Write(ChoicesFile);
                 break;
             case "removeProgram":
                 Choices().Without(asked.Program ?? "").Write(ChoicesFile);
                 break;
             case "openLogs":
-                Programs.Start(Logs);
+                _parts.Person.Open(Logs);
                 return;
             case "openMicrophone":
-                Programs.Start("ms-settings:privacy-microphone");
+                _parts.Person.OpenMicrophoneSettings();
                 return;
             case "restart":
                 Restart();
@@ -518,15 +517,15 @@ internal sealed partial class DesktopApp : IDisposable
     }
 
     // A program that is open, or one the person picks when none is named.
-    private ChosenProgram? Meant(string? open, nint window)
+    private ChosenProgram? Meant(string? open, ISettingsWindow window)
     {
         if (open is not null)
             return OpenPrograms().FirstOrDefault(p => p.Program == open);
-        return PersonChoices.PickProgram(window) is { } file ? new ChosenProgram(OpenWindows.NameOf(file), Path.GetFileNameWithoutExtension(file).ToLowerInvariant()) : null;
+        return _parts.Person.PickProgram(window) is { } file ? new ChosenProgram(_parts.Person.NameOf(file), Path.GetFileNameWithoutExtension(file).ToLowerInvariant()) : null;
     }
 
-    private IEnumerable<ChosenProgram> OpenPrograms() => _windows.All()
-        .Where(w => !w.Shell && w.Program is not ("unknown" or "applicationframehost")).DistinctBy(w => w.Program).Select(w => new ChosenProgram(OpenWindows.NameOf(w), w.Program))
+    private IEnumerable<ChosenProgram> OpenPrograms() => _parts.Windows.All()
+        .Where(w => !w.Shell && w.Program is not ("unknown" or "applicationframehost")).DistinctBy(w => w.Program).Select(w => new ChosenProgram(_parts.Person.NameOf(w), w.Program))
         .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase);
 
     private static OffLimitsChoices Choices()
@@ -547,11 +546,11 @@ internal sealed partial class DesktopApp : IDisposable
         if (_settings is not { } window)
             return;
         var chosen = Choices();
-        var monitors = _screen.Monitors();
+        var monitors = _parts.Screen.Monitors();
         var told = new ToSettings(
             typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.Remote?.Model ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
-            PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
+            _parts.System, _parts.Person.StartsAtSignIn, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
             [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files());
         window.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
@@ -647,13 +646,11 @@ internal sealed partial class DesktopApp : IDisposable
         _mouse.Dispose();
         _settings?.Dispose();
         _voice?.Dispose();
-        _page.Dispose();
         _stack?.Dispose();
         _keyboard.Dispose();
         _bubble.Dispose();
-        _window.Dispose();
         _http.Dispose();
-        _windows.Dispose();
+        _parts.Dispose();
         Log("Closed");
     }
 }

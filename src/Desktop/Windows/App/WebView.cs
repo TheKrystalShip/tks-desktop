@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Runtime.Versioning;
 
+using TheKrystalShip.Desktop.App;
+
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>
@@ -10,7 +12,7 @@ namespace TheKrystalShip.Desktop.Windows.App;
 /// </summary>
 /// <remarks>Its interfaces are called by their place in the table, which WebView2's header fixes for good (<c>WebView2.h</c>).</remarks>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed unsafe class WebView : IDisposable
+internal sealed unsafe class WebView : IPageView
 {
     // The page plays with no press and goes on whatever stands over it; both are what an app may do and a site may not.
     private const string Switches =

@@ -2,14 +2,14 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-using TheKrystalShip.Desktop.Screen;
+using TheKrystalShip.Desktop.App;
 using TheKrystalShip.Desktop.Tools;
 
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>The app's one ordinary window: its settings, and on the first start what it has to get, a page of the front's in a web view. It is made when it is asked for and gone when it is closed.</summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed unsafe class SettingsWindow : IDisposable
+internal sealed unsafe class SettingsWindow : ISettingsWindow
 {
     private const int Width = 850, Height = 680;
     // Krystal Blue Dark's canvas, until the page draws its own palette's.
@@ -23,31 +23,25 @@ internal sealed unsafe class SettingsWindow : IDisposable
     private readonly WebView _view;
     private nint _window;
 
-    /// <param name="title">What its title bar says.</param>
-    /// <param name="monitor">The one it opens on.</param>
-    /// <param name="heard">Told each message of the page.</param>
-    /// <param name="front">Told when the person comes back to it.</param>
-    /// <param name="closed">Told when the person has closed it; it is to be disposed of then.</param>
-    public SettingsWindow(string title, MonitorInfo monitor, string profile, Uri page, Action<string> heard, Action front, Action closed)
+    public SettingsWindow(SettingsAsked asked, string profile)
     {
         const uint overlapped = 0x00CF0000;
         const int show = 5;
-        (_front, _closed) = (front, closed);
+        (_front, _closed) = (asked.Fronted, asked.Closed);
         Register();
         s_one = this;
-        var room = BubbleWindow.WorkAreaOf(monitor);
-        var (width, height) = (Math.Min(room.Width, (int)(Width * monitor.Scale)), Math.Min(room.Height, (int)(Height * monitor.Scale)));
+        var room = BubbleWindow.WorkAreaOf(asked.Monitor);
+        var (width, height) = (Math.Min(room.Width, (int)(Width * asked.Monitor.Scale)), Math.Min(room.Height, (int)(Height * asked.Monitor.Scale)));
         _window = Native.CreateWindowExW(
-            0, OffLimits.SettingsWindow, title, overlapped, room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height, 0, 0, AppNative.GetModuleHandleW(0), 0);
+            0, OffLimits.SettingsWindow, asked.Title, overlapped, room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height, 0, 0, AppNative.GetModuleHandleW(0), 0);
         if (_window == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         Dark(true);
-        _view = new WebView(_window, Inside(), Ground, profile, page, heard, why => DesktopApp.Log("Settings: " + why));
+        _view = new WebView(_window, Inside(), Ground, profile, asked.Page, asked.Heard, why => DesktopApp.Log("Settings: " + why));
         Native.ShowWindow(_window, show);
         Front();
     }
 
-    /// <summary>Brings it before the person, also when it was minimised.</summary>
     public void Front()
     {
         const int restore = 9;
@@ -60,7 +54,6 @@ internal sealed unsafe class SettingsWindow : IDisposable
 
     public nint Handle => _window;
 
-    /// <summary>Its title bar is dark or light, as the page is.</summary>
     public void Dark(bool dark)
     {
         const uint immersiveDark = 20;

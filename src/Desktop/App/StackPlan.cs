@@ -69,7 +69,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <param name="settings">What <see cref="SettingsFile"/> read.</param>
     /// <param name="models">The models, which win over the settings.</param>
     /// <param name="key">The model server's key, which <see cref="KeyFile"/> holds: any page open in a browser on this computer could use a server without one.</param>
-    /// <param name="path">The search path this process has.</param>
+    /// <param name="path">What this process has in the variable by which libraries are found (<see cref="OnThis.Libraries"/>).</param>
     /// <param name="program">Where the program of the agent that answers was found.</param>
     /// <param name="account">The key of the person's account with an agent that has no program, or of the other computer.</param>
     public static StackPlan For(string folder, string kept, string self, IReadOnlyDictionary<string, string> settings, Selection models, string key, string path, string? program = null, string? account = null)
@@ -79,7 +79,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
         var environment = new Dictionary<string, string>(models.In(settings, program, account), StringComparer.Ordinal)
         {
             // Whisper's CUDA build loads the libraries that stand beside llama.cpp's server.
-            ["PATH"] = engine + Path.PathSeparator + path,
+            [OnThis.Libraries] = engine + Path.PathSeparator + path,
             ["LLAMA_ARG_API_KEY_FILE"] = KeyFile(kept),
             ["Llm__LlamaCpp__ApiKey"] = key,
             ["Speech__SocketPath"] = Path.Combine(kept, "run", "voice.sock"),
@@ -122,7 +122,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             // A step holds the longest passage there is whole.
             var flags = $"--embeddings --host 127.0.0.1 --port {FilesPort} --alias \"{name}\" -m \"{models.FindingFile}\" --api-key-file \"{KeyFile(kept)}\" -c 8192 -b 8192 -ub 8192 --no-ui";
             var threads = Math.Clamp(System.Environment.ProcessorCount / 2, 1, 8);
-            var server = Path.Combine(engine, "llama-server.exe");
+            var server = Path.Combine(engine, OnThis.Program("llama-server"));
             files =
             [
                 new(FilesName, server, $"{flags} -ngl 0 --device none -t {threads}") { Without = "LLAMA_ARG_", Own = new Dictionary<string, string> { ["CUDA_VISIBLE_DEVICES"] = "-1" } },
@@ -132,10 +132,10 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
 
         return new StackPlan(
             [
-                .. models.Local ? [new StackProgram(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags)] : Array.Empty<StackProgram>(),
-                new(HarnessName, At("harness", "tks-assistant.exe")),
-                new(FrontName, At("front", "tks-assistant-front.exe")),
-                new(VoiceName, At("voice", "tks-voice.exe")),
+                .. models.Local ? [new StackProgram(ModelServerName, Path.Combine(engine, OnThis.Program("llama-server")), ModelFlags)] : Array.Empty<StackProgram>(),
+                new(HarnessName, At("harness", OnThis.Program("tks-assistant"))),
+                new(FrontName, At("front", OnThis.Program("tks-assistant-front"))),
+                new(VoiceName, At("voice", OnThis.Program("tks-voice"))),
                 .. files,
             ],
             environment);

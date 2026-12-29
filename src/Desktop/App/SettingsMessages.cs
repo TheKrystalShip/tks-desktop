@@ -16,6 +16,8 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Version">The app's.</param>
 /// <param name="Model">The model's name.</param>
 /// <param name="Monitor">The one the bubble stands on.</param>
+/// <param name="System">The system as people call it.</param>
+/// <param name="StartsAtSignIn">Whether the system starts the app as the person signs in; null where it starts nothing by itself.</param>
 /// <param name="Terminals">Whether terminals are off limits; null when the person's own list has no such group.</param>
 /// <param name="Programs">The programs the person keeps the assistant out of.</param>
 /// <param name="Open">The programs that are open and not among them.</param>
@@ -24,7 +26,7 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Models">The models, and what can be got of them.</param>
 /// <param name="Files">The folders the assistant searches, and how their index stands.</param>
 public sealed record ToSettings(
-    string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, bool StartsWithWindows, bool? Terminals,
+    string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, string System, bool? StartsAtSignIn, bool? Terminals,
     IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files)
 {
     [JsonPropertyOrder(-1)]

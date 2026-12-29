@@ -1,6 +1,4 @@
-using TheKrystalShip.Desktop.App;
-
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>The models the app runs with: what it gets on the first start, and what the person changes in the settings.</summary>
 internal sealed partial class DesktopApp
@@ -8,7 +6,7 @@ internal sealed partial class DesktopApp
     private static readonly HttpClient Remote = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     private readonly Downloads _downloads;
-    private readonly GraphicsCard? _card = Hardware.Card();
+    private readonly GraphicsCard? _card;
     // What is done once a part is there, by the part's id.
     private readonly Dictionary<string, Action> _once = [];
     private IReadOnlyDictionary<string, string> _settingsRead = SettingsFile.Defaults;
@@ -23,7 +21,8 @@ internal sealed partial class DesktopApp
     private StackPlan Plan(Selection models)
     {
         _program = models.Agent is { } agent ? FoundOf(agent).File : null;
-        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program, models.Remote is not null ? Secret.Read(StackPlan.RemoteKeyFile(Kept)) : models.Agent is { Program: null } asked ? Secret.Read(KeyOf(asked)) : null);
+        var plan = StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable(OnThis.Libraries) ?? "", _program, models.Remote is not null ? _parts.Secrets.Read(StackPlan.RemoteKeyFile(Kept)) : models.Agent is { Program: null } asked ? _parts.Secrets.Read(KeyOf(asked)) : null);
+        return plan with { Programs = [.. plan.Programs, .. _parts.Beside] };
     }
 
     // The maker's program the harness was started with; null for none, and for one that was not there.
@@ -129,7 +128,7 @@ internal sealed partial class DesktopApp
     // ---- another model --------------------------------------------------------------------------
 
     /// <summary>Takes what the page asks of the models; false when it is nothing of theirs.</summary>
-    private bool AskedOfModels(FromSettings asked, nint window)
+    private bool AskedOfModels(FromSettings asked, ISettingsWindow window)
     {
         if (AskedOfRemote(asked))
             return true;
@@ -144,7 +143,7 @@ internal sealed partial class DesktopApp
                 return true;
             case "install" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent:
                 if (agent.Program?.Page is { } page)
-                    Programs.Start(page);
+                    _parts.Person.Open(page);
                 return true;
             case "option" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && asked is { Option: { } option, Value: { } value }:
                 SetOption(agent, option, value);
@@ -175,7 +174,7 @@ internal sealed partial class DesktopApp
                 });
                 return true;
             case "ownModel":
-                if (PersonChoices.Pick(window, "Use a model of your own", "Models", "*.gguf") is { } own)
+                if (_parts.Person.Pick(window, "Use a model of your own", "Models", "*.gguf") is { } own)
                 {
                     if (Selection.Refused(own) is { } refused)
                         Tell(refused + ".");
@@ -188,19 +187,19 @@ internal sealed partial class DesktopApp
                 ChooseSpeech(Catalog.Hearing, id, chosen => _selection with { Hearing = chosen });
                 return true;
             case "ownHearing":
-                if (PersonChoices.Pick(window, "Use a Whisper model of your own", "Whisper models", "*.bin") is { } hearing)
+                if (_parts.Person.Pick(window, "Use a Whisper model of your own", "Whisper models", "*.bin") is { } hearing)
                     ChooseSpeech(Catalog.Hearing, hearing, chosen => _selection with { Hearing = chosen });
                 return true;
             case "turn":
                 ChooseSpeech(Catalog.Turn, id, chosen => _selection with { Turn = chosen });
                 return true;
             case "ownTurn":
-                if (PersonChoices.Pick(window, "Use a Smart Turn model of your own", "Smart Turn models", "*.onnx") is { } turn)
+                if (_parts.Person.Pick(window, "Use a Smart Turn model of your own", "Smart Turn models", "*.onnx") is { } turn)
                     ChooseSpeech(Catalog.Turn, turn, chosen => _selection with { Turn = chosen });
                 return true;
             case "folder" when _first:
-                if (PersonChoices.PickFolder(window, "Where to keep the models") is { } folder)
-                    _selection = _selection with { Folder = Hardware.ModelsFolderIn(folder) };
+                if (_parts.Person.PickFolder(window, "Where to keep the models") is { } folder)
+                    _selection = _selection with { Folder = Disks.ModelsFolderIn(folder) };
                 return true;
             case "download" when _first && CanBegin:
                 Download();
@@ -384,5 +383,5 @@ internal sealed partial class DesktopApp
     }
 
     private ModelsTold Models() => ModelsTold.Of(
-        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf, FoundOf, _reached, HasRemoteKey);
+        _first, _card, _selection, _next, _failed, _downloads.Standing, Disks.Free(_selection.Folder), _parts.Machine.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf, FoundOf, _reached, HasRemoteKey);
 }

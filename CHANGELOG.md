@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.0
+
+- **The app runs on Linux with X11,** by voice as on Windows: the bubble and the words beside it, the first start, the settings, the menu in the tray and at the bubble, talking over it, the emergency stop, the search of the person's folders. `scripts/bundle.sh <folder> linux` and `scripts/deploy-linux.sh` put it on a computer. There is no setup program for Linux yet, and the clipboard, arranging windows and captures are still missing there.
+- **Its own voice and whatever else the computer plays are taken out of the microphone** on Linux by PipeWire's canceller, a small program that runs with the app.
+- **A computer without a card gets the small build of llama.cpp for searching files,** 25 MB in place of 600.
+- **A click in the menu is the menu's** where it lies over the words below the bubble. The app took it for a press on them.
+
 ## 0.39.0
 
 - **A model on another computer can answer:** *Another computer* under *Who answers* takes the address and the key of a llama.cpp server and finds the rest by itself: which model it has, whether it sees the screen, and how much a conversation may hold. What does not fit is said in the row that has to change.

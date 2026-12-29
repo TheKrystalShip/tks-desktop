@@ -30,7 +30,7 @@ const FILES = {
 };
 const TOLD = {
   kind: "settings", version: "1.2.3", model: "gemma", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1,
-  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS, files: { folders: [], near: ["Documents", "Downloads"], index: null },
+  system: "Windows", startsAtSignIn: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS, files: { folders: [], near: ["Documents", "Downloads"], index: null },
 };
 let asked;
 let tell;
@@ -81,10 +81,18 @@ it("asks the app for what is the app's, and shows what the app says holds", asyn
 
   const start = screen.getByRole("switch", { name: "Start with Windows" });
   fireEvent.click(start);
-  expect(asked).toContainEqual({ kind: "startWithWindows", on: true });
+  expect(asked).toContainEqual({ kind: "startAtSignIn", on: true });
   expect(start.getAttribute("aria-checked")).toBe("false");
-  await tell({ ...TOLD, startsWithWindows: true });
+  await tell({ ...TOLD, startsAtSignIn: true });
   expect(start.getAttribute("aria-checked")).toBe("true");
+});
+
+it("names the system it runs on, and offers nothing that one does not have", async () => {
+  await shown({ ...TOLD, system: "Linux", startsAtSignIn: null, models: { ...MODELS, card: null } });
+  await waitFor(() => expect([...screen.getByRole("combobox", { name: "Microphone" }).options][0].textContent).toBe("As in the system (Yeti (Blue Microphones))"));
+  expect(screen.queryByText(/Start with/)).toBeNull();
+  tab("Speech");
+  expect(screen.queryByText("Keep memory ready")).toBeNull();
 });
 
 it("tunes how it listens and speaks, and shows a value that stands in no list", async () => {

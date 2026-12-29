@@ -1,25 +1,17 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 
-using TheKrystalShip.Desktop.App;
-
-namespace TheKrystalShip.Desktop.Windows.App;
+namespace TheKrystalShip.Desktop.App;
 
 /// <summary>
 /// The programs the app runs, from <see cref="Start"/> on and for exactly as long as it does. Each is started again when it ends, its output goes to
-/// <c>logs\&lt;name&gt;.log</c> (the run before is kept as <c>.log.1</c>), and Windows ends every one of them with this process, however it ends.
+/// <c>&lt;name&gt;.log</c> (the run before is kept as <c>.log.1</c>), and the system ends every one of them with this process, however it ends (<see cref="ITether"/>).
 /// </summary>
-/// <remarks>
-/// That is a job object that closes with its last handle. What a program of the job starts is outside it: the harness's agent
-/// ends with the harness, and what the agent opened for the person is theirs and stays.
-/// </remarks>
-[SupportedOSPlatform("windows10.0.19041")]
+/// <remarks>What a program of these starts is its own: the harness's agent ends with the harness, and what the agent opened for the person is theirs and stays.</remarks>
 internal sealed class Stack : IDisposable
 {
     private readonly string _logs;
-    private readonly nint _job;
+    private readonly ITether _tether;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Process> _running = [];
     private readonly HashSet<string> _asked = [];
@@ -32,16 +24,7 @@ internal sealed class Stack : IDisposable
     /// <summary>Told when a program ended that nobody asked to, from any thread.</summary>
     public event Action<string>? Ended;
 
-    public Stack(string logs)
-    {
-        _logs = logs;
-        const uint killOnClose = 0x2000, silentBreakaway = 0x1000;
-        const int extendedLimits = 9;
-        _job = AppNative.CreateJobObjectW(0, 0);
-        var limits = new AppNative.JobLimits { Flags = killOnClose | silentBreakaway };
-        if (_job == 0 || AppNative.SetInformationJobObject(_job, extendedLimits, limits, (uint)Marshal.SizeOf<AppNative.JobLimits>()) == 0)
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
-    }
+    public Stack(string logs, ITether tether) => (_logs, _tether) = (logs, tether);
 
     /// <summary>Starts the programs that do not run yet, or those of them that are named.</summary>
     /// <param name="plan">What they are, which from now on is what runs.</param>
@@ -134,14 +117,7 @@ internal sealed class Stack : IDisposable
             if (until.IsCancellationRequested)
                 return 0;
             _asked.Remove(program.Name);
-            process.Start();
-            if (AppNative.AssignProcessToJobObject(_job, process.Handle) == 0)
-            {
-                var error = new Win32Exception(Marshal.GetLastPInvokeError());
-                process.Kill();
-                throw error;
-            }
-
+            _tether.Start(process);
             _running[program.Name] = process;
         }
 
@@ -214,7 +190,7 @@ internal sealed class Stack : IDisposable
             running = [.. _running.Values];
         }
 
-        AppNative.TerminateJobObject(_job, 0);
+        _tether.EndAll();
         foreach (var process in running)
         {
             try
@@ -227,6 +203,6 @@ internal sealed class Stack : IDisposable
             }
         }
 
-        Native.CloseHandle(_job);
+        _tether.Dispose();
     }
 }

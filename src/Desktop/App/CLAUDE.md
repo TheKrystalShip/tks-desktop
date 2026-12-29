@@ -1,6 +1,28 @@
 # CLAUDE.md
 
-These are the app's parts that can be tested on any system. What runs them is in `src/Desktop/Windows/App`.
+The app itself, whichever system it runs on. `dotnet test` covers all but `DesktopApp`, which needs a system's parts.
+
+## The app and its system
+
+- **`DesktopApp` knows parts and no system** (`AppParts`): the loop and the menu, the page's window, the settings' window, the mouse at the bubble, the person's files and folders, the card, secrets, and what ends its programs with it. Each system says what it is made of in one file,
+  `Windows/App/WindowsApp.cs` and `Linux/X11/X11App.cs`. What only one of them has is a part or a value of `AppParts`, never a question for the system in here.
+- **What a file is called on a system, `OnThis` says,** and `Catalog` holds the downloads of each: they differ for llama.cpp, for Node and for where makers put their programs.
+- **While the menu is open nothing of the bubble's takes a press** (`_choosing`): the menu may lie over the words, which would have it first.
+- **The app writes nothing into its own folder,** which every update replaces. What it keeps is in `Kept`.
+- **Until everything is there only the front runs** (`_first`): the settings window is then the first start, and closing it closes the app.
+- **`Change` keeps the model server running until another company's agent has answered for itself,** and starts it before that one is given up. What did not come up is taken back without loading a model again. `Stack.Stop` is what ends a program for good; one that is only killed is
+  started again.
+- **What a maker's installer changed is not in this process:** its search path is the one from its start. `IPerson.SearchPath` reads it anew.
+- **A sign-in is the vendor's own program with the person's browser** (`SignIn`). The app reads its exit code and nothing it writes, which holds the address with the code in it. One that leaves the browser to the app (`SignInPage`) has that address opened, and it goes into no log.
+- **The bubble's colour is set by `Look` alone.** The palette's comes from the page at any time, and must not win while an agent answers.
+- **The stop is pulled in two programs:** the app silences the voice, and the agent cuts its hands and has the harness stop. Each hears the keys by itself, and for the button the app gives its own signal (`AppParts.GiveStop`).
+- **A web view is not disposed from within its own call.** `OpenVoice` waits and posts the reopening for that reason.
+  Closing the settings is posted too.
+- **Both web views keep their pages' storage in one folder,** and so the storage by which the two pages tell each other their choices
+  (`voice/src/choices.js`).
+- **The settings are a page of the front's,** so the menu offers them only once everything is up, or on the first start.
+- **`Mute` can come from both sides.** The page mutes itself when the person says so, and it is the one that knows. Only for the
+  first state of a page just opened does the app's own `_muted` win.
 
 ## Settings
 
@@ -38,7 +60,7 @@ These are the app's parts that can be tested on any system. What runs them is in
   explained. Change them together.
 - **The model server gets one model by `LLAMA_ARG_MODEL`, and not a file of presets as on a server.** With presets it is a router
   that starts each model as a process of its own, and those would be outside the job that ends everything with the app
-  (`src/Desktop/Windows/App/CLAUDE.md`).
+  (`ITether`).
 - **A new program** is added to `StackPlan.For`, to what `DesktopApp.OpenWhenReadyAsync` waits for, to `scripts/bundle.sh` (and
   `scripts/publish-in-vm.sh` when it is built there) and to the table in `README.md`. `Stack` does not start at all while
   one of its files is missing.

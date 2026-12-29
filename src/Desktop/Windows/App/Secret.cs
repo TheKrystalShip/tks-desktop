@@ -3,11 +3,13 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 
+using TheKrystalShip.Desktop.App;
+
 namespace TheKrystalShip.Desktop.Windows.App;
 
 /// <summary>A secret of the person's in a file that Windows itself encrypts for them: another person of this computer, or the file on another one, has nothing of it.</summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal static unsafe partial class Secret
+internal sealed unsafe partial class Secret : ISecrets
 {
     private const uint NoWindow = 1;
 
@@ -18,14 +20,14 @@ internal static unsafe partial class Secret
     [LibraryImport("crypt32", SetLastError = true)] private static partial int CryptUnprotectData(in Blob data, nint name, nint entropy, nint reserved, nint prompt, uint flags, out Blob result);
     [LibraryImport("kernel32")] private static partial nint LocalFree(nint memory);
 
-    public static void Write(string file, string secret)
+    public void Write(string file, string secret)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, Turn(Encoding.UTF8.GetBytes(secret), protect: true));
     }
 
     /// <summary>Null where there is none, or it cannot be read by this person any more.</summary>
-    public static string? Read(string file)
+    public string? Read(string file)
     {
         try
         {

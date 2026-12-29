@@ -3,32 +3,32 @@ import { openMicrophone } from "@thekrystalship/krystal-chat";
 
 const plain = (/** @type {string} */ label) => label.replace(/^\w+ - /, "").replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "");
 
-const read = async () => {
+const asIn = (/** @type {string} */ system) => (system === "Windows" ? "As in Windows" : "As in the system");
+
+const read = async (/** @type {string} */ system) => {
   const all = await navigator.mediaDevices.enumerateDevices();
   const of = (kind) => {
     const these = all.filter((d) => d.kind === kind);
-    // Windows' own choice stands in the list a second time, under a name that begins with "Default".
+    // The system's own choice stands in the list a second time, under a name that begins with "Default".
     const own = these.find((d) => d.deviceId === "default");
     return [
-      { value: "", label: own?.label ? `As in Windows (${plain(own.label)})` : "As in Windows" },
+      { value: "", label: own?.label ? `${asIn(system)} (${plain(own.label)})` : asIn(system) },
       ...these.filter((d) => d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications").map((d) => ({ value: d.deviceId, label: plain(d.label) })),
     ];
   };
   return { microphones: of("audioinput"), speakers: of("audiooutput") };
 };
 
-const AS_WINDOWS = [{ value: "", label: "As in Windows" }];
-
 /** The microphones and speakers there are, read again as one comes or goes. `ready` changes once their names may be told. */
-export function useDevices(ready) {
-  const [devices, setDevices] = React.useState({ microphones: AS_WINDOWS, speakers: AS_WINDOWS });
+export function useDevices(ready, system) {
+  const [devices, setDevices] = React.useState(() => ({ microphones: [{ value: "", label: asIn(system) }], speakers: [{ value: "", label: asIn(system) }] }));
   React.useEffect(() => {
     let gone = false;
-    const again = () => read().then((next) => { if (!gone) setDevices(next); }, () => {});
+    const again = () => read(system).then((next) => { if (!gone) setDevices(next); }, () => {});
     again();
     navigator.mediaDevices.addEventListener("devicechange", again);
     return () => { gone = true; navigator.mediaDevices.removeEventListener("devicechange", again); };
-  }, [ready]);
+  }, [ready, system]);
   return devices;
 }
 

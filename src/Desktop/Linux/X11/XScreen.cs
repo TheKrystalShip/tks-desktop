@@ -63,6 +63,7 @@ internal sealed unsafe class XScreen(XEyes eyes, Cover cover) : IScreen
                 var pixels = new byte[area.Width * area.Height * 4];
                 for (var y = 0; y < area.Height; y++)
                     new ReadOnlySpan<byte>(image->Data + y * image->BytesPerLine, area.Width * 4).CopyTo(pixels.AsSpan(y * area.Width * 4));
+                Under(area, pixels);
                 return new Frame(area.Width, area.Height, pixels);
             }
             finally
@@ -70,6 +71,72 @@ internal sealed unsafe class XScreen(XEyes eyes, Cover cover) : IScreen
                 X.XFree((nint)image->Data);
                 X.XFree((nint)image);
             }
+        }
+    }
+
+    // Where a window of the app's stands, the picture is put together again from the windows below it, whose content the compositor keeps whole.
+    private void Under(Area area, byte[] pixels)
+    {
+        const int inputOnly = 2, seeThrough = 32, solid = 255;
+        if (X.XQueryTree(eyes.Display, eyes.Root, out _, out _, out var children, out var count) == 0 || children is null)
+            return;
+        var below = new List<nint>();
+        var over = new List<Area>();
+        for (var i = 0; i < count; i++)
+        {
+            if (X.XGetWindowAttributes(eyes.Display, children[i], out var a) == 0 || a.MapState != 2 || a.Kind == inputOnly)
+                continue;
+            if (a.OverrideRedirect != 0 && eyes.Properties.IsAssistants(children[i]))
+                over.Add(new Area(a.X, a.Y, a.Width, a.Height).Within(area));
+            else
+                below.Add(children[i]);
+        }
+
+        X.XFree((nint)children);
+        foreach (var hidden in over.Where(o => !o.IsEmpty))
+        {
+            var ground = eyes.Properties.Numbers(eyes.Root, "_XROOTPMAP_ID") is [var root, ..] ? (nint)root : 0;
+            for (var y = hidden.Y; y < hidden.Bottom; y++)
+                pixels.AsSpan(((y - area.Y) * area.Width + hidden.X - area.X) * 4, hidden.Width * 4).Clear();
+            if (ground != 0)
+                Lay(ground, hidden, 0, 0, blends: false, solid);
+            foreach (var window in below)
+            {
+                if (X.XGetWindowAttributes(eyes.Display, window, out var a) == 0)
+                    continue;
+                var (width, height) = (a.Width + 2 * a.Border, a.Height + 2 * a.Border);
+                var shown = new Area(a.X, a.Y, width, height).Within(hidden);
+                if (shown.IsEmpty)
+                    continue;
+                var opacity = eyes.Properties.Numbers(window, "_NET_WM_WINDOW_OPACITY") is [var given, ..] ? (int)((uint)given >> 24) : solid;
+                var content = X.XCompositeNameWindowPixmap(eyes.Display, window);
+                Lay(content != 0 ? content : window, shown, a.X, a.Y, a.Depth == seeThrough, opacity);
+                if (content != 0)
+                    X.XFreePixmap(eyes.Display, content);
+            }
+        }
+
+        void Lay(nint from, Area place, int left, int top, bool blends, int opacity)
+        {
+            const int zPixmap = 2;
+            var image = X.XGetImage(eyes.Display, from, place.X - left, place.Y - top, (uint)place.Width, (uint)place.Height, nuint.MaxValue, zPixmap);
+            if (image is null)
+                return;
+            for (var y = 0; image->BitsPerPixel == 32 && y < place.Height; y++)
+            {
+                var line = new ReadOnlySpan<byte>(image->Data + y * image->BytesPerLine, place.Width * 4);
+                var to = pixels.AsSpan(((place.Y + y - area.Y) * area.Width + place.X - area.X) * 4, place.Width * 4);
+                for (var i = 0; i < line.Length; i += 4)
+                {
+                    // What is see-through holds its colours already dimmed by how much it is.
+                    var alpha = (blends ? line[i + 3] : solid) * opacity / solid;
+                    for (var c = 0; c < 3; c++)
+                        to[i + c] = (byte)Math.Min(solid, line[i + c] * opacity / solid + to[i + c] * (solid - alpha) / solid);
+                }
+            }
+
+            X.XFree((nint)image->Data);
+            X.XFree((nint)image);
         }
     }
 
