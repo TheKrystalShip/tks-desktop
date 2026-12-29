@@ -5,7 +5,7 @@
 - **The app runs on Linux with X11,** by voice as on Windows: the bubble and the words beside it, the first start, the settings, the menu in the tray and at the bubble, talking over it, the emergency stop, the search of the person's folders. `scripts/bundle.sh <folder> linux` and `scripts/deploy-linux.sh` put it on a computer. There is no setup program for Linux yet, and the clipboard, arranging windows and captures are still missing there.
 - **Its own voice and whatever else the computer plays are taken out of the microphone** on Linux by PipeWire's canceller, a small program that runs with the app.
 - **A computer without a card gets the small build of llama.cpp for searching files,** 25 MB in place of 600.
-- **A click in the menu is the menu's** where it lies over the words below the bubble. The app took it for a press on them.
+- **The words below the bubble leave while its menu is open.** They covered the last line of it on Windows, and took clicks that were meant for it.
 
 ## 0.39.0
 

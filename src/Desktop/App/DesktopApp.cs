@@ -412,6 +412,8 @@ internal sealed partial class DesktopApp : IDisposable
     {
         // The settings are a page of the front's, which is there once everything is up.
         _choosing = true;
+        // The words are over every other window, the menu too.
+        Say(ToPage.Point(PointerOver.Nothing));
         var chosen = _window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up || _first), ("", true), ("Close " + Title, true));
         _choosing = false;
         switch (chosen)
