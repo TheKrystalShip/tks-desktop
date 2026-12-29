@@ -93,6 +93,9 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial int PostMessageW(nint window, uint message, nuint w, nint l);
     [LibraryImport("user32")] public static partial int PostThreadMessageW(uint thread, uint message, nuint w, nint l);
     [LibraryImport("kernel32")] public static partial uint GetCurrentThreadId();
+    [LibraryImport("user32")]
+    public static partial nint SetWinEventHook(uint from, uint to, nint module, delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> heard, uint process, uint thread, uint flags);
+    [LibraryImport("user32")] public static partial int UnhookWinEvent(nint hook);
     [LibraryImport("user32", SetLastError = true)] public static partial int RegisterRawInputDevices(RawDevice* devices, uint count, uint size);
     [LibraryImport("user32")] public static partial uint GetRawInputData(nint input, uint command, void* data, ref uint size, uint header);
     [LibraryImport("user32", SetLastError = true)] public static partial int SetWindowDisplayAffinity(nint window, uint affinity);

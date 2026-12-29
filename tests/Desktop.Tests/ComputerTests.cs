@@ -168,4 +168,28 @@ public sealed class ComputerTests
 
         said.Should().Contain("'Printing' (spooler) opened behind the window in front. The window in front did not change.");
     }
+
+    [Fact]
+    public void A_window_that_came_and_went_between_two_looks_is_known()
+    {
+        _desktop.Signals = new WindowSignals();
+        _desktop.Put("letter", "notepad");
+        using var live = new LiveComputer(_desktop);
+        live.Passed();
+        var before = live.Now();
+        void Opens(string title, string program)
+        {
+            var window = _desktop.Put(title, program);
+            _desktop.Signals.Tell(window.Id, WindowMoment.Opened);
+            // The system's word is followed on a thread of its own, and asking follows it too.
+            SpinWait.SpinUntil(() => live.Follows(window.Id));
+            _desktop.Open.Remove(window);
+            _desktop.Signals.Tell(window.Id, WindowMoment.Closed);
+        }
+
+        Opens("Installer", "setup");
+        Opens("Starting", "notepad");
+
+        live.Now().Since(before, live.Passed()).Should().Be("'Installer' (setup) opened and is closed again.");
+    }
 }

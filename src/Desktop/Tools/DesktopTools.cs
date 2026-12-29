@@ -52,6 +52,10 @@ public sealed record CloseArgs(
 
 public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.")] int Seconds);
 
+public sealed record MediaArgs(
+    [property: Description("play, pause, next or previous.")] string Action,
+    [property: Description("The program it plays in, only when several play and the person named one.")] string? Program = null);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NoArguments))]
 [JsonSerializable(typeof(LookAtMonitorArgs))]
@@ -66,6 +70,7 @@ public sealed record WaitArgs([property: Description("How many seconds, 1 to 15.
 [JsonSerializable(typeof(ArrangeArgs))]
 [JsonSerializable(typeof(CloseArgs))]
 [JsonSerializable(typeof(WaitArgs))]
+[JsonSerializable(typeof(MediaArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
 internal static class ToolContextExtensions
@@ -202,4 +207,14 @@ internal sealed partial class WaitTool : AgentTool<WaitArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(WaitArgs args, ToolContext context) =>
         await context.Operator().WaitAsync(context.Call, args.Seconds, context.CancellationToken);
+}
+
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 17, Title = "Media: {action}")]
+[Description("Pauses, goes on with or skips the music or video that plays on the computer, in whatever window it is. It needs no look at the screen. What is not open yet is started in its own window.")]
+internal sealed partial class MediaTool : AgentTool<MediaArgs>
+{
+    public const string Name = "media";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(MediaArgs args, ToolContext context) =>
+        await context.Operator().MediaAsync(context.Call, args.Action, args.Program, context.CancellationToken);
 }

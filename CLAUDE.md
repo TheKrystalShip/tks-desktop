@@ -9,7 +9,7 @@ decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../
 ```bash
 dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
-tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>, which is deleted first. CHECKS_ONLY names one check
+tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>, which is deleted first. CHECKS_ONLY names one check, or several joined by commas
 (cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
 tools/voice-check/run.sh                      # talks to the voice page in a browser: a harness, a front, the speech daemon and the model of this machine, with the page as it was last built
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
@@ -45,6 +45,8 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: `IDesktop`, everything asked of the computer, and `Frame`, a picture of it: compared, scaled, PNG.
 - `src/Desktop/Screen/Computer.cs`: what is open on the computer, read around every action, and the words the model reads of it.
+- `src/Desktop/Screen/WindowSignals.cs`: where the system tells of windows and menus as they come and go. A signal says that something is to be read anew, and never what is there. `LiveComputer` follows them, and `Operator.UntilAsync` is woken by them.
+- `src/Desktop/Windows/Media.cs`, `WindowWatch.cs`: what plays, and the signals of Windows.
 - `src/Desktop/Tools`: `Operator`, how every call runs; `OffLimits`; the tools' declarations; the model's instructions.
 - `src/Desktop/Tools/OnScreen.cs`: the names of what is on the screen, how they are listed and how one is found. `Windows/Automation.cs`
   reads them, and only reads: every click and key still goes through the pointer, the keyboard and the stop.

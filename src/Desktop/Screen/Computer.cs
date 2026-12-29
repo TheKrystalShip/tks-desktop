@@ -67,15 +67,19 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
         Monitors.Count > 1 && Monitors.FirstOrDefault(m => m.Bounds.Contains(window.Bounds.X + window.Bounds.Width / 2, window.Bounds.Y + window.Bounds.Height / 2)) is { } on ? $", on monitor {on.Number}" : "";
 
     /// <summary>What the model reads of it beside a person's message.</summary>
-    public string Beside()
+    /// <param name="playing">What plays, in a sentence; empty when nothing does.</param>
+    public string Beside(string playing = "")
     {
         var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}{On(Front)}.");
+        // Before the other windows, whose line is lost first when the harness cuts the text.
+        if (playing.Length > 0)
+            text.Append('\n').Append(playing);
         var others = Windows.Where(w => w.Id != Front?.Id).ToList();
         if (others.Count > 0)
             text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? ", out of sight" : Covered.Contains(w.Id) ? $"{On(w)}, behind another window" : On(w))))
                 .Append(others.Count > Most ? $"; and {others.Count - Most} more." : ".");
         else
-            text.Append(Front is null ? " Nothing is open." : "\nNothing else is open.");
+            text.Append(Front is null ? playing.Length > 0 ? "\nNothing is open." : " Nothing is open." : "\nNothing else is open.");
         if (Monitors.Count > 1)
             text.Append('\n').Append(Places.Told(Monitors));
         return text.Append("\n</computer>").ToString();
@@ -85,11 +89,13 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
     /// What came since <paramref name="before"/>, in sentences, empty when nothing did: the windows that were closed, and those that opened
     /// behind the one in front, which a picture does not show.
     /// </summary>
-    public string Since(ComputerState before)
+    /// <param name="passed">The windows that came and went in between.</param>
+    public string Since(ComputerState before, IReadOnlyList<WindowInfo>? passed = null)
     {
         var closed = before.Windows.Where(w => Windows.All(n => n.Id != w.Id)).Select(before.Named);
         var opened = Windows.Where(w => w.Id != Front?.Id && before.Windows.All(b => b.Id != w.Id)).Select(Named);
-        return string.Join(' ', closed.Select(w => $"{w} was closed.").Concat(opened.Select(w => $"{w} opened behind the window in front.")).Take(Most));
+        var gone = (passed ?? []).Where(w => before.Windows.All(b => b.Id != w.Id)).Select(Named);
+        return string.Join(' ', closed.Select(w => $"{w} was closed.").Concat(gone.Select(w => $"{w} opened and is closed again.")).Concat(opened.Select(w => $"{w} opened behind the window in front.")).Take(Most));
     }
 
     /// <summary>The system and its version, as people call it.</summary>

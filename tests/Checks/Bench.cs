@@ -82,7 +82,7 @@ internal sealed class Bench : IDisposable
         Say(took < quick, $"what is open is known within {quick} ms ({took:0.0})");
     }
 
-    /// <summary>The one check to run; null for all.</summary>
+    /// <summary>The check to run, or several joined by commas; null for all.</summary>
     public string? Only { get; init; }
 
     private bool _ran;
@@ -96,7 +96,7 @@ internal sealed class Bench : IDisposable
 
     public async Task Check(string name, Func<Task> body)
     {
-        if (Only is not null && Only != name)
+        if (Only?.Split(',').Contains(name) == false)
             return;
         _ran = true;
         try

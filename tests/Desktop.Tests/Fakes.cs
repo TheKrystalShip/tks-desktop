@@ -81,6 +81,27 @@ internal sealed class FakeDesktop : IDesktop
 
     public Dictionary<nint, Area[]> Menus { get; } = [];
 
+    /// <summary>Where this system tells of its windows; null on one that does not.</summary>
+    public WindowSignals? Signals { get; set; }
+
+    public bool KnowsMedia { get; set; } = true;
+
+    /// <summary>What plays, asked for each time.</summary>
+    public List<Playing> Plays { get; } = [];
+
+    /// <summary>What a program does when it is asked; null for one that says no.</summary>
+    public Func<Playing, MediaActs, Playing>? Obeys { get; set; }
+
+    public IReadOnlyList<Playing> Media() => [.. Plays];
+
+    public bool Ask(Playing playing, MediaActs act)
+    {
+        Did($"{act} {playing.Program}".ToLowerInvariant());
+        if (Obeys is null) return false;
+        Plays[Plays.IndexOf(playing)] = Obeys(playing, act);
+        return true;
+    }
+
     /// <summary>The shade of the whole desktop: another one is another screen.</summary>
     public byte Shade { get; set; } = 10;
 

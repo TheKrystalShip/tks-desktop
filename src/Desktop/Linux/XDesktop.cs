@@ -171,6 +171,9 @@ internal sealed unsafe class XDesktop : IDesktop, IDisposable
 
     public Frame Capture(Area area) => _cover.Without(_look, area, () => Take(area));
 
+    // The picture is taken without the bubble, which every glance after it has again.
+    public (Frame Shown, Frame Seen) Look(Area area) => (Capture(area), Glance(area));
+
     public Frame Glance(Area area)
     {
         var covered = _cover.Area.Within(area);

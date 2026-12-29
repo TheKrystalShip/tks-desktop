@@ -31,6 +31,12 @@ public enum ControlKind
 /// <param name="Dialog">The dialog within its window that it stands in, by name, empty for one with no name; null when it stands in none.</param>
 /// <param name="Busy">Whether it is a page that is still loading.</param>
 /// <param name="GoesOn">Whether it is a page with more of it below what its window shows.</param>
+/// <param name="Menu">The menu it stands in; null when it stands in none.</param>
 public sealed record ControlInfo(
     string Name, ControlKind Kind, Area Area, bool Enabled = true, bool Focused = false, bool Selected = false, bool? On = null, string? Value = null,
-    bool Opens = false, string? Dialog = null, bool Busy = false, bool GoesOn = false);
+    bool Opens = false, string? Dialog = null, bool Busy = false, bool GoesOn = false, MenuInfo? Menu = null);
+
+/// <summary>A menu that drops down or stands beside the pointer, and no bar of menus.</summary>
+/// <param name="Area">What it covers.</param>
+/// <param name="Apart">Whether it is a window of its own, which is there only while it is open. A web page draws its menus within itself, and may have one that always stands there.</param>
+public sealed record MenuInfo(Area Area, bool Apart);

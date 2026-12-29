@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.0
+
+- **What plays is paused, played and skipped at once,** whatever window it is in (`media`, on Windows): the program is asked through Windows, as a keyboard's keys do, and what it says then is the answer. What plays stands beside each message.
+- **A menu that is open is shown and read alone,** one that a web page draws too, and what moves behind it is not waited for.
+- **What moves by itself holds nothing up.** What changed while the model was reading is passed over, and a video or a stream is told apart after some six tenths of a second, where it took two seconds.
+- **Windows says when a window opens, closes, comes to the front or changes its title, and when a menu does,** and what waits for that goes on at once. A window that opened and closed in between is told of.
+- **A click that describes a thing in place of naming it is made,** when the box is around it and nothing else fits the words better: "Pause button in the bottom bar" is "Pause".
+- What Firefox goes on naming of a menu that is closed is left out.
+
 ## 0.31.0
 
 - **The assistant can be silenced without being stopped.** *Quiet*, or the speaker at the bubble's foot, ends the voice at once while the answer goes on being written beside the bubble, until *Speak* or another click. It stays so over a restart.

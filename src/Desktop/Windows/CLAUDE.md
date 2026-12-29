@@ -24,3 +24,11 @@ machine.
   while a program that hangs still holds the last. Never ask two in parallel.
 - **A method is called by its place in the interface,** counted from the first of `IUnknown`, as `UIAutomationClient.h` has them.
   A wrong place calls another method: it ends the process or gives nonsense. Take the place from the header.
+
+## `Media` and `WindowWatch`
+
+- **The places of `Media`'s methods come from `C:\Windows\System32\WinMetadata\Windows.Media.winmd`,** in the order that file has them, from 6 on. No header has them.
+- **A program that is asked for something says yes before it has done it.** What it did is read from `Media.Now`.
+- **Firefox tells Windows only of what is heard,** so on a computer without a sound card it plays nothing as far as this knows. The test machine has one that plays to nobody.
+- **`WindowWatch` does not ask for `EVENT_OBJECT_LOCATIONCHANGE`:** it comes for every move of the pointer. What waits for a window to be moved looks for it.
+- **A browser says that a menu of its page opened by the same event as a menu of Windows',** and one that stands in a page all the time says so once, as the page loads. Hence `Operator.OpenMenus`.

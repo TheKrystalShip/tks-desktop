@@ -28,13 +28,16 @@ internal sealed unsafe partial class Automation : IDisposable
     // Asks on the automation's own thread. It gives its answer itself, or none when it is not answered in time.
     private sealed record Question(Action<Asked> Ask);
 
-    private readonly record struct Asked(nint Automation, nint Request, nint Condition, nint Dialogs, nint Dialog, nint Scrolling);
+    private readonly record struct Asked(nint Automation, nint Request, nint Condition, nint Dialogs, nint Dialog, nint Scrolling, nint Menus);
 
-    /// <summary>What stands in the windows, in the order their programs give it; empty when nobody answers in time.</summary>
-    public IReadOnlyList<ControlInfo> Read(nint[] windows) => Ask<ControlInfo>((with, found) =>
+    /// <summary>
+    /// What stands in the windows, in the order their programs give it; empty when nobody answers in time. The last is the window itself, and
+    /// those before it are the menus and lists it has open, which stand where <paramref name="bounds"/> says.
+    /// </summary>
+    public IReadOnlyList<ControlInfo> Read(nint[] windows, Func<nint, Area> bounds) => Ask<ControlInfo>((with, found) =>
     {
         foreach (var window in windows)
-            Read(with.Automation, window, with.Request, with.Condition, with.Dialogs, with.Dialog, found);
+            Read(with, window, window == windows[^1] ? null : bounds(window), found);
     });
 
     /// <summary>What scrolls up and down in the windows; empty when nobody answers in time.</summary>
@@ -88,7 +91,7 @@ internal sealed unsafe partial class Automation : IDisposable
     private void Run()
     {
         CoInitializeEx(0, 0);
-        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0, scrolling = 0;
+        nint automation = 0, request = 0, condition = 0, dialogs = 0, dialog = 0, scrolling = 0, menus = 0;
         try
         {
             automation = Create();
@@ -96,7 +99,8 @@ internal sealed unsafe partial class Automation : IDisposable
             {
                 (request, condition) = Prepare(automation);
                 (dialogs, dialog) = PrepareDialogs(automation, condition);
-                scrolling = PrepareScrolling(automation, condition);
+                scrolling = PrepareSeen(automation, condition, Scrolls, new Variant { Type = Variant.Bool, Data = 0xFFFF });
+                menus = PrepareSeen(automation, condition, Type, new Variant { Type = Variant.Int, Data = MenuType });
             }
 
             while (true)
@@ -104,11 +108,12 @@ internal sealed unsafe partial class Automation : IDisposable
                 _asked.Wait();
                 if (_ended)
                     return;
-                _question!.Ask(new Asked(automation, request, condition, dialogs, dialog, scrolling));
+                _question!.Ask(new Asked(automation, request, condition, dialogs, dialog, scrolling, menus));
             }
         }
         finally
         {
+            Release(menus);
             Release(scrolling);
             Release(dialog);
             Release(dialogs);
@@ -172,27 +177,33 @@ internal sealed unsafe partial class Automation : IDisposable
         return (request, both);
     }
 
-    // What a person sees that scrolls up and down.
-    private static nint PrepareScrolling(nint automation, nint seen)
+    // What a person sees that has a property at this value.
+    private static nint PrepareSeen(nint automation, nint seen, int property, Variant value)
     {
-        nint scrolls, both;
-        var yes = new Variant { Type = Variant.Bool, Data = 0xFFFF };
-        if (seen == 0 || ((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, Scrolls, yes, &scrolls) != 0) // CreatePropertyCondition
+        nint has, both;
+        if (seen == 0 || ((delegate* unmanaged<nint, int, Variant, nint*, int>)Call(automation, 23))(automation, property, value, &has) != 0) // CreatePropertyCondition
             return 0;
-        var made = ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 25))(automation, scrolls, seen, &both); // CreateAndCondition
-        Release(scrolls);
+        var made = ((delegate* unmanaged<nint, nint, nint, nint*, int>)Call(automation, 25))(automation, has, seen, &both); // CreateAndCondition
+        Release(has);
         return made == 0 ? both : 0;
     }
 
-    private static void Read(nint automation, nint window, nint request, nint condition, nint dialogs, nint dialog, List<ControlInfo> found)
+    private const int MenuType = 50009;
+
+    private static void Read(Asked with, nint window, Area? apart, List<ControlInfo> found)
     {
+        var (automation, request, condition, dialogs, dialog) = (with.Automation, with.Request, with.Condition, with.Dialogs, with.Dialog);
         nint root;
         if (((delegate* unmanaged<nint, nint, nint*, int>)Call(automation, 6))(automation, window, &root) != 0 || root == 0) // ElementFromHandle
             return;
         var controls = new List<ControlInfo>();
         var asks = false;
+        // The window of a menu may be the menu itself.
+        int its;
+        var menus = apart is not null && ((delegate* unmanaged<nint, int*, int>)Call(root, 21))(root, &its) == 0 && its == MenuType; // get_CurrentControlType
         foreach (var element in Find(root, condition, request))
         {
+            menus |= Number(element, Type) == MenuType;
             asks |= Number(element, IsDialog) == 1 || Number(element, IsModal) == 1;
             if (Describe(element) is { } control)
                 controls.Add(control);
@@ -219,6 +230,34 @@ internal sealed unsafe partial class Automation : IDisposable
             for (var i = 0; i < controls.Count; i++)
                 if (within.TryGetValue((controls[i].Kind, controls[i].Name, controls[i].Area), out var name))
                     controls[i] = controls[i] with { Dialog = name };
+        }
+
+        if (menus && apart is { } whole)
+        {
+            for (var i = 0; i < controls.Count; i++)
+                controls[i] = controls[i] with { Menu = new MenuInfo(whole, Apart: true) };
+        }
+        else if (menus && with.Menus != 0 && dialogs != 0)
+        {
+            var within = new Dictionary<(ControlKind, string, Area), MenuInfo>();
+            foreach (var element in Find(root, with.Menus, dialogs))
+            {
+                Native.Rect rect;
+                ((delegate* unmanaged<nint, Native.Rect*, int>)Call(element, 43))(element, &rect); // get_CurrentBoundingRectangle
+                var menu = new MenuInfo(new Area(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top), Apart: false);
+                foreach (var part in Find(element, condition, request))
+                {
+                    if (Describe(part) is { } control)
+                        within.TryAdd((control.Kind, control.Name, control.Area), menu);
+                    Release(part);
+                }
+
+                Release(element);
+            }
+
+            for (var i = 0; i < controls.Count; i++)
+                if (within.TryGetValue((controls[i].Kind, controls[i].Name, controls[i].Area), out var menu))
+                    controls[i] = controls[i] with { Menu = menu };
         }
 
         Release(root);

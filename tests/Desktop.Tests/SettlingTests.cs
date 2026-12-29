@@ -330,7 +330,7 @@ public class SettlingTests
         using var bench = new Bench();
         var call = await BesideAVideo(bench);
         bench.Desktop.OnSight = null;
-        (await Click(bench, call)).Pictures.Should().BeEmpty();
+        await Click(bench, call);
         bench.Reads();
         bench.Desktop.Patches[Video] = 120;
 
@@ -348,5 +348,87 @@ public class SettlingTests
         bench.Reads();
 
         (await Click(bench, call, "Home 1")).Pictures.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_video_met_for_the_first_time_is_told_apart_within_a_moment()
+    {
+        using var bench = new Bench();
+        Settings(bench);
+        var call = await bench.LookedAsync();
+        // It begins with the click, so nothing said before it that something moves there.
+        bench.Desktop.OnInput = _ => bench.Desktop.OnSight = () => bench.Desktop.Patches[Video] = Next(bench.Desktop.Patches.GetValueOrDefault(Video));
+        var before = bench.Clock.GetUtcNow();
+
+        (await Click(bench, call)).Pictures.Should().ContainSingle();
+
+        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromMilliseconds(1000));
+    }
+
+    [Fact]
+    public async Task What_moved_while_the_model_was_reading_is_not_waited_for()
+    {
+        using var bench = new Bench();
+        Settings(bench);
+        bench.Desktop.OnSight = () => bench.Desktop.Patches[Video] = Next(bench.Desktop.Patches.GetValueOrDefault(Video));
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = _ => bench.Desktop.Shade = 90;
+        var before = bench.Clock.GetUtcNow();
+
+        (await Click(bench, call)).Pictures.Should().ContainSingle();
+
+        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromMilliseconds(600));
+    }
+
+    [Fact]
+    public async Task A_stream_that_takes_most_of_its_window_is_told_apart_too()
+    {
+        using var bench = new Bench();
+        Settings(bench);
+        var stream = new Area(160, 0, 480, 480);
+        var call = await bench.LookedAsync();
+        bench.Desktop.OnInput = _ => bench.Desktop.OnSight = () => bench.Desktop.Patches[stream] = Next(bench.Desktop.Patches.GetValueOrDefault(stream));
+        var before = bench.Clock.GetUtcNow();
+
+        (await Click(bench, call)).Pictures.Should().ContainSingle();
+
+        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromMilliseconds(1000));
+    }
+
+    [Fact]
+    public async Task A_program_that_shows_its_window_before_its_names_is_waited_for_once()
+    {
+        using var bench = new Bench();
+        Settings(bench);
+        await bench.LookedAsync();
+        var window = new WindowInfo(9, "Calculator", "calculator", "Window", Place);
+        bench.Desktop.Installed["Calculator"] = window;
+        var asked = 0;
+        bench.Desktop.OnAsked = () =>
+        {
+            if (bench.Desktop.Focused()?.Id == window.Id && ++asked == 6)
+                bench.Desktop.Says[window.Id] = Many("Key");
+        };
+
+        (await bench.Hands.OpenAsync(bench.Ask(), "Calculator", default)).Content.Should().Contain("Key 1");
+
+        // A game names nothing, ever.
+        bench.Desktop.Put("Game", "game", Place);
+        await bench.Hands.LookAsync(bench.Ask(), default);
+        bench.Reads();
+        var before = bench.Clock.GetUtcNow();
+        await bench.Hands.LookAsync(bench.Ask(), default);
+        (bench.Clock.GetUtcNow() - before).Should().BeLessThan(TimeSpan.FromMilliseconds(1500));
+    }
+
+    [Fact]
+    public async Task A_caret_that_blinks_is_nothing_that_moves()
+    {
+        using var bench = new Bench();
+        Settings(bench);
+        var call = await bench.LookedAsync();
+        bench.Desktop.Patches[new Area(32, 200, 2, 16)] = 200;
+
+        (await Click(bench, call)).Content.Should().Contain("The screen did not change.");
     }
 }

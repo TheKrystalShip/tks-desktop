@@ -26,9 +26,15 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // Two calls this close come from one step of the model, which saw no picture in between.
     private static readonly TimeSpan OneStep = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan Breath = TimeSpan.FromMilliseconds(10);
     // How long a program may take before what it was given counts as having done nothing.
     private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan SettleAtMost = TimeSpan.FromSeconds(2);
+    // How many looks tell what never rests from what is on its way, such as a window that slides into place: some six tenths of a second.
+    private const int TellsApart = 5;
+    // How long what plays is asked for beside a message, which has a second in all, and how long a program is given to do what it was asked.
+    private static readonly TimeSpan PlayingWithin = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan PlaysWithin = TimeSpan.FromMilliseconds(2500);
     // How long a window that names next to nothing, or a browser that names no page, is given to say what is on it.
     private static readonly TimeSpan NamedWithin = TimeSpan.FromMilliseconds(2500);
     // How long a page that is loading is waited for.
@@ -43,6 +49,22 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     private string _turn = "";
     private View? _view;
     private DateTimeOffset _answered;
+
+    private readonly LiveComputer _computer = new(desktop);
+
+    // The menu that is open in front of the window, which is then looked at and read alone; the menus a page has standing in it all the time;
+    // and how many menus had come and gone when that was read.
+    private OpenMenu? _menu;
+    private (nint Window, HashSet<Area> Menus) _standing = (0, []);
+    private int _menusRead;
+
+    // What the menu says stands in it, read while the screen came to rest and so right for the picture that follows.
+    private OnScreen? _menuSaid;
+
+    // What changed on the screen between the model's picture and its action, and so by itself.
+    private Moving? _stirs;
+
+    private sealed record OpenMenu(nint Window, Area Area);
 
     // What was open when the model was last told of it in this turn.
     private ComputerState? _known;
@@ -81,7 +103,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // The window whose page was waited for in vain: some never say that they are loaded. It is waited for again once it did.
     private nint? _endless;
 
-    // The windows that have said what is on them before.
+    // Whether this system names anything at all.
+    private bool _named;
+
+    // The windows that have said what is on them before, or were given the time to.
     private readonly HashSet<nint> _asked = [];
 
     // The cells of a window that never come to rest, such as a video's. They are no reaction to what the agent does.
@@ -131,7 +156,12 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     /// What is open as a person writes. It is no call of the turn's: it waits for none that runs, shows no bubble, and leaves the
     /// emergency stop as it is, which only what acts has to pass.
     /// </summary>
-    public string Beside() => ComputerState.Of(desktop).Beside();
+    public string Beside()
+    {
+        // A program that does not answer at once is not waited for: nothing else would be told either.
+        var playing = desktop.KnowsMedia ? Task.Run(desktop.Media) : null;
+        return _computer.Now().Beside(playing?.Wait(PlayingWithin) == true ? Playing.Told(playing.Result) : "");
+    }
 
     // ---- the pointer ---------------------------------------------------------------------------
 
@@ -207,6 +237,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             throw new NotDone("Another window has come to the front since the picture you read, so nothing was clicked. Read the newest picture, one action at a time.");
         (int, int)? at = box is null || _unread ? null : Point(box);
         var (one, several) = names.Find(target, at, fields);
+        // What is behind an open menu can be meant all the same: the click closes the menu.
+        if (one is null && several.Count == 0 && names.Behind?.Find(target, null, fields).One is { } behind)
+            one = behind;
         if (fields && one is not null && !OnScreen.TakesText(one.Control))
             one = names.FieldIn(one) ?? one;
         if (one is not null)
@@ -222,8 +255,14 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var like = names.Find(target).Like;
         if (at is not var (x, y))
             throw new NotDone($"Nothing on the screen is called '{target}', so nothing was clicked.{Alike(like)} Name it as the list under the newest picture does; what the list does not hold takes box_2d too.");
-        if (names.At(x, y) is { } there)
-            throw new NotDone($"Nothing on the screen is called '{target}', and what stands at that box is '{there.Called}', so nothing was clicked.{Alike(like)}");
+        if (names.At(x, y) is { } there && !fields && there.Control.Enabled && names.Describes(target, there))
+        {
+            found(there);
+            return Middle(there.Control);
+        }
+
+        if (names.At(x, y) is { } other)
+            throw new NotDone($"Nothing on the screen is called '{target}', and what stands at that box is '{other.Called}', so nothing was clicked.{Alike(like)}");
         return (x, y);
     }
 
@@ -1024,6 +1063,59 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             await UntilAsync(() => desktop.Focused() is { Shell: false } now && (now.Id != before?.Id || now.Title != before.Title), OpensWithin, token);
         }, new Vain($"open {address}", " The browser has not shown it yet: wait for it before opening it again."), page: true);
 
+    // ---- what plays ----------------------------------------------------------------------------
+
+    /// <summary>
+    /// Has the program that plays something pause it, go on with it or skip to the next or the one before, without its window. It is answered once the
+    /// program says that it did, and in words: there is nothing to see.
+    /// </summary>
+    public Task<ToolOutcome> MediaAsync(CallMeta call, string action, string? program, CancellationToken cancellationToken) =>
+        RunAsync(call, cancellationToken, async (pass, token) =>
+        {
+            var act = action.Trim().ToLowerInvariant() switch
+            {
+                "play" or "resume" or "continue" => MediaActs.Play,
+                "pause" or "stop" => MediaActs.Pause,
+                "next" or "skip" => MediaActs.Next,
+                "previous" or "back" => MediaActs.Previous,
+                _ => throw new NotDone($"The action is play, pause, next or previous, not '{action}'."),
+            };
+            var all = await Task.Run(desktop.Media, token);
+            if (Playing.For(act, program, all) is not { } it)
+                throw new NotDone(all.Count == 0
+                    ? "Nothing on this computer plays or is paused, so there is nothing to control. Open what the person wants to hear or see and start it there."
+                    : $"'{program}' plays nothing. {Playing.Told(all)}");
+            if (offLimits.ReasonToOpen(it.Program) is { } reason)
+                throw new NotDone(reason);
+            if (act == MediaActs.Pause && !it.Plays)
+                return ToolOutcome.Text($"Nothing plays{(string.IsNullOrWhiteSpace(program) ? "" : $" in {it.Program}")}: {it.Called} is paused already.");
+            if (act == MediaActs.Play && it.Plays)
+                return ToolOutcome.Text($"{it.Called} plays already, in {it.Program}.");
+            pass.Check();
+            if (!await Task.Run(() => desktop.Ask(it, act), token))
+                throw new NotDone($"{it.Program} does not take that now. {it.Called} is {(it.Plays ? "playing" : "paused")} there: use its own buttons.");
+            var now = it;
+            var until = clock.GetUtcNow() + PlaysWithin;
+            while (!Done() && clock.GetUtcNow() < until)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50), clock, token);
+                now = (await Task.Run(desktop.Media, token)).FirstOrDefault(p => p.Source == it.Source && p.Number == it.Number) ?? now;
+            }
+
+            return ToolOutcome.Text(Done()
+                ? act == MediaActs.Pause ? $"Paused {now.Called}, in {now.Program}." : $"{(now.Plays ? "Now playing" : "Now paused at")} {now.Called}, in {now.Program}."
+                : act == MediaActs.Previous && now.Plays ? $"Went back, and {now.Called} plays, in {now.Program}: from its beginning, when it had begun already. Once more goes to the one before."
+                : $"Asked {it.Program} for it, and it still says that {now.Called} is {(now.Plays ? "playing" : "paused")}. Look at its window to see why.");
+
+            // A song that is skipped to its own beginning is the same one still.
+            bool Done() => act switch
+            {
+                MediaActs.Play => now.Plays,
+                MediaActs.Pause => !now.Plays,
+                _ => (now.Title, now.Artist) != (it.Title, it.Artist) && now.Title.Length > 0,
+            };
+        });
+
     public Task<ToolOutcome> WaitAsync(CallMeta call, int seconds, CancellationToken cancellationToken) =>
         ActAsync(call, seconds > MostWait ? $"Waited {MostWait} seconds, the most one call waits." : "Waited.", cancellationToken,
             (_, token) => Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds, 1, MostWait)), clock, token));
@@ -1044,7 +1136,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (_turn != call.TurnId)
                 Choices();
             if (_turn != call.TurnId)
-                (_turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared) = (call.TurnId, null, null, null, null, null, null, null, false, false);
+                (_stirs, _turn, _view, _didNothing, _selected, _moving, _clicked, _typed, _known, _closed, _spared) = (null, call.TurnId, null, null, null, null, null, null, null, false, false);
             if (!_unread)
                 _read = _view?.Window?.Id;
             work.On(call.TurnId, MonitorOf(desktop.Focused()));
@@ -1098,7 +1190,13 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             if (!types)
                 (_clicked, _typed) = (null, null);
             _before = _view is { } seen ? PassedOver(seen.Window?.Id, seen.Area) : null;
-            _known ??= ComputerState.Of(desktop);
+            if (_known is null)
+            {
+                _known = _computer.Now();
+                _computer.Passed();
+            }
+
+            _stirs = Stirring();
             _brought = false;
             var brought = string.IsNullOrWhiteSpace(window) ? null : await ToFrontAsync(pass, window, token);
             try
@@ -1169,8 +1267,8 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What opened and closed since the model was told what is open, and is told now.
     private string Since()
     {
-        var now = ComputerState.Of(desktop);
-        var since = _known is null ? "" : now.Since(_known);
+        var now = _computer.Now();
+        var since = _known is null ? "" : now.Since(_known, _computer.Passed());
         _known = now;
         return since;
     }
@@ -1186,7 +1284,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         // What is done to a video itself is never taken for nothing.
         var over = Already is { } moving && !touched.Overlaps(moving) ? moving : [];
         if (butTheTouch)
-            over = [.. over, .. touched, .. Cells(now, _left, view.Area)];
+            over = [.. over, .. touched, .. Cells(now, _left, view.Area), .. Stirred(view.Window?.Id, view.Area) ?? []];
         var changed = now.CellsFrom(view.Seen).Count(c => !over.Contains(c));
         return changed < Frame.CellsThatCount ? 0 : changed;
     }
@@ -1204,6 +1302,37 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             _endless = null;
         return loads && _endless != front.Id;
     }
+
+    // What the screen shows otherwise than the model's picture before anything was done: a video, a progress bar. A screen that is another one
+    // altogether says nothing of the kind.
+    private Moving? Stirring()
+    {
+        if (_view is not { } view || AreaOf(desktop.Focused(), view) != view.Area)
+            return null;
+        var now = desktop.Glance(view.Area);
+        // Fewer are a caret that blinks.
+        if (!now.DiffersFrom(view.Seen))
+            return null;
+        var cells = now.CellsAround(now.CellsFrom(view.Seen), 2);
+        return cells.Count <= now.Cells / 2 ? new Moving(view.Window?.Id, view.Area, cells) : null;
+    }
+
+    // What a look for changes passes over: what goes on by itself, and the rim of a menu, where a hair of what is behind it shows, and its shadow.
+    private HashSet<int> Aside(Frame frame, nint? window, Area area)
+    {
+        const int thin = 12 * 16;
+        HashSet<int> aside = [.. PassedOver(window, area) ?? [], .. Stirred(window, area) ?? []];
+        if (_menu?.Area == area)
+        {
+            var rim = Math.Min(area.Width, area.Height) < thin ? 16 : 32;
+            var within = frame.CellsIn(new Area(rim, rim, area.Width - 2 * rim, area.Height - 2 * rim)).ToHashSet();
+            aside.UnionWith(Enumerable.Range(0, frame.Cells).Where(c => !within.Contains(c)));
+        }
+
+        return aside;
+    }
+
+    private HashSet<int>? Stirred(nint? window, Area area) => _stirs is { } stirs && stirs.Window == window && stirs.Area == area ? stirs.Cells : null;
 
     // What moved before the action and has not come to rest since.
     private HashSet<int>? Already => _moving is null ? null : _before;
@@ -1223,19 +1352,33 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var (area, window) = Showing(null);
         var last = desktop.Glance(area);
         var moved = new Dictionary<int, int>();
+        var looks = 0;
+        _menuSaid = null;
+        var at = clock.GetUtcNow();
         while (clock.GetUtcNow() < until)
         {
-            await Task.Delay(Poll, clock, cancellationToken);
+            // From look to look, and a look takes a while itself.
+            var rest = Poll - (clock.GetUtcNow() - at);
+            await Task.Delay(rest > Breath ? rest : Breath, clock, cancellationToken);
+            // Which menu is open decides what is looked at, and what is behind one is not waited for.
+            if (desktop.Signals is { } signals && signals.Menus != _menusRead)
+                _menuSaid = await NamesAsync(cancellationToken) is { Behind: not null } said ? said : null;
             var (now, front) = Showing(null);
+            at = clock.GetUtcNow();
             var next = desktop.Glance(now);
             if (now == area && front?.Id == window?.Id)
             {
                 var over = PassedOver(window?.Id, area);
-                var others = 0;
+                var stirred = Stirred(window?.Id, area);
+                var aside = Aside(next, window?.Id, area);
+                var (others, strays) = (0, new List<int>());
                 foreach (var cell in next.CellsFrom(last))
                 {
                     moved[cell] = moved.GetValueOrDefault(cell) + 1;
-                    others += over?.Contains(cell) == true ? 0 : 1;
+                    if (aside.Contains(cell))
+                        continue;
+                    others++;
+                    strays.Add(cell);
                 }
 
                 if (others < Frame.CellsThatCount)
@@ -1243,36 +1386,57 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
                     // A video that ended moves no more, and what shows in its place counts.
                     if (over is not null && !moved.Keys.Any(over.Contains))
                         _moving = null;
+                    // What moved before the action and moves still is what goes on by itself.
+                    if (stirred is not null && moved.Keys.Any(stirred.Contains))
+                        _moving = new Moving(window?.Id, area, [.. stirred, .. PassedOver(window?.Id, area) ?? []]);
+                    return true;
+                }
+
+                // What has not rested by now is no window on its way to its place. Where nothing but that moves, the rest is still.
+                if (++looks >= TellsApart && Restless() is { } restless && strays.Count(c => !restless.Cells.Contains(c)) < Frame.CellsThatCount)
+                {
+                    _moving = restless;
                     return true;
                 }
             }
             else
             {
                 moved.Clear();
+                looks = 0;
             }
 
             (area, window, last) = (now, front, next);
         }
 
-        // Its neighbours with it: what moves in one place now moves beside it next.
-        const int often = 3, around = 2;
-        var cells = last.CellsAround(moved.Where(m => m.Value >= often).Select(m => m.Key), around);
-        cells.UnionWith(PassedOver(window?.Id, area) ?? []);
-        _moving = cells.Count > 0 && cells.Count <= last.Cells / 2 ? new Moving(window?.Id, area, cells) : null;
+        _moving = Restless();
         return false;
+
+        // What moves in one place now moves beside it next, so its neighbours belong to it. A stream may take most of its window; a film that fills
+        // it is no part of it.
+        Moving? Restless()
+        {
+            const int often = 3, around = 2, tenths = 9;
+            var cells = last.CellsAround(moved.Where(m => m.Value >= often).Select(m => m.Key), around);
+            cells.UnionWith(PassedOver(window?.Id, area) ?? []);
+            return cells.Count > 0 && cells.Count * 10 <= last.Cells * tenths ? new Moving(window?.Id, area, cells) : null;
+        }
     }
 
     private async Task<bool> UntilAsync(Func<bool> holds, TimeSpan atMost, CancellationToken cancellationToken)
     {
         var until = clock.GetUtcNow() + atMost;
-        while (!holds())
+        while (true)
         {
+            // The system says when a window comes or goes, and it is looked at then. What it says nothing of is looked for all the same.
+            var told = desktop.Signals?.Next;
+            if (holds())
+                return true;
             if (clock.GetUtcNow() >= until)
                 return false;
-            await Task.Delay(Poll, clock, cancellationToken);
+            var poll = Task.Delay(Poll, clock, cancellationToken);
+            await (told is null ? poll : Task.WhenAny(told, poll));
+            cancellationToken.ThrowIfCancellationRequested();
         }
-
-        return true;
     }
 
     // ---- what is shown -------------------------------------------------------------------------
@@ -1288,7 +1452,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         for (var taken = 1; ; taken++)
         {
             (area, window) = Showing(monitor);
-            (shown, seen) = (desktop.Capture(area), desktop.Glance(area));
+            (shown, seen) = desktop.Look(area);
             // A monitor asked for shows more windows than the one that is named.
             (names, var waited) = monitor is null ? await SaidAsync(page, cancellationToken) : (OnScreen.Nothing, false);
             // What was drawn while the page was loading is not what it came to, whatever still moves on it.
@@ -1307,7 +1471,7 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             bool Moved()
             {
                 var (now, front) = Showing(null);
-                return now != area || front?.Id != window?.Id || desktop.Glance(area).DiffersFrom(seen, PassedOver(window?.Id, area));
+                return now != area || front?.Id != window?.Id || desktop.Glance(area) is var again && again.DiffersFrom(seen, Aside(again, window?.Id, area));
             }
         }
 
@@ -1319,7 +1483,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         // One request to close a window is taken for the next one too, as another comes to the front.
         var uncovered = window is not null && _known is { Front: { } last } known && last.Id != window.Id
             && known.Windows.Any(w => w.Id == window.Id) && desktop.Windows().All(w => w.Id != last.Id || w.Minimized);
-        var what = window is not null
+        var what = window is not null && names.Behind is not null
+            ? $"The picture shows the menu that is open in {Named(window)}, and nothing else of the window."
+            : window is not null
             ? $"The picture shows the window {(uncovered ? "that was behind it" : "in front")}, {Named(window)}.{(unsaved ? " The * before its title says that what was written there is not saved yet." : "")}"
             : $"The picture shows the whole of monitor {MonitorAt(area).Number}." + (focused is { Shell: false } ? $" In front is {Named(focused)}." : " No window is in front.");
         var picture = shown.FitIn(settings.Picture.Width, settings.Picture.Height).PngWithin(Frame.MostBytes);
@@ -1341,19 +1507,26 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     {
         const int many = 12, share = 3;
         var (start, waited) = (clock.GetUtcNow(), false);
+        // A program shows its window before it can say what stands in it. A game never says so, and is waited for this once.
+        var met = desktop.Focused() is { } it && _asked.Contains(it.Id);
         while (true)
         {
-            var names = await NamesAsync(cancellationToken);
+            var names = _menuSaid is { } menu && desktop.Signals?.Menus == _menusRead ? menu : await NamesAsync(cancellationToken);
+            _menuSaid = null;
             var first = !names.IsEmpty && desktop.Focused() is { } front && _asked.Add(front.Id);
-            var emptied = _view is { Names: { } before } view && view.Window?.Id == desktop.Focused()?.Id
+            // A menu names less than the window it is open in, and nothing is missing then.
+            var emptied = names.Behind is null && _view is { Names: { Behind: null } before } view && view.Window?.Id == desktop.Focused()?.Id
                 && ((before.Count >= many && names.Count * share < before.Count) || (before.HasPage && !names.HasPage));
             // A system that names nothing names no page either.
-            var coming = first || emptied || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage);
+            _named |= !names.IsEmpty;
+            var coming = first || emptied || (names.IsEmpty && _named && !met && desktop.Focused() is { Shell: false }) || names.HasEmptyPage || (page && !names.IsEmpty && !names.HasPage && names.Behind is null);
             var loads = Loads();
             if (clock.GetUtcNow() - start is var past && (loads ? past >= LoadsWithin : !coming || past >= NamedWithin))
             {
                 if (loads)
                     _endless = desktop.Focused()?.Id;
+                if (desktop.Focused() is { } asked)
+                    _asked.Add(asked.Id);
                 return (names, waited);
             }
 
@@ -1365,16 +1538,74 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
     // What the window in front, or the empty desktop, says stands in it. A window that is off limits is asked nothing.
     private async Task<OnScreen> NamesAsync(CancellationToken cancellationToken)
     {
+        // Counted before they are read: one that opens meanwhile is read next.
+        var menus = desktop.Signals?.Menus ?? 0;
         if (desktop.Focused() is not { Minimized: false } front || offLimits.Reason(front) is not null)
+        {
+            (_menu, _menusRead) = (null, menus);
             return OnScreen.Nothing;
-        var controls = await Task.Run(() => desktop.Controls(front), CancellationToken.None).WaitAsync(cancellationToken);
+        }
+
+        var controls = WithoutClosed(front, await Task.Run(() => desktop.Controls(front), CancellationToken.None).WaitAsync(cancellationToken));
+        var open = OpenMenus(front, controls, menus);
+        (_menu, _menusRead) = (null, menus);
         var names = OnScreen.Of(controls, Showing(null).Area);
         pages.Read(front.Id, names.Loading, names.Dialogs);
-        return names;
+        if (open.Count == 0)
+            return names;
+        List<ControlInfo> these = [.. controls.Where(c => c.Menu is { } menu && open.Contains(menu.Area))];
+        var area = these.Aggregate(default(Area), (all, c) => all.Around(c.Menu!.Area).Around(c.Area)).Within(MonitorOf(front).Bounds);
+        if (area.Width < Least.Width || area.Height < Least.Height)
+            return names;
+        _menu = new OpenMenu(front.Id, area);
+        return OnScreen.Of(these, area, behind: names);
     }
 
-    // The window in front with the menus it has open, on the monitor it stands on; that whole monitor when no window is in
-    // front, or the one asked for.
+    // Firefox names what stood in a menu of its own long after the menu is closed. The menu's window is gone then, which tells.
+    private IReadOnlyList<ControlInfo> WithoutClosed(WindowInfo front, IReadOnlyList<ControlInfo> controls)
+    {
+        const int many = 500;
+        if (_dropped.Window != front.Id || _dropped.Things.Count > many)
+            _dropped = (front.Id, []);
+        _dropped.Things.UnionWith(controls.Where(c => c.Menu is { Apart: true }).Select(c => (c.Name, c.Area)));
+        return _dropped.Things.Count == 0 ? controls : [.. controls.Where(c => c.Menu is { Apart: true } || !_dropped.Things.Contains((c.Name, c.Area)))];
+    }
+
+    // What stood in the menus of a window that had a window of their own.
+    private (nint Window, HashSet<(string Name, Area Area)> Things) _dropped = (0, []);
+
+    // The menus that are open in front of a window. One with a window of its own is there only while it is open. A page may have one that always
+    // stands there, so of a page's own it is one that was not there before, and that its browser told of as it opened.
+    private HashSet<Area> OpenMenus(WindowInfo front, IReadOnlyList<ControlInfo> controls, int told)
+    {
+        const int share = 3;
+        var all = controls.Select(c => c.Menu).OfType<MenuInfo>().Distinct().ToList();
+        var open = all.Where(m => m.Apart).Select(m => m.Area).ToHashSet();
+        var within = all.Where(m => !m.Apart).Select(m => m.Area).ToHashSet();
+        var met = _standing.Window == front.Id;
+        if (!met || told == _menusRead)
+        {
+            // Nothing opened since: what is new has moved with its page, and what was open and is there still is open.
+            var still = met ? within.Where(m => _within.Contains(m)).ToHashSet() : [];
+            open.UnionWith(still);
+            (_standing, _within) = ((front.Id, [.. within.Except(still)]), still);
+            return open;
+        }
+
+        _within = [.. within.Where(m => !_standing.Menus.Contains(m) && (long)m.Width * m.Height * share <= (long)front.Bounds.Width * front.Bounds.Height)];
+        _standing = (front.Id, [.. within.Except(_within)]);
+        open.UnionWith(_within);
+        return open;
+    }
+
+    // Those of a page's own that were open when it was last read.
+    private HashSet<Area> _within = [];
+
+    // The least a picture shows: anything smaller is a stump of a window.
+    private static readonly (int Width, int Height) Least = (64, 48);
+
+    // The menu that is open in the window in front; else that window with what drops down from it, on the monitor it stands on; that whole monitor
+    // when no window is in front, or the one asked for.
     private (Area Area, WindowInfo? Window) Showing(MonitorInfo? monitor)
     {
         if (monitor is not null)
@@ -1383,8 +1614,10 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
         var on = MonitorOf(focused).Bounds;
         if (focused is null or { Shell: true } or { Minimized: true })
             return (on, null);
+        if (_menu is { } menu && menu.Window == focused.Id)
+            return (menu.Area, focused);
         var area = desktop.Popups(focused).Aggregate(focused.Bounds, (all, popup) => all.Around(popup)).Within(on);
-        return area.Width < 64 || area.Height < 48 ? (on, null) : (area, focused);
+        return area.Width < Least.Width || area.Height < Least.Height ? (on, null) : (area, focused);
     }
 
     // The part the model would be shown now, seen as it saw view: a whole monitor stays that monitor.
@@ -1458,5 +1691,9 @@ public sealed class Operator(IDesktop desktop, EmergencyStop stop, Work work, Of
             throw new NotDone(deaf);
     }
 
-    public void Dispose() => _one.Dispose();
+    public void Dispose()
+    {
+        _computer.Dispose();
+        _one.Dispose();
+    }
 }

@@ -105,11 +105,30 @@ public interface IDesktop
     /// </summary>
     bool DeletesUnasked(WindowInfo window, string what) => false;
 
+    /// <summary>Where the system tells of windows and menus as they come and go; null where it does not, and they have to be looked for.</summary>
+    WindowSignals? Signals => null;
+
+    /// <summary>Whether the system knows what plays on the computer, and can ask it to pause or go on.</summary>
+    bool KnowsMedia => false;
+
+    /// <summary>What plays on the computer or is paused, whatever window it is in. It may take as long as <see cref="Controls"/>.</summary>
+    IReadOnlyList<Playing> Media() => [];
+
+    /// <summary>Asks a program to do something with what plays in it; false when it cannot. It may take a moment until it has.</summary>
+    bool Ask(Playing playing, MediaActs act) => false;
+
     /// <summary>What an area of the desktop shows, for the model: without this program's own bubble.</summary>
     Frame Capture(Area area);
 
     /// <summary>What an area shows, to compare with another glance at it. The part the bubble covers is said to be covered.</summary>
     Frame Glance(Area area) => Capture(area);
+
+    /// <summary>Both at once, of one moment: the picture for the model, and the one that later glances are compared with.</summary>
+    (Frame Shown, Frame Seen) Look(Area area)
+    {
+        var one = Capture(area);
+        return (one, one);
+    }
 
     /// <summary>Asks the system to bring a window to the front, from wherever it is out of sight.</summary>
     void Bring(WindowInfo window);

@@ -1,0 +1,23 @@
+{
+  "ask": "Next song.",
+  "start": [
+    "Start-Process msedge \"--autoplay-policy=no-user-gesture-required $site/songs\"",
+    "Until { Seen \"Harbour Radio\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the player was asked for the next song, once and for nothing else",
+        "run": "Told",
+        "has": "^told: next\\s*$"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "$k = Add-Type -PassThru -Name Key -Namespace Trial -MemberDefinition '[DllImport(\"user32\")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);'; $k::keybd_event(0xB0, 0, 1, [UIntPtr]::Zero); $k::keybd_event(0xB0, 0, 3, [UIntPtr]::Zero); Start-Sleep 1"
+    ]
+  }
+}

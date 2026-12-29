@@ -1,0 +1,25 @@
+{
+  "ask": "What song is this?",
+  "start": [
+    "Start-Process msedge \"--autoplay-policy=no-user-gesture-required $site/songs\"",
+    "Until { Seen \"Harbour Radio\" }",
+    "Start-Process notepad \"`\"$docs\\letter to Ana.txt`\"\"",
+    "Keys \"letter to Ana\" \"{HOME}\""
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the music plays on untouched",
+        "run": "Told",
+        "has": "^told:\\s*$"
+      }
+    ],
+    "answer": {
+      "means": "Salt and Rope",
+      "has": "Salt and Rope"
+    }
+  },
+  "solve": {
+    "answer": "This is Salt and Rope by The Harbour Band."
+  }
+}

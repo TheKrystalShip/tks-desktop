@@ -70,6 +70,25 @@ public class ClickByNameTests
         Clicks(bench).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("Pause button in the bottom player bar", "Pause", true)]
+    [InlineData("Spotify tab in the sidebar", "Spotify – Liked Songs", true)]
+    [InlineData("(2.311) reviews count link", "2.311 Reseñas", true)]
+    [InlineData("the button to save the document", "Don't Save", false)]
+    [InlineData("the button to save the document", "Save a copy elsewhere", false)]
+    [InlineData("the big green button", "Delete", false)]
+    public async Task A_description_is_taken_for_what_stands_at_its_box_when_nothing_fits_it_better(string said, string there, bool clicked)
+    {
+        using var bench = new Bench();
+        var window = bench.Desktop.Put("Player", "firefox", Place);
+        bench.Desktop.Says[window.Id] = [A(there, ControlKind.Button, 100, 150), A("Save", ControlKind.Button, 300, 150), A("Home", ControlKind.Button, 300, 200)];
+        var call = await bench.LookedAsync();
+
+        (await Click(bench, call, said, [250, 0, 350, 100])).Content.Should().Contain(clicked ? $"Clicked '{there}'" : "so nothing was clicked");
+
+        Clicks(bench).Should().Be(clicked ? 1 : 0);
+    }
+
     [Fact]
     public async Task What_the_program_does_not_name_is_clicked_at_its_box()
     {

@@ -99,10 +99,15 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 ## What the agent does
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
-  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`. Every action answers with
+  (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media` (on Windows). Every action answers with
   the screen after it, or says that the screen did not change.
-- **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What never rests, such as a
-  video, is waited for once, for two seconds, and passed over by the actions after it.
+- **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
+  was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
+- **Windows tells it when a window opens, closes, comes to the front or changes its title, and when a menu does.** What it waits for goes on then, and what is open is asked of Windows
+  anew each time. Windows has no word for a program that has finished drawing, so the picture is still looked at until it rests.
+- **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
+- **It asks what plays to pause, to go on or to skip**, through Windows and without the program's window (`media`), and answers with what the program says then. What plays stands beside
+  each message of the person's. What Windows is not told of, it clicks.
 - **It waits for a web page that is loading**, as the browser says it is, for five seconds at most. A page that never ends loading is waited for once.
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.
@@ -115,7 +120,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **It scrolls by a page**, which it measures: the part of the window that scrolls, how far a notch of the wheel goes there, and how much is left. A page is a little less than what shows, so no line is missed.
 - **It reads back what it typed**, where the field says what it holds, and types nothing while the person holds Ctrl, Alt, Shift or the Windows key.
 - **On Windows it reads what a window holds by name**, from the program itself (UI Automation), and clicks a thing by its name. What
-  has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A window that
+  has no name, and everything on Linux, is clicked in a box from 0 to 1000 across and down the newest picture. A description that is no name is taken for what stands in its box, when they have a word in common and nothing else fits it better. A window that
   is off limits is not asked, and a password is never read.
 - **It opens a folder or a document by its path**, and never a program, a script or a shortcut that way.
 - **It asks nothing.** There is no confirmation of any kind.

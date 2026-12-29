@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the checks in a test machine with a signed-in session and ssh, and brings their report and pictures back.
-#   run.sh windows|linux <folder for the results>          CHECKS_ONLY names one check to run alone
+#   run.sh windows|linux <folder for the results>          CHECKS_ONLY names the checks to run, joined by commas
 # DESKTOP_VM is the machine's folder (its key, screen.sh and QEMU monitor). Escape is pressed on the machine's own keyboard, as a
 # person presses it.
 set -euo pipefail

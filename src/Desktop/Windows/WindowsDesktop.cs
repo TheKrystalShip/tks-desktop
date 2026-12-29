@@ -71,14 +71,28 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
     public IReadOnlyList<WindowInfo> Windows() =>
         [.. TopLevel().Where(w => (ExtendedStyle(w) & ToolWindow) == 0 && Native.GetWindowTextLengthW(w) > 0).Select(Describe).Where(w => !w.Shell)];
 
+    private readonly Lock _gate = new();
+    private readonly WindowSignals _signals = new();
+    private WindowWatch? _watch;
+
+    public WindowSignals? Signals
+    {
+        get
+        {
+            lock (_gate)
+                _watch ??= new WindowWatch(_signals);
+            return _signals;
+        }
+    }
+
     // Menus and lists stand before their window, belong to its program, and have no title bar.
     public IReadOnlyList<Area> Popups(WindowInfo window) => [.. PopupsOf(window).Select(BoundsOf)];
 
-    public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id]);
+    public IReadOnlyList<ControlInfo> Controls(WindowInfo window) => _automation.Read([.. PopupsOf(window), window.Id], BoundsOf);
 
     public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => _automation.Scrolling([.. PopupsOf(window), window.Id]);
 
-    public bool AsksToDeleteForGood(WindowInfo window) => RecycleBin.Asks(window, () => _automation.Read([window.Id]));
+    public bool AsksToDeleteForGood(WindowInfo window) => RecycleBin.Asks(window, () => _automation.Read([window.Id], BoundsOf));
 
     // Files are listed by File Explorer, the desktop, and every program's dialog to open or save one.
     public bool DeletesUnasked(WindowInfo window, string what) =>
@@ -381,5 +395,17 @@ public sealed unsafe class WindowsDesktop : IDesktop, IDisposable
         }
     }
 
-    public void Dispose() => _automation.Dispose();
+    // ---- what plays ----------------------------------------------------------------------------
+
+    public bool KnowsMedia => true;
+
+    public IReadOnlyList<Playing> Media() => Desktop.Windows.Media.Now();
+
+    public bool Ask(Playing playing, MediaActs act) => Desktop.Windows.Media.Ask(playing, act);
+
+    public void Dispose()
+    {
+        _watch?.Dispose();
+        _automation.Dispose();
+    }
 }

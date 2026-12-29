@@ -9,6 +9,61 @@ namespace Desktop.Checks;
 /// <summary>Notepad, File Explorer, Settings and the desktop itself, on Windows.</summary>
 internal static class WindowsChecks
 {
+    // Those of the two that are installed.
+    private static IEnumerable<(string Name, string Program)> Browsers =>
+        new[] { ("edge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), ("firefox", @"C:\Program Files\Mozilla Firefox\firefox.exe") }.Where(p => File.Exists(p.Item2));
+
+    private static async Task Browse(Bench b, string program, string file, string title, string reads)
+    {
+        var start = new ProcessStartInfo(program);
+        if (program.EndsWith("firefox.exe", StringComparison.Ordinal))
+        {
+            // A profile of its own, past what it asks of whoever starts it for the first time.
+            var profile = Path.Combine(b.Folder, "firefox");
+            Directory.CreateDirectory(profile);
+            File.WriteAllLines(Path.Combine(profile, "user.js"), new[] { ("browser.aboutwelcome.enabled", "false"), ("browser.shell.checkDefaultBrowser", "false"), ("termsofuse.bypassNotification", "true"), ("browser.preonboarding.enabled", "false") }
+                .Select(p => $"user_pref(\"{p.Item1}\", {p.Item2});"));
+            start.ArgumentList.Add("-profile");
+            start.ArgumentList.Add(profile);
+        }
+
+        start.ArgumentList.Add(new Uri(file).AbsoluteUri);
+        using (Process.Start(start))
+        {
+        }
+
+        for (var i = 0; i < 150 && b.Desktop.Focused()?.Title.StartsWith(title, StringComparison.Ordinal) != true; i++)
+            await Task.Delay(100);
+        if (b.Desktop.Windows().FirstOrDefault(w => w.Title.StartsWith(title, StringComparison.Ordinal)) is { } window && window.Id != b.Desktop.Focused()?.Id)
+            b.Desktop.Bring(window);
+        // A browser that starts for the first time takes its time to say what stands in it.
+        for (var i = 0; i < 40 && (b.Desktop.Focused() is not { } front || b.Desktop.Controls(front).All(c => !c.Name.Contains(reads, StringComparison.Ordinal))); i++)
+            await Task.Delay(250);
+    }
+
+    private static (int Width, int Height) SizeOf(ReadOnlySpan<byte> png) =>
+        (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png[16..]), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png[20..]));
+
+    // A page as a chat's: many names, a picture that never rests, and a menu of its own.
+    private const string Stream = """
+        <!doctype html><meta charset=utf-8><title>Stream</title><style>body{margin:0;font:18px sans-serif}[role=menu]{position:absolute;background:#ddd;padding:8px;width:260px}[role=menu] div{padding:8px}</style>
+        <nav id=n></nav><button>Watch the stream</button> <button id=t onclick="0">Plain text</button><br><canvas id=v width=1400 height=700></canvas>
+        <div id=m role=menu hidden><div role=menuitem tabindex=-1>Mute the stream</div><div role=menuitem tabindex=-1>Pop out</div></div>
+        <script>for(let i=1;i<60;i++)n.insertAdjacentHTML('beforeend',`<a href="#">Channel ${i}</a> `);const x=v.getContext('2d');
+        setInterval(()=>{for(let i=0;i<28;i++)for(let j=0;j<14;j++){x.fillStyle=`hsl(${Math.random()*360},80%,50%)`;x.fillRect(i*50,j*50,50,50)}},33);
+        oncontextmenu=e=>{if(e.target.id=='t')return;e.preventDefault();m.style.left=e.pageX+'px';m.style.top=e.pageY+'px';m.hidden=false;m.firstElementChild.focus()};
+        m.onclick=()=>{m.hidden=true;document.querySelector('button').textContent='Muted'}</script>
+        """;
+
+    private const string Songs = """
+        <!doctype html><meta charset=utf-8><title>Songs</title><button onclick="a.play()">Start the music</button><audio id=a loop></audio><script>
+        const r=8000,n=r*20,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));
+        w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,r,true);b.setUint32(28,r*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
+        for(let i=0;i<n;i++)b.setInt16(44+i*2,8000*Math.sin(i/6),true);
+        a.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));let t=1;const s=navigator.mediaSession,m=()=>s.metadata=new MediaMetadata({title:'Song '+t,artist:'Tester'});
+        s.setActionHandler('play',()=>a.play());s.setActionHandler('pause',()=>a.pause());s.setActionHandler('nexttrack',()=>{t++;m()});s.setActionHandler('previoustrack',()=>{t--;m()});m()</script>
+        """;
+
     public static async Task RunAsync(Bench b)
     {
         await PowerShell("Stop-Process -Name notepad,SystemSettings,cmd -Force -ErrorAction SilentlyContinue");
@@ -268,6 +323,72 @@ internal static class WindowsChecks
             b.Say(took["moving"] < took["still"] * 1.5, $"ten clicks take about as long beside a moving picture, {took["moving"]} ms, as on a still page, {took["still"]} ms");
             var last = b.Ask();
             await b.See("close-pages", b.Hands.CloseAsync(last, null, default));
+        });
+
+        await b.Check("menus", async () =>
+        {
+            foreach (var (browser, program) in Browsers)
+            {
+                var file = Path.Combine(b.Folder, "stream.html");
+                File.WriteAllText(file, Stream);
+                var call = b.Ask();
+                await Browse(b, program, file, "Stream", "Channel 7");
+                await b.See(browser, b.Hands.LookAsync(call, default));
+                foreach (var (thing, wants) in ((string, string)[])[("Watch the stream", "Mute the stream"), ("Plain text", browser == "edge" ? "Print" : "Select All")])
+                {
+                    var watch = Stopwatch.StartNew();
+                    var menu = await b.See($"{browser}-{(thing[0] == 'W' ? "own" : "browser")}-menu", b.Hands.ClickAsync(call, thing, null, MouseButton.Right, 1, "Right-clicked.", null, default));
+                    var took = watch.ElapsedMilliseconds - 200;
+                    var (width, height) = menu.Pictures.Count == 0 ? (0, 0) : SizeOf(menu.Pictures[0].Bytes.Span);
+                    b.Say(menu.Content.Contains(wants), $"{browser}: the menu of '{thing}' is read, in {took} ms");
+                    b.Say(width is > 0 and < 1200 && height < 1500 && !menu.Content.Contains("Channel 7"), $"{browser}: and shown alone, {width} x {height}");
+                    var after = thing[0] == 'W'
+                        ? await b.See("mute", b.Hands.ClickAsync(call, wants, null, MouseButton.Left, 1, "Clicked.", null, default))
+                        : await b.See("away", b.Hands.PressAsync(call, "Escape", null, default));
+                    b.Say(after.Content.Contains("Channel 7") && !after.Content[after.Content.IndexOf("<on_screen>", StringComparison.Ordinal)..].Contains(wants), $"{browser}: once it is closed the window is shown again");
+                    b.Say(!menu.Content.Contains(wants + " #"), $"{browser}: nothing in it is told twice");
+                    if (thing[0] == 'W')
+                        b.Say(b.Desktop.Controls(b.Desktop.Focused()!).Any(c => c.Name == "Muted"), $"{browser}: and what was clicked in it was done");
+                }
+
+                await b.See("close-stream", b.Hands.CloseAsync(call, null, default));
+            }
+
+            var last = b.Ask();
+            await b.See("notepad", b.Hands.OpenAsync(last, "Notepad", default));
+            var file2 = await b.See("file-menu", b.Hands.PressAsync(last, "Alt+F", null, default));
+            b.Say(file2.Pictures.Count == 1 && SizeOf(file2.Pictures[0].Bytes.Span).Width < 900 && file2.Content.Contains("Save As"), "a program's own menu is shown alone");
+            await b.See("file-escape", b.Hands.PressAsync(last, "Escape", null, default));
+            await b.See("close-notepad", b.Hands.CloseAsync(last, null, default));
+        });
+
+        await b.Check("media", async () =>
+        {
+            foreach (var (browser, program) in Browsers)
+            {
+                var file = Path.Combine(b.Folder, "songs.html");
+                File.WriteAllText(file, Songs);
+                var call = b.Ask();
+                await Browse(b, program, file, "Songs", "Start the music");
+                await b.See(browser, b.Hands.LookAsync(call, default));
+                await b.See("start", b.Hands.ClickAsync(call, "Start the music", null, MouseButton.Left, 1, "Clicked.", null, default));
+                for (var i = 0; i < 30 && b.Desktop.Media().Count == 0; i++)
+                    await Task.Delay(100);
+                foreach (var playing in b.Desktop.Media())
+                    b.Note(playing.ToString());
+                b.Computer("Playing: 'Song 1' by Tester, in ");
+                foreach (var (act, said) in ((string, string)[])[("next", "Now playing 'Song 2'"), ("previous", "Now playing 'Song 1'"), ("pause", "Paused 'Song 1'"), ("play", "Now playing 'Song 1'")])
+                {
+                    var watch = Stopwatch.StartNew();
+                    var came = await b.See(act, b.Hands.MediaAsync(call, act, null, default));
+                    b.Say(came.Content.Contains(said), $"{browser}: {act}, in {watch.ElapsedMilliseconds - 200} ms");
+                }
+
+                await b.See("close-songs", b.Hands.CloseAsync(call, null, default));
+                await Task.Delay(500);
+            }
+
+            b.Say((await b.See("nothing-plays", b.Hands.MediaAsync(b.Ask(), "pause", null, default))).Content.Contains("Nothing on this computer plays"), "with nothing playing it says so");
         });
 
         await b.Check("scrolling", async () =>

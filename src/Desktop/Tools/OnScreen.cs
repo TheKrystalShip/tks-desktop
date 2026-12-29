@@ -60,6 +60,9 @@ internal sealed class OnScreen
     /// <summary>Whether the page in the window has more below what is shown.</summary>
     public bool PageGoesOn { get; private init; }
 
+    /// <summary>All that stands in the window, where a menu is open in front of it and these are the menu's names alone; null when none is.</summary>
+    public OnScreen? Behind { get; init; }
+
     /// <summary>The dialogs that are open within the window, by name.</summary>
     public IReadOnlyList<string> Dialogs => [.. _things.Select(t => t.Control.Dialog).OfType<string>().Distinct()];
 
@@ -70,7 +73,8 @@ internal sealed class OnScreen
     public bool ChangesByWheel(int x, int y) => _things.Any(t => t.Control.Kind is ControlKind.Choice or ControlKind.Slider && t.Control.Area.Contains(x, y));
 
     /// <summary>Takes what a program says stands in its window, as far as it is within <paramref name="shown"/>.</summary>
-    public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown)
+    /// <param name="behind">What stands behind them, when they are a menu's.</param>
+    public static OnScreen Of(IReadOnlyList<ControlInfo> controls, Area shown, OnScreen? behind = null)
     {
         var seen = new List<ControlInfo>();
         foreach (var control in controls)
@@ -81,7 +85,8 @@ internal sealed class OnScreen
                 name = name[1..];
             var area = control.Area.Within(shown);
             if (!area.IsEmpty && (name.Length > 0 || control.Kind is ControlKind.Field or ControlKind.Page))
-                seen.Add(control with { Name = name.Length > 0 ? name : "unnamed", Area = area });
+                // A menu is told of by its own window and by the one it is open in, and is one all the same.
+                seen.Add(control with { Name = name.Length > 0 ? name : "unnamed", Area = area, Menu = null });
         }
 
         // A program says most things more than once: a link and the line it stands on, a button and the words on it.
@@ -109,7 +114,7 @@ internal sealed class OnScreen
         var main = seen.Where(c => c.Kind == ControlKind.Page).MaxBy(c => (long)c.Area.Width * c.Area.Height);
         var screen = new OnScreen
         {
-            HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled,
+            Behind = behind, HasPage = filled, HasEmptyPage = pages.Count > 0 && !filled,
             Loading = main?.Busy, PageGoesOn = main?.GoesOn == true,
         };
         // What stands in a dialog is in front of the rest, wherever its program has it.
@@ -220,6 +225,40 @@ internal sealed class OnScreen
     /// <summary>The thing that can be used at a point: the smallest, when one stands in another.</summary>
     public Thing? At(int x, int y) =>
         _things.Where(t => t.Control.Kind is not (ControlKind.Text or ControlKind.Field) && t.Control.Area.Contains(x, y)).MinBy(t => (long)t.Control.Area.Width * t.Control.Area.Height);
+
+    // What says where a thing stands and how it looks, and not what it is.
+    private static readonly HashSet<string> Beside = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "a", "an", "and", "at", "big", "bottom", "by", "for", "from", "green", "in", "is", "large", "left", "middle", "of", "on", "or", "right", "second", "sidebar", "small", "that", "the",
+        "third", "first", "this", "to", "top", "under", "with", "your",
+    };
+
+    // What turns the meaning of a name round: "Don't Save".
+    private static readonly HashSet<string> Turns = new(StringComparer.OrdinalIgnoreCase) { "don't", "don’t", "not", "no", "never", "without" };
+
+    /// <summary>
+    /// Whether <paramref name="there"/>, which stands where a box was drawn, is what a description means that is nobody's name: "Pause button in the bottom
+    /// bar" is "Pause". They have a word in common, and nothing else here has as much in common with it.
+    /// </summary>
+    public bool Describes(string description, Thing there)
+    {
+        var said = Telling(description);
+        var share = Share(there);
+        return share > 0 && !Telling(there.Control.Name).Except(said, StringComparer.OrdinalIgnoreCase).Any(Turns.Contains)
+            && _things.Where(t => t.Control.Enabled && t.Control.Kind != ControlKind.Text).All(t => Share(t) <= share);
+
+        double Share(Thing thing) => Telling(thing.Control.Name) is { Count: > 0 } words ? 2.0 * words.Count(said.Contains) / (words.Count + said.Count) : 0;
+    }
+
+    // The words that tell one thing from another.
+    private static HashSet<string> Telling(string name)
+    {
+        var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var word in name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            if (word.Trim('(', ')', '[', ']', '"', '\'', '“', '”', ',', '.', ':', ';', '!', '?', '…', '-', '–', '—', '#') is { Length: > 1 } bare && !Beside.Contains(bare) && !Sorts.Contains(bare, StringComparer.OrdinalIgnoreCase))
+                words.Add(bare);
+        return words;
+    }
 
     /// <summary>What has the keyboard, when its program says.</summary>
     public Thing? WithKeyboard => _things.FirstOrDefault(t => t.Control.Focused);

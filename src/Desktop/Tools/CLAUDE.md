@@ -26,7 +26,7 @@
 
 ## An action in `Operator`
 
-- **It goes through `ActAsync`,** which brings the named window forward, waits for the screen and says what changed.
+- **It goes through `ActAsync`,** but for `media`, which shows nothing and presses nothing. `ActAsync` brings the named window forward, waits for the screen and says what changed.
 - **Before its first input** it awaits `HandsOffAsync` (a key the person holds would turn the input into a shortcut) and
   `NotForGoodAsync` (the recycle bin). Nothing calls them for you, and without them the action works and the rule is gone.
 - **What was checked before an input is checked again inside the same `pass.Do`:** the window under the pointer or with the
@@ -39,6 +39,11 @@
   over into the person's next request.
 - **Asking a program something can take over a second:** `Controls`, `Scrolling`, `AsksToDeleteForGood` and `DeletesUnasked`.
   They run in `Task.Run` and never inside `pass.Do`, where the emergency stop would wait for the answer.
+
+## Menus
+
+- **While a menu is open, `NamesAsync` gives its names alone** and `Showing` its area. The window's own are `OnScreen.Behind`. What reads names to find the keyboard or a field asks there too, if it can happen under a menu.
+- **`_menu` is as old as the last reading.** `SettleAsync` reads anew when `WindowSignals.Menus` has moved on, and `LookAsync` ends on a reading of its own.
 
 ## Windows
 

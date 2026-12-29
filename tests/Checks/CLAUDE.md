@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 - **`run.sh` deletes the results folder it is given before it starts.** Name a new one, never one that holds anything.
-- **`CHECKS_ONLY` takes the first argument of a `Check`,** spaces included.
+- **`CHECKS_ONLY` takes the first argument of a `Check`,** spaces included, or of several, joined by commas: what fails only after another check is tried so.
 - **Each check opens what it needs, so that it runs alone too.** A new one that works in a window left by the one before it passes in
   a whole run and fails by itself.
 - **A check that needs something done from outside** (a picture of the machine's display, a key on its real keyboard) writes a

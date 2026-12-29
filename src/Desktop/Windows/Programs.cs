@@ -49,6 +49,13 @@ internal static partial class Programs
         return apps;
     }
 
+    /// <summary>What the Start menu calls the program Windows knows by <paramref name="appId"/>; null when it has none.</summary>
+    internal static string? NameOf(string appId)
+    {
+        CoInitializeEx(0, 0);
+        return SHCreateItemFromParsingName(@"shell:AppsFolder\" + appId, 0, typeof(IShellItem).GUID, out var item) == 0 ? NameOf(item, 0) : null;
+    }
+
     private static string NameOf(IShellItem item, uint kind)
     {
         item.GetDisplayName(kind, out var text);

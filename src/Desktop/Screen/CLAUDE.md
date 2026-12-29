@@ -15,6 +15,7 @@
 The harness puts this text beside every message of the person's (`../kgsm-docs/reference/assistant-mcp.md`, "Lines beside a
 message").
 
+- **What plays is asked for within 300 ms,** and left out when a program does not answer by then.
 - **Its length has a limit that shows no error.** The harness cuts it at the last line break that fits, and all the windows
   but the front one stand on one line. Past the limit that whole line is lost, and the closing `</computer>` with it.
   `Most` and `LongestTitle` keep the text under it.
