@@ -18,7 +18,7 @@ public sealed class FilesTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private static FilesTold Told(FoldersStanding? standing, Indexing? run = null, bool absent = false, int? getting = null, double? speed = null, bool stops = true, long bytes = Gemma) =>
-        FilesTold.Of(standing, Known, run ?? new(), bytes, absent, getting, speed, stops);
+        FilesTold.Of(standing, Known, run ?? new(), bytes, absent ? bytes : 0, getting, speed, stops);
 
     private static FoldersStanding Folders(int waiting = 0, int passages = 0, IndexStanding? index = null, params FolderStanding[] more) =>
         new([new("dir-1", @"C:\Users\M\OneDrive\Documents", 2140, 96), .. more], 2140, 1904, waiting, passages, [], index, Passages: 14_000);

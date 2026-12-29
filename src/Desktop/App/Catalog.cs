@@ -123,6 +123,9 @@ public static class Catalog
         new("whisper-turbo", "Whisper large turbo", Whisper("ggml-large-v3-turbo-q5_0.bin", 574_041_195, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2")),
     ];
 
+    /// <summary>What to recommend for what hears. The small one takes four seconds for a sentence on a laptop's processor, and the base one a second.</summary>
+    public static SpeechModel HearingFor(GraphicsCard? card) => Hearing[card is { Problem: null } ? 0 : 1];
+
     /// <summary>What tells that the person has finished, the one to recommend first.</summary>
     public static IReadOnlyList<SpeechModel> Turn { get; } =
     [

@@ -2,17 +2,18 @@ import React from "react";
 import { Button, Combobox, IconButton, Menu, MenuItem, Meter, Select, SettingsRow, SettingsSection, Toggle, useStore } from "@thekrystalship/krystal";
 import { choices, choose } from "../choices.js";
 import { Got, Loading, lower, size } from "./Models.jsx";
+import { Reach } from "./Reach.jsx";
 
 /** @typedef {import("./Settings.jsx").Store} Store */
 /** @typedef {import("./appSettings.js").Models} Models */
 /** @typedef {import("./appSettings.js").OnlineAgent} OnlineAgent */
 /**
- * @typedef {object} Provider whoever may answer, as one entry of the list: this computer, or another company's agent
+ * @typedef {object} Provider whoever may answer, as one entry of the list: this computer, another one, or another company's agent
  * @property {string} id
  * @property {string} name
  * @property {React.ReactNode} mark
  * @property {string} goes where the person's words go, in the line under the name
- * @property {OnlineAgent["state"]} state
+ * @property {OnlineAgent["state"] | "unset" | "unfit"} state `unset` is still to be set up, `unfit` cannot answer on this computer
  * @property {number} bytes what is to be got before it can answer
  * @property {number} got
  * @property {string | null} trouble why it did not start, or cannot answer
@@ -83,6 +84,8 @@ function Entry({ app, models, provider, changing, open, onOpenChange }) {
       {state === "used" && !signIn && !broken && <span className="answers__used">In use</span>}
       {get && (state === "missing" || state === "used") && <Button variant="secondary" size="sm" icon="external-link" aria-label={`${get} ${name}`} onClick={ask("install")}>{get}</Button>}
       {state === "used" && signIn && !broken && <Button variant="secondary" size="sm" icon="log-in" onClick={ask("signIn")}>Sign in</Button>}
+      {state === "unset" && !open && <Button variant="secondary" size="sm" aria-label={`Set up ${name}`} onClick={() => onOpenChange(true)}>Set up</Button>}
+      {(state === "unfit" || (state === "unset" && open)) && <Button variant="secondary" size="sm" aria-label={`Use ${name}`} disabled>Use</Button>}
       {(state === "here" || state === "absent") && <Button variant="secondary" size="sm" aria-label={`Use ${name}`} disabled={changing || full} onClick={use}>Use</Button>}
       {state === "loading" && <Loading />}
       {state === "signing" && <Button variant="secondary" size="sm" icon="external-link" onClick={ask("signIn")}>Open again</Button>}
@@ -144,11 +147,14 @@ function LocalDisk({ app, models, answers, changing }) {
 
 /** @returns {Provider} */
 const thisComputer = (/** @type {Store} */ app, /** @type {Models} */ models, /** @type {boolean} */ think, /** @type {boolean} */ changing) => {
-  const { list, online } = models;
+  const { list, online, card, remote } = models;
+  if (!card || card.problem) {
+    return { id: "", name: "This computer", mark: <Mark />, goes: card?.problem || "Needs an NVIDIA card", state: "unfit", bytes: 0, got: 0, trouble: null, rows: null, use: () => {} };
+  }
   const chosen = list.find((m) => m.id === models.model);
   const failed = list.find((m) => m.failed);
   const loads = list.some((m) => m.state === "loading");
-  const answers = online.every((a) => a.state !== "used");
+  const answers = online.every((a) => a.state !== "used") && remote.state !== "used";
   // Another of its models that comes is told in its own row: this one answers meanwhile.
   const state = loads ? "loading" : list.some((m) => m.state === "used") ? "used" : !chosen || chosen.state === "absent" ? "absent" : chosen.state === "getting" ? "getting" : "here";
   return {
@@ -162,6 +168,31 @@ const thisComputer = (/** @type {Store} */ app, /** @type {Models} */ models, /*
           <Toggle on={think} label="Think before answering" onChange={(on) => choose({ think: on })} />
         </SettingsRow>
         <LocalDisk app={app} models={models} answers={answers} changing={changing} />
+      </>
+    ),
+  };
+};
+
+// ---- another computer ------------------------------------------------------------------------------
+
+/** @returns {Provider} */
+const anotherComputer = (/** @type {Store} */ app, /** @type {import("./appSettings.js").RemoteModel} */ remote, /** @type {boolean} */ think, /** @type {boolean} */ changing, /** @type {boolean} */ files) => {
+  const { host, state, model, away, failed, asking, addressProblem, keyProblem, modelProblem } = remote;
+  const wrong = asking || !!addressProblem || !!keyProblem || !!modelProblem;
+  const ready = state === "used" || state === "loading" || (state === "here" && !wrong);
+  return {
+    id: "remote", name: "Another computer", mark: <Mark />, state: ready ? state : "unset", bytes: 0, got: 0, model: ready ? model : undefined,
+    goes: host ? `Your words${files ? ", screenshots and pieces of your files" : " and screenshots"} go to ${host}` : "A model that runs on a computer of yours",
+    trouble: away ? `${host} cannot be reached` : failed,
+    use: () => app.ask("answers", { id: "remote" }),
+    rows: (
+      <>
+        <Reach app={app} remote={remote} changing={changing} />
+        {ready && (
+          <SettingsRow icon="lightbulb" title="Think before answering">
+            <Toggle on={think} label="Think before answering" onChange={(on) => choose({ think: on })} />
+          </SettingsRow>
+        )}
       </>
     ),
   };
@@ -233,14 +264,14 @@ const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /**
 };
 
 /**
- * Who answers: this computer and every agent that may take its place, each an entry of the same kind with what it reports under it.
+ * Who answers: this computer, another one and every agent that may take its place, each an entry of the same kind with what it reports under it.
  * The one in use, or on its way to be, stands open until the person opens another.
  * @param {{ app: Store, models: Models, files?: boolean }} props `files`: the assistant searches folders of the person's, and pieces of what is in them go where the words go
  */
 export function Answers({ app, models, files = false }) {
   const think = useStore(choices, (s) => s.think);
-  const changing = [...models.list, ...models.online].some((m) => m.state === "loading");
-  const providers = [thisComputer(app, models, think, changing), ...models.online.map((a) => agentOf(app, a, changing, files))];
+  const changing = [...models.list, ...models.online, models.remote].some((m) => m.state === "loading");
+  const providers = [thisComputer(app, models, think, changing), anotherComputer(app, models.remote, think, changing, files), ...models.online.map((a) => agentOf(app, a, changing, files))];
   const inUse = (providers.find((p) => p.state === "loading") || providers.find((p) => p.state === "used"))?.name;
   const [opened, setOpened] = React.useState(/** @type {string | null | undefined} */ (undefined));
   React.useEffect(() => { if (inUse) setOpened(undefined); }, [inUse]);

@@ -23,7 +23,7 @@ internal sealed partial class DesktopApp
 
     private (byte R, byte G, byte B) Accent => Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent;
 
-    /// <summary>The bubble is the palette's while the model of this computer answers, and else the agent's own, with the one of <c>avatars\&lt;id&gt;.txt</c> in it where there is such a file.</summary>
+    /// <summary>The bubble is the palette's while a language model answers, here or on another computer, and else the agent's own, with the one of <c>avatars\&lt;id&gt;.txt</c> in it where there is such a file.</summary>
     private void Look()
     {
         if (_selection.Agent is not { } agent)
@@ -178,6 +178,13 @@ internal sealed partial class DesktopApp
     /// <summary>A request failed: the page is told why, when that is how the agent stands and not the request's own fault.</summary>
     private async Task SayWhyAsync()
     {
+        if (_selection.Remote is not null)
+        {
+            var found = await LookAtRemoteAsync().ConfigureAwait(false);
+            _window.Do(() => SayCannot(found is null ? null : Cannot.Of(_selection, found)));
+            return;
+        }
+
         var told = _selection.Agent is null ? null : await StandsAsync().ConfigureAwait(false);
         if (_selection.Agent is not null)
             await LookForAllAsync().ConfigureAwait(false);
@@ -185,11 +192,16 @@ internal sealed partial class DesktopApp
         {
             Stands(told);
             var why = _selection.Agent is { } agent ? Cannot.Of(_selection, FoundOf(agent), told, DateTimeOffset.Now) : null;
-            if (why is not null)
-                Log("voice: " + why.Words);
-            Say(ToPage.Cannot(why));
-            TellSettings();
+            SayCannot(why);
         });
+    }
+
+    private void SayCannot(Cannot? why)
+    {
+        if (why is not null)
+            Log("voice: " + why.Words);
+        Say(ToPage.Cannot(why));
+        TellSettings();
     }
 
     // What the person pressed under why it cannot answer.

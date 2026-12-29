@@ -16,6 +16,8 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "ownModel" | "ownHearing" | "ownTurn" }   the person picks a file of their own
 //                { kind: "stopGetting" | "delete", id }    a model, or an agent
 //                { kind: "local" }                         this computer answers
+//                { kind: "address" | "key", value }        where the model of another computer is, tried at once; with `answers` and the id "remote" it answers
+//                { kind: "remoteModel", id }               another of that computer's models
 //                { kind: "answers", id }                   another company's agent: got first, then signed in to in the browser, then it answers
 //                { kind: "install", id }                   the person's browser opens where its maker says how its program is installed
 //                { kind: "signIn", id }                    the person's browser opens at its maker's page, again when it did before
@@ -87,6 +89,23 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {{ colour: number[], ink?: number[] | null, rows?: string[] | null, width: number, height: number }} look the bubble while it answers, and who sits in it
  */
 /**
+ * @typedef {object} RemoteModel the model on another computer
+ * @property {string} address as it was typed
+ * @property {string} host
+ * @property {boolean} keyed there is a key for it, which the page is not told
+ * @property {"used" | "here" | "absent" | "loading"} state `absent` until one was found that can answer
+ * @property {string | null} model
+ * @property {{ id: string, loaded: boolean }[]} models all that computer has
+ * @property {boolean} asking what was typed is being tried
+ * @property {boolean} plain nothing encrypts what goes there
+ * @property {string | null} addressProblem
+ * @property {string | null} keyProblem
+ * @property {string | null} modelProblem
+ * @property {boolean} away it answered before and does not now
+ * @property {string | null} failed why it did not start to answer when it was tried last
+ * @property {boolean} chosen it answers, or on the first start is to
+ */
+/**
  * @typedef {object} Models
  * @property {boolean} first the app has not all it needs: this is the first start
  * @property {{ name: string, gigabytes: number, problem: string | null } | null} card
@@ -98,6 +117,7 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {Model[]} hearing
  * @property {Model[]} turn
  * @property {OnlineAgent[]} online
+ * @property {RemoteModel} remote
  * @property {Model[]} finding what finds the person's files
  * @property {{ parts: { id: string, name: string, bytes: number, got: number, done: boolean }[], running: boolean, problem: string | null }} download
  */

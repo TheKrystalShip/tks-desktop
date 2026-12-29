@@ -43,7 +43,7 @@ On its first start the app gets the rest itself, about 9 GB with the model for a
 It needs:
 
 - Windows 10 from version 2004, and leave for desktop apps to use the microphone. The setup program installs Microsoft's WebView2 where it is missing.
-- An NVIDIA card with 6 GB or more, and a driver from version 580.
+- An NVIDIA card with 6 GB or more, and a driver from version 580. Without one, a llama.cpp server on another computer that does have what a model needs.
 
 | Model | Download | Graphics card | |
 |---|---|---|---|
@@ -52,7 +52,9 @@ It needs:
 | Gemma 4 E2B | 4.4 GB | 6 GB | |
 | Gemma 4 26B | 16.1 GB | 12 GB | and 15 GB of free memory |
 
-**Who answers** is picked in the settings, under *Model*: this computer, Claude Code, Codex, Antigravity, OpenCode or OpenRouter. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+**Who answers** is picked in the settings, under *Model*: this computer, another computer, Claude Code, Codex, Antigravity, OpenCode or OpenRouter. Each is an entry of the same kind, with *Use*, and under it stands what it reports and lets be set. What is chosen for one that does not answer is what it begins with.
+
+**Another computer** is a llama.cpp server (`llama-server`) that this one can reach. It needs its address, and its key where it was started with one. The model there has to read pictures and to give a conversation 16,384 tokens or more. Its context is shared by its slots, so a server with two needs twice that. The app uses the last slot alone. The words and the screenshots go there, and nothing encrypts them where the address begins with `http://`.
 
 **Another model** of this computer is one choice there. The app gets those above, and Whisper and Smart Turn for speech. *Use a file* takes one of the person's own: a GGUF model with its picture reader (`mmproj`) beside it, a Whisper model
 for whisper.cpp, or a Smart Turn model with the input of version 3. When one does not start, the one before comes back.

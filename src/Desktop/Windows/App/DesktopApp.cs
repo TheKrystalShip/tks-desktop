@@ -167,7 +167,7 @@ internal sealed partial class DesktopApp : IDisposable
         Directory.CreateDirectory(Path.Combine(Kept, "run"));
         _key = Key();
         _stack = new Stack(Logs);
-        _first = _selection.Missing().Count > 0;
+        _first = !_selection.IsReady;
         Pose();
         _ = StandAsync(_ending.Token);
         if (_first)
@@ -239,7 +239,7 @@ internal sealed partial class DesktopApp : IDisposable
             Say(ToPage.Press((x - _page.Area.X) / _page.Scale, (y - _page.Area.Y) / _page.Scale));
         else if (right)
             Menu();
-        else if (!_indexing.Running || _selection.Agent is not null)
+        else if (!Deaf)
             Mute(!_muted);
     }
 
@@ -255,7 +255,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     // The page opens once the model has loaded, the harness holds the agent and the speech daemon hears.
     private async Task<bool> UpAsync() =>
-        (_environment.ContainsKey("Harness__Outside__Vendor") || await IsUpAsync(_modelServer + "/health").ConfigureAwait(false))
+        (!StackPlan.AsksHere(_environment) || await IsUpAsync(_modelServer + "/health").ConfigureAwait(false))
         && await IsThereAsync(StackPlan.Front + "/health", AppJson.Default.FrontHealth, h => h.Registered).ConfigureAwait(false)
         && await IsThereAsync(StackPlan.Front + "/speech", AppJson.Default.SpeechHealth, s => s.Hear).ConfigureAwait(false);
 
@@ -469,6 +469,7 @@ internal sealed partial class DesktopApp : IDisposable
             case "open":
                 _ = LookForAllAsync();
                 _ = ReadOutsideAsync();
+                _ = LookAtRemoteAsync();
                 _ = FollowFilesAsync();
                 break;
             case "dark":
@@ -548,7 +549,7 @@ internal sealed partial class DesktopApp : IDisposable
         var chosen = Choices();
         var monitors = _screen.Monitors();
         var told = new ToSettings(
-            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.ModelName,
+            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.Remote?.Model ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
             [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files());

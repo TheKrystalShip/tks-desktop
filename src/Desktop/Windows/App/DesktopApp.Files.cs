@@ -14,15 +14,15 @@ internal sealed partial class DesktopApp
     private Indexing _indexing = new();
     private bool _following;
 
-    // The assistant is off while Gemma and the voice make room. With another company's agent nothing makes room.
-    private bool Deaf => _indexing.Running && _selection.Agent is null;
+    // The assistant is off while Gemma and the voice make room. While somebody else answers nothing makes room.
+    private bool Deaf => _indexing.Running && _selection.Local;
 
     private FilesTold Files()
     {
-        var part = _downloads.Standing.Parts.FirstOrDefault(p => p.Id == _selection.Finding && !p.Done);
+        var part = _downloads.Standing.Parts.FirstOrDefault(p => (p.Id == _selection.Finding || p.Id == Part.EngineId) && !p.Done);
         return FilesTold.Of(
-            _folders, PersonChoices.KnownFolders(), _indexing, _selection.FindingBytes, !_selection.HasFinding,
-            part is null ? null : (int)(part.Got / 1_000_000), _remembered.IndexSpeed, _selection.Agent is null, _selection.Match);
+            _folders, PersonChoices.KnownFolders(), _indexing, _selection.FindingBytes, _selection.MissingToFind().Sum(p => p.Bytes),
+            part is null ? null : (int)(part.Got / 1_000_000), _remembered.IndexSpeed ?? (_selection.Cardless ? FilesTold.FirstSpeedWithoutCard(_selection.FindingBytes) : null), _selection.Local, _selection.Match);
     }
 
     /// <summary>Takes what the page asks of the folders; false when it is nothing of theirs.</summary>
@@ -181,8 +181,8 @@ internal sealed partial class DesktopApp
             return;
         if (!_selection.HasFinding)
         {
-            if (Selection.Find(Catalog.Finding, _selection.Finding) is { } known)
-                Get(Part.Of(known), Index);
+            if (_selection.MissingToFind() is [var missing, ..])
+                Get(missing, Index);
             else
                 Tell("The model is not there any more: " + _selection.Finding);
             return;
@@ -202,7 +202,7 @@ internal sealed partial class DesktopApp
         {
             string? problem;
             IndexStanding? ran = null;
-            var gemma = _selection.Agent is null;
+            var gemma = _selection.Local;
             string? ended = null;
             void Note(string name)
             {

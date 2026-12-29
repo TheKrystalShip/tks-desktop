@@ -81,5 +81,16 @@ public sealed record Cannot(string Words, IReadOnlyList<PageAct> Acts)
         return new Cannot(why, [.. act, selection.HasModel ? new(PageAct.Local, "Use " + selection.ModelName) : new(PageAct.Settings, "Settings")]);
     }
 
+    /// <summary>Why the other computer does not answer; null when it does, and the failure was the turn's own.</summary>
+    public static Cannot? Of(Selection selection, ServerFound found)
+    {
+        if (selection.Remote is not { } remote || found.Computer is not null)
+            return null;
+        var why = found.AddressProblem is not null ? $"{remote.Host} cannot be reached"
+            : found.KeyProblem is not null ? $"{remote.Host} does not accept the key"
+            : $"{found.Model ?? remote.Model} on {remote.Host}: {char.ToLowerInvariant(found.ModelProblem![0])}{found.ModelProblem[1..]}";
+        return new Cannot(why, [selection.HasModel ? new(PageAct.Local, "Use " + selection.ModelName) : new(PageAct.Models, "Settings")]);
+    }
+
     private static string When(DateTimeOffset until, DateTimeOffset now) => until.ToString(until.Date == now.Date ? "HH:mm" : "dddd HH:mm");
 }

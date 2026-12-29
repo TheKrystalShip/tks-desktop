@@ -5,7 +5,7 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Model">One of <see cref="Catalog.Models"/> by its id, or the path of a file of the person's own.</param>
 /// <param name="Hearing">The same of <see cref="Catalog.Hearing"/>.</param>
 /// <param name="Turn">The same of <see cref="Catalog.Turn"/>, or <see cref="None"/>.</param>
-/// <param name="Online">Who answers in place of <paramref name="Model"/>, one of <see cref="Catalog.Online"/> by its id; null while the model does.</param>
+/// <param name="Online">Who answers in place of <paramref name="Model"/>: one of <see cref="Catalog.Online"/> by its id, or <see cref="OtherComputer.Id"/>; null while the model does.</param>
 /// <param name="Set">What was chosen of what that one lets be set, by its own ids; null for what it takes by itself.</param>
 public sealed record Selection(string Folder, string Model, string Hearing, string Turn, string? Online = null, IReadOnlyDictionary<string, string>? Set = null)
 {
@@ -14,6 +14,18 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     /// <summary>How near in meaning a passage has to come to a message to stand beside it, from 0 to 1. Each model has a measure of its own.</summary>
     public double Match { get; init; } = MatchAtFirst;
+
+    /// <summary>The computer that answers while <see cref="Online"/> says so, and the one to go back to while it does not; null where none was found.</summary>
+    public OtherComputer? Other { get; init; }
+
+    /// <summary>There is no card here that a model could run on: what hears runs on the processor too.</summary>
+    public bool Cardless { get; init; }
+
+    /// <summary>The model of this computer answers.</summary>
+    public bool Local => Online is null;
+
+    /// <summary>The computer that answers in place of this one; null while it does not, and while none was found.</summary>
+    public OtherComputer? Remote => Online == OtherComputer.Id ? Other : null;
 
     /// <summary>What holds until the person sets it. It was measured with the model that is recommended: 13 of 16 requests get their file, and none of 30 messages about something else gets one.</summary>
     public const double MatchAtFirst = 0.72;
@@ -29,14 +41,18 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     /// <summary>What was chosen, and what is recommended where nothing was.</summary>
     public static Selection Of(Remembered chosen, GraphicsCard? card, string folder) => new(
-        chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.Hearing[0].Id, chosen.Turn ?? Catalog.Turn[0].Id,
-        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.Online is { } online ? chosen.Agent(online).Set : null)
+        chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.HearingFor(card).Id, chosen.Turn ?? Catalog.Turn[0].Id,
+        // Without a card nobody but another computer, or another company's agent, can answer.
+        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id ?? (card is not { Problem: null } || chosen is { Online: OtherComputer.Id, Other: not null } ? OtherComputer.Id : null),
+        chosen.Online is { } online ? chosen.Agent(online).Set : null)
     {
         Finding = chosen.Finding ?? Catalog.Finding[0].Id,
         Match = chosen.MatchOf(chosen.Finding ?? Catalog.Finding[0].Id),
+        Other = chosen.Other,
+        Cardless = card is not { Problem: null },
     };
 
-    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online, Finding = Finding };
+    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online, Finding = Finding, Other = Other };
 
     public string At(RemoteFile file) => Path.Combine(Folder, file.Folder, file.Name);
 
@@ -69,6 +85,10 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>Whether it is there, with what runs it.</summary>
     public bool HasFinding => HasEngine && (Find(Catalog.Finding, Finding) is { } known ? Has(known.File) : File.Exists(Finding));
 
+    /// <summary>What is still to be got before their files can be found.</summary>
+    public IReadOnlyList<Part> MissingToFind() =>
+        [.. HasEngine ? [] : new[] { Part.Engine }, .. Find(Catalog.Finding, Finding) is { } known && !Has(known.File) ? [Part.Of(known)] : Array.Empty<Part>()];
+
     /// <summary>Why a file the person picked cannot find their files; null when it can.</summary>
     public static string? RefusedFinding(string model) => Gguf.Embeds(model) switch
     {
@@ -97,6 +117,9 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>Whether a folder is one the app made.</summary>
     public static bool Made(string folder) => File.Exists(Path.Combine(folder, ReleaseFile));
 
+    /// <summary>Everything is there, and somebody who answers.</summary>
+    public bool IsReady => Missing().Count == 0 && (Online != OtherComputer.Id || Other is not null);
+
     /// <summary>What is still to be got before this can run, the small parts first.</summary>
     public IReadOnlyList<Part> Missing()
     {
@@ -104,14 +127,15 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         foreach (var speech in new[] { Catalog.Voice, Find(Catalog.Turn, Turn), Find(Catalog.Hearing, Hearing) })
             if (speech is not null && !Has(speech.File))
                 parts.Add(Part.Of(speech));
-        if (!HasEngine)
+        // What hears on the card needs what llama.cpp needs there. Without one, only the search of files runs it, and gets it.
+        if (!HasEngine && !Cardless)
             parts.Add(Part.Engine);
         if (Agent is { } agent)
         {
             if (!Has(agent) && Part.Of(agent) is { } part)
                 parts.Add(part);
         }
-        else if (Known is { } set && !Has(set))
+        else if (Local && Known is { } set && !Has(set))
         {
             parts.Add(Part.Of(set));
         }
@@ -123,7 +147,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public OnlineAgent? Agent => Catalog.Online.FirstOrDefault(a => a.Id == Online);
 
     /// <summary>Whether the language model is there to be gone back to.</summary>
-    public bool HasModel => Known is { } set ? Has(set) : File.Exists(Model);
+    public bool HasModel => !Cardless && (Known is { } set ? Has(set) : File.Exists(Model));
 
     /// <summary>What people call the language model.</summary>
     public string ModelName => Known?.Name ?? Path.GetFileNameWithoutExtension(Model);
@@ -136,7 +160,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 
     /// <summary>The settings with these models in them.</summary>
     /// <param name="program">Where the program of the agent that answers was found; null where none does, or it was not.</param>
-    /// <param name="account">The key of the person's account with an agent that has no program.</param>
+    /// <param name="account">The key of the person's account with an agent that has no program, or of the other computer.</param>
     public IReadOnlyDictionary<string, string> In(IReadOnlyDictionary<string, string> settings, string? program = null, string? account = null)
     {
         var with = new Dictionary<string, string>(settings, StringComparer.Ordinal)
@@ -145,6 +169,16 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             ["Speech__TurnModelPath"] = Turn == None ? "" : Find(Catalog.Turn, Turn) is { } turn ? At(turn.File) : Turn,
             ["Speech__SpeechModelPath"] = At(Catalog.Voice.File),
         };
+        if (Cardless)
+            with["Speech__UseGpu"] = "false";
+        if (Remote is { } remote)
+        {
+            (with["Llm__Model"], with["Llm__Family"], with["Llm__Variant"]) = (remote.Model, remote.Family, remote.Variant);
+            // Somebody else may talk to that server too.
+            with["Llm__Scheduler__LastSlotAlone"] = "true";
+            return with;
+        }
+
         if (Agent is { } agent)
         {
             with["Harness__Outside__Vendor"] = agent.Id;

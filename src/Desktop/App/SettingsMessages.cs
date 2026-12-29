@@ -44,9 +44,10 @@ public sealed record ToSettings(
 /// <param name="Online">Who may answer in place of the language model.</param>
 /// <param name="Download">How the downloads stand.</param>
 /// <param name="Finding">What finds the person's files.</param>
+/// <param name="Remote">The model on another computer.</param>
 public sealed record ModelsTold(
     bool First, CardTold? Card, string Folder, long? Free, long Needed, string Model, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
-    IReadOnlyList<OnlineTold> Online, DownloadStanding Download, IReadOnlyList<ModelTold> Finding)
+    IReadOnlyList<OnlineTold> Online, DownloadStanding Download, IReadOnlyList<ModelTold> Finding, RemoteTold Remote)
 {
     public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing", Missing = "missing";
 
@@ -59,10 +60,12 @@ public sealed record ModelsTold(
     /// <param name="kept">What is kept of an agent, by its id.</param>
     /// <param name="look">How an agent looks.</param>
     /// <param name="installed">Where its maker's program was found.</param>
+    /// <param name="reached">What was typed of another computer, and what came of it.</param>
+    /// <param name="keyed">There is a key for it.</param>
     public static ModelsTold Of(
         bool first, GraphicsCard? card, Selection chosen, Selection? next, (string Id, string Why)? failed, DownloadStanding download, long? free, long memory,
         (string Id, bool Waits)? entering = null, OutsideTold? outside = null, Func<string, AgentKept>? kept = null, Func<OnlineAgent, LookTold>? look = null,
-        Func<OnlineAgent, Installed>? installed = null)
+        Func<OnlineAgent, Installed>? installed = null, Reached? reached = null, bool keyed = false)
     {
         ModelTold Told(string id, string name, long bytes, bool here, bool recommended, string mine, string? changing, string? problem)
         {
@@ -76,8 +79,8 @@ public sealed record ModelsTold(
 
         string? Other(Func<Selection, string> of) => next is not null && of(next) != of(chosen) ? of(next) : null;
 
-        // While another company's agent answers no model does, and the one to go back to is there as any other.
-        static string Answers(Selection selection) => selection.Agent is null ? selection.Model : "";
+        // While another company's agent or another computer answers no model does, and the one to go back to is there as any other.
+        static string Answers(Selection selection) => selection.Local ? selection.Model : "";
 
         OnlineTold Agent(OnlineAgent agent)
         {
@@ -95,15 +98,27 @@ public sealed record ModelsTold(
                 found.Problem(agent.Program), found.File is not null || agent.Program is null, agent.Program?.Page is not null);
         }
 
+        RemoteTold Remote()
+        {
+            var (at, known) = (reached ?? new(), chosen.Other);
+            var state = next?.Online == OtherComputer.Id ? Loading : chosen.Remote is not null && next is null ? Used : known is not null ? Here : Absent;
+            var address = at.Address.Length > 0 ? at.Address : known?.Address ?? "";
+            var meant = OtherComputer.AddressOf(address);
+            return new(
+                address, address.Length == 0 || meant is null ? "" : OtherComputer.HostOf(meant), keyed, state, at.Found?.Model ?? known?.Model, at.Found?.Models ?? [], at.Asking,
+                address.Length > 0 && meant is not null && OtherComputer.IsPlain(meant), at.Away ? null : at.Found?.AddressProblem, at.Found?.KeyProblem, at.Found?.ModelProblem, at.Away,
+                failed is { } last && last.Id == OtherComputer.Id ? last.Why : null, chosen.Online == OtherComputer.Id);
+        }
+
         var recommended = Catalog.For(card);
         return new(
             first, card is null ? null : new CardTold(card.Name, card.Gigabytes, card.Problem), chosen.Folder, free, chosen.Missing().Sum(p => p.Bytes), chosen.Model,
             With(Catalog.Models.Select(m => Told(m.Id, m.Name, m.Bytes, chosen.Has(m), m == recommended, Answers(chosen), Other(Answers), Unfit(m, card, memory))), Answers(chosen), Other(Answers), chosen.Model),
-            With(Catalog.Hearing.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
+            With(Catalog.Hearing.Select(m => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), m == Catalog.HearingFor(card), chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
             [.. With(Catalog.Turn.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Turn, Other(s => s.Turn), null)), chosen.Turn, Other(s => s.Turn)),
                 Told(Selection.None, "None, the pause alone", 0, here: true, recommended: false, chosen.Turn, Other(s => s.Turn), null)],
             [.. Catalog.Online.Select(Agent)], download,
-            With(Catalog.Finding.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Finding, null, null)), chosen.Finding, null));
+            With(Catalog.Finding.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Finding, null, null)), chosen.Finding, null), Remote());
     }
 
     private static string? Unfit(ModelSet model, GraphicsCard? card, long memory) =>
@@ -142,6 +157,23 @@ public sealed record ModelTold(string Id, string Name, long Bytes, string State,
 public sealed record OnlineTold(
     string Id, string Name, string Goes, long Bytes, string State, long Got, string? Failed, OutsideTold? Standing, IReadOnlyList<OutsideOptionTold> Options, long Disk, LookTold Look,
     string? Problem = null, bool Installed = true, bool Page = true);
+
+/// <summary>The model on another computer as the person sets it up.</summary>
+/// <param name="Address">As they typed it.</param>
+/// <param name="Host">The computer's name in it.</param>
+/// <param name="Keyed">There is a key for it, which the page is never told.</param>
+/// <param name="State">One of <see cref="ModelsTold"/>'s; <see cref="ModelsTold.Absent"/> until a model was found that can answer.</param>
+/// <param name="Asking">What was typed is being tried.</param>
+/// <param name="Plain">Nothing encrypts what goes there.</param>
+/// <param name="AddressProblem">What is wrong with the address, in words.</param>
+/// <param name="KeyProblem">The same of the key.</param>
+/// <param name="ModelProblem">The same of the model.</param>
+/// <param name="Away">It answered before and does not now.</param>
+/// <param name="Failed">Why it did not start to answer when it was tried last.</param>
+/// <param name="Chosen">It answers, or on the first start is to.</param>
+public sealed record RemoteTold(
+    string Address, string Host, bool Keyed, string State, string? Model, IReadOnlyList<ServedModel> Models, bool Asking, bool Plain, string? AddressProblem, string? KeyProblem, string? ModelProblem,
+    bool Away, string? Failed, bool Chosen);
 
 /// <summary>The bubble while an agent answers, for the page to draw small.</summary>
 /// <param name="Rows">Who sits in it, at rest (<see cref="Bubble.Avatar"/>); null where nobody does.</param>

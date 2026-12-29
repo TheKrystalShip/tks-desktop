@@ -22,8 +22,10 @@ These are the app's parts that can be tested on any system. What runs them is in
 
 - **Everything the app knows of another company's agent is its line in `Catalog.Online`.** Nothing else here names one. The harness has to know the same id (`../tks-assistant/src/Harness.Outside`).
 - **`HomeVariables` keep an agent's sign-in and settings in a folder of the app's.** The sign-in and the harness have to be told the same one, or the person signs in and nobody is.
-- **One without a program** (`Program: null`) is asked by the harness itself, with a key of the person's account. `RouterSignIn` gets it, and it is the only secret the app holds: `Secret` keeps it, and it goes to the harness alone, in `Harness__Outside__Key`.
+- **One without a program** (`Program: null`) is asked by the harness itself, with a key of the person's account. `RouterSignIn` gets it, and `Secret` keeps it, and it goes to the harness alone, in `Harness__Outside__Key`.
 - **The maker's program is the person's** (`MakersProgram`): the app installs, updates and deletes none. It is found again each time (`Installed.Find`), because it may come, go or change at any moment. `Oldest` is the oldest that was tried, and there is no newest: raise it when the adapter or the harness needs more.
+- **Who answers is asked of `Selection` in three ways:** `Local` (the model of this computer), `Agent` (another company's) and `Remote` (another computer's model). "No agent" does not mean that this computer answers.
+- **What another computer's server is, `ServerFound.AskAsync` says,** and its address and key are never sent anywhere else: a key belongs to the server it was typed for, and is dropped with another address. The page is told that there is one and never which. A model that is not loaded there is not asked about, since that would load it for everybody.
 - **An `Adapter` is of one release,** pinned as every file the app gets, and is got anew by every installation that uses it when `Release` changes. It is changed when a maker's program does not work with it any more, and tried first as `../tks-assistant/src/Harness.Outside/CLAUDE.md` says. Its packages stand under `node_modules` because Node looks for
   one another's there.
 - **`Selection.Model` stays what it was while `Online` is set:** it is what is gone back to. Ask `Selection.Agent` first whether it is the one that answers.

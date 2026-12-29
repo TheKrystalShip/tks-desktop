@@ -23,7 +23,7 @@ internal sealed partial class DesktopApp
     private StackPlan Plan(Selection models)
     {
         _program = models.Agent is { } agent ? FoundOf(agent).File : null;
-        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program, models.Agent is { Program: null } asked ? Secret.Read(KeyOf(asked)) : null);
+        return StackPlan.For(_folder, Kept, Environment.ProcessPath!, _settingsRead, models, _key, Environment.GetEnvironmentVariable("PATH") ?? "", _program, models.Remote is not null ? Secret.Read(StackPlan.RemoteKeyFile(Kept)) : models.Agent is { Program: null } asked ? Secret.Read(KeyOf(asked)) : null);
     }
 
     // The maker's program the harness was started with; null for none, and for one that was not there.
@@ -46,11 +46,14 @@ internal sealed partial class DesktopApp
         {
             Log($"First start: {_card?.Name ?? "no graphics card"}, {_card?.Gigabytes ?? 0} GB, driver {_card?.Driver ?? 0}");
             // The person has pressed Download before, and it goes on by itself.
-            if (_remembered.Folder is not null && _card is { Problem: null })
+            if (_remembered.Folder is not null && CanBegin)
                 _downloads.Get(_selection.Missing(), _selection);
             OpenSettings();
         });
     }
+
+    // Somebody is there to answer once everything is got.
+    private bool CanBegin => _selection.Local ? !_selection.Cardless : _selection.Remote is not null && _reached is { Asking: false, Found: null or { Computer: not null } };
 
     private void Download()
     {
@@ -128,6 +131,8 @@ internal sealed partial class DesktopApp
     /// <summary>Takes what the page asks of the models; false when it is nothing of theirs.</summary>
     private bool AskedOfModels(FromSettings asked, nint window)
     {
+        if (AskedOfRemote(asked))
+            return true;
         var id = asked.Id ?? "";
         switch (asked.Kind)
         {
@@ -151,7 +156,7 @@ internal sealed partial class DesktopApp
                 StopSigningIn();
                 return true;
             case "model" when _first:
-                _selection = _selection with { Model = id };
+                _selection = id == OtherComputer.Id ? _selection with { Online = id } : _selection.Cardless ? _selection : _selection with { Online = null, Model = id };
                 return true;
             case "model":
                 ChooseModel(id);
@@ -162,7 +167,7 @@ internal sealed partial class DesktopApp
             case "delete" when Catalog.Online.FirstOrDefault(a => a.Id == id) is { } agent && _selection.Agent != agent && _next?.Agent != agent && _entering is null:
                 Try(() => _selection.Delete(agent));
                 return true;
-            case "delete" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && (id != _selection.Model || _selection.Agent is not null) && id != _next?.Model:
+            case "delete" when Catalog.Models.FirstOrDefault(m => m.Id == id) is { } model && (id != _selection.Model || !_selection.Local) && id != _next?.Model:
                 Try(() =>
                 {
                     foreach (var file in model.Files)
@@ -197,7 +202,7 @@ internal sealed partial class DesktopApp
                 if (PersonChoices.PickFolder(window, "Where to keep the models") is { } folder)
                     _selection = _selection with { Folder = Hardware.ModelsFolderIn(folder) };
                 return true;
-            case "download" when _first && _card is { Problem: null }:
+            case "download" when _first && CanBegin:
                 Download();
                 return true;
             case "pause":
@@ -224,7 +229,7 @@ internal sealed partial class DesktopApp
         }
     }
 
-    // The model of this computer: got where it is not there. While another company's agent answers it is only noted, and loaded once it is gone back to.
+    // The model of this computer: got where it is not there. While somebody else answers it is only noted, and loaded once it is gone back to.
     private void ChooseModel(string id)
     {
         if (_next is not null)
@@ -235,7 +240,7 @@ internal sealed partial class DesktopApp
             return;
         }
 
-        if (_selection.Agent is null)
+        if (_selection.Local)
         {
             Change(_selection with { Model = id }, id);
             return;
@@ -248,6 +253,8 @@ internal sealed partial class DesktopApp
     // This computer answers again, with the model that was chosen for it.
     private void AnswerHere()
     {
+        if (_selection.Cardless)
+            return;
         if (_selection.Known is { } known && !_selection.Has(known))
             Get(Part.Of(known), AnswerHere);
         else
@@ -265,18 +272,18 @@ internal sealed partial class DesktopApp
     }
 
     // The programs that read the models start again with the next ones. When they do not come up, those before come back. The model server runs until
-    // another company's agent answers, and is started before that one is given up, so that what was there is there again at once.
+    // somebody else answers, and is started before that one is given up, so that what was there is there again at once.
     private void Change(Selection next, string id, bool anew = false)
     {
         if (_next is not null || _indexing.Running || (next == _selection && !anew) || _stack is not { } stack)
             return;
-        Log($"The models change: {next.Online ?? next.Model}, {next.Hearing}, {next.Turn}");
+        Log($"The models change: {(next.Remote is { } remote ? $"{remote.Model} on {remote.Host}" : next.Online ?? next.Model)}, {next.Hearing}, {next.Turn}");
         (_next, _failed) = (next, null);
         var before = _selection;
-        var language = anew || next.Online != before.Online || next.Set != before.Set || (next.Agent is null && next.Model != before.Model);
+        var language = anew || next.Online != before.Online || next.Set != before.Set || (next.Local ? next.Model != before.Model : next.Remote != before.Remote);
         string[] programs = !language ? [StackPlan.VoiceName]
-            : before.Agent is null && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : [StackPlan.HarnessName];
-        string[] watched = language && next.Agent is null ? [StackPlan.ModelServerName, StackPlan.HarnessName] : programs;
+            : before.Local && next.Local ? [StackPlan.ModelServerName, StackPlan.HarnessName] : [StackPlan.HarnessName];
+        string[] watched = language && next.Local ? [StackPlan.ModelServerName, StackPlan.HarnessName] : programs;
         string? ended = null;
         stack.Ended += Note;
         Run(next);
@@ -294,7 +301,7 @@ internal sealed partial class DesktopApp
             _environment = plan.Environment;
             var environment = Speech.In(_environment);
             // It has its own model in its environment already when it runs.
-            if (language && models.Agent is null)
+            if (language && models.Local)
                 stack.Start(plan with { Environment = environment }, StackPlan.ModelServerName);
             stack.Restart(environment, programs);
         }
@@ -314,7 +321,7 @@ internal sealed partial class DesktopApp
                 up = language ? await UpAsync().ConfigureAwait(false) : await IsLoadedAsync().ConfigureAwait(false);
             }
 
-            var why = up ? language ? null : SpeechProblem() : !language ? SpeechProblem() ?? "it did not load" : next.Agent is null ? ModelProblem() : "the logs say more";
+            var why = up ? language ? null : SpeechProblem() : !language ? SpeechProblem() ?? "it did not load" : next.Local ? ModelProblem() : "the logs say more";
             var outside = why is null && next.Agent is not null ? await StandsAsync().ConfigureAwait(false) : null;
             if (why is null && next.Agent is not null && outside is null or { State: OutsideTold.Down })
                 why = "its program does not start";
@@ -346,7 +353,7 @@ internal sealed partial class DesktopApp
                 }
 
                 // What does not answer gives the graphics card its memory back.
-                if (_selection.Agent is not null)
+                if (!_selection.Local)
                     stack.Stop(StackPlan.ModelServerName);
                 Look();
                 TellSettings();
@@ -377,5 +384,5 @@ internal sealed partial class DesktopApp
     }
 
     private ModelsTold Models() => ModelsTold.Of(
-        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf, FoundOf);
+        _first, _card, _selection, _next, _failed, _downloads.Standing, Hardware.FreeDisk(_selection.Folder), Hardware.FreeMemory(), _entering, _outside, _remembered.Agent, LookOf, FoundOf, _reached, HasRemoteKey);
 }

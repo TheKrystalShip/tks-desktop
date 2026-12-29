@@ -49,7 +49,7 @@ public sealed record Indexing(bool Running = false, int Files = 0, string? Probl
 public sealed record FilesTold(IReadOnlyList<FolderTold> Folders, IReadOnlyList<string> Near, IndexTold? Index)
 {
     // What an RTX 3060 did in a second with the model that is recommended, and what the processor beside it does in some 25.
-    private const double CardSpeed = 59, Few = 50;
+    private const double CardSpeed = 59, Few = 50, ProcessorSpeed = Few / 25;
 
     // A larger model takes longer for each passage, by about as much as it is larger.
     private static double Lighter(long bytes) => bytes <= 0 ? 1 : Math.Min(1, (double)Catalog.Finding[0].File.Bytes / bytes);
@@ -60,25 +60,28 @@ public sealed record FilesTold(IReadOnlyList<FolderTold> Folders, IReadOnlyList<
     /// <summary>The passages a second of the first estimate, before this card has run the model.</summary>
     public static double FirstSpeed(long bytes) => CardSpeed * Lighter(bytes);
 
+    /// <summary>The same where there is no card.</summary>
+    public static double FirstSpeedWithoutCard(long bytes) => ProcessorSpeed * Lighter(bytes);
+
     /// <param name="known">The folders most people keep things in, by the name they are called by.</param>
     /// <param name="bytes">The size of the model that finds them.</param>
-    /// <param name="absent">It is still to be got, before anything can be indexed.</param>
+    /// <param name="missing">The bytes still to be got before anything can be indexed: of the model, and of what runs it.</param>
     /// <param name="getting">How far that has come, in megabytes; null while it is not being got.</param>
-    /// <param name="speed">The passages a second of the last run; null before the first.</param>
+    /// <param name="speed">The passages a second of the last run; null before the first with a card.</param>
     /// <param name="stops">The assistant answers nobody meanwhile.</param>
     public static FilesTold Of(
-        FoldersStanding? standing, IReadOnlyList<(string Name, string Path)> known, Indexing run, long bytes, bool absent, int? getting, double? speed, bool stops, double match = Selection.MatchAtFirst)
+        FoldersStanding? standing, IReadOnlyList<(string Name, string Path)> known, Indexing run, long bytes, long missing, int? getting, double? speed, bool stops, double match = Selection.MatchAtFirst)
     {
         var folders = (standing?.Folders ?? []).Select(f => new FolderTold(
             f.Source, NameOf(f.Path, known), f.Path, f.Files, f.CloudOnly, f.Missing ? f.Path + " is not there now" : null)).ToList();
         var near = known.Where(k => !(standing?.Folders ?? []).Any(f => Within(k.Path, f.Path))).Select(k => k.Name).ToList();
-        return new(folders, near, standing is null || folders.Count == 0 ? null : IndexOf(standing, run, bytes, absent, getting, speed ?? FirstSpeed(bytes), stops)
+        return new(folders, near, standing is null || folders.Count == 0 ? null : IndexOf(standing, run, bytes, missing, getting, speed ?? FirstSpeed(bytes), stops)
             with { Match = (int)Math.Round(match * 100), MatchAtFirst = (int)Math.Round(Selection.MatchAtFirst * 100) });
     }
 
-    private static IndexTold IndexOf(FoldersStanding at, Indexing run, long bytes, bool absent, int? getting, double speed, bool stops)
+    private static IndexTold IndexOf(FoldersStanding at, Indexing run, long bytes, long missing, int? getting, double speed, bool stops)
     {
-        var download = absent ? (int)(bytes / 1_000_000) : 0;
+        var (absent, download) = (missing > 0, (int)(missing / 1_000_000));
         // With a model that is not there yet nothing is indexed, whatever another one did.
         var (files, passages) = absent ? (at.WithText, at.Passages) : (at.Waiting, at.WaitingPassages);
         IReadOnlyList<UnreadTold> unread = [.. (at.Unread ?? []).Select(u => new UnreadTold(System.IO.Path.GetFileName(u.Path), Words(u)))];

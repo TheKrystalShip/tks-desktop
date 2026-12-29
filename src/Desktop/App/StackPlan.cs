@@ -15,7 +15,7 @@ public sealed record StackProgram(string Name, string File, string Arguments = "
     public bool OnlyNamed { get; init; }
 }
 
-/// <summary>Everything the app starts, which is no model server while another company's agent answers, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
+/// <summary>Everything the app starts, which is no model server while another company's agent or another computer answers, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
 public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDictionary<string, string> Environment)
 {
     /// <summary>Where the front answers, which is the voice page's own address.</summary>
@@ -36,7 +36,12 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     private const string PortVariable = "LLAMA_ARG_PORT";
 
     /// <summary>Where the model server answers, on the port the settings give it.</summary>
-    public string ModelServer => "http://127.0.0.1:" + Environment[PortVariable];
+    public string ModelServer => Here(Environment);
+
+    private static string Here(IReadOnlyDictionary<string, string> environment) => "http://127.0.0.1:" + environment[PortVariable];
+
+    /// <summary>Whether the programs of an environment wait for the model server of this computer.</summary>
+    public static bool AsksHere(IReadOnlyDictionary<string, string> environment) => !environment.ContainsKey("Harness__Outside__Vendor") && environment["Llm__Endpoint"] == Here(environment);
 
     /// <summary>The argument that makes this program the agent the harness starts, and not the app.</summary>
     public const string AgentRole = "agent";
@@ -46,6 +51,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
 
     /// <summary>Where the model server's key is kept.</summary>
     public static string KeyFile(string kept) => Path.Combine(kept, "model-server.key");
+
+    /// <summary>Where the key of the other computer is kept.</summary>
+    public static string RemoteKeyFile(string kept) => Path.Combine(kept, "homes", OtherComputer.Id, "key");
 
     /// <summary>Where an agent's programs keep what is theirs, the sign-in too: apart from what the person has of the same vendor elsewhere on this computer.</summary>
     public static string HomeOf(string kept, OnlineAgent agent) => Path.Combine(kept, "homes", agent.Id);
@@ -63,7 +71,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
     /// <param name="key">The model server's key, which <see cref="KeyFile"/> holds: any page open in a browser on this computer could use a server without one.</param>
     /// <param name="path">The search path this process has.</param>
     /// <param name="program">Where the program of the agent that answers was found.</param>
-    /// <param name="account">The key of the person's account with an agent that has no program.</param>
+    /// <param name="account">The key of the person's account with an agent that has no program, or of the other computer.</param>
     public static StackPlan For(string folder, string kept, string self, IReadOnlyDictionary<string, string> settings, Selection models, string key, string path, string? program = null, string? account = null)
     {
         string At(params string[] parts) => Path.Combine([folder, .. parts]);
@@ -98,7 +106,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
         if (models.Agent is { HomeVariables.Count: > 0 } agent)
             environment["Harness__Outside__Home"] = HomeOf(kept, agent);
         // One setting says where the model server is, to it and to the harness.
-        environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
+        environment["Llm__Endpoint"] = Here(environment);
+        if (models.Remote is { } remote)
+            (environment["Llm__Endpoint"], environment["Llm__LlamaCpp__ApiKey"]) = (remote.Address, account ?? "");
         IReadOnlyList<StackProgram> files = [];
         if (models.HasFinding)
         {
@@ -122,7 +132,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
 
         return new StackPlan(
             [
-                .. models.Agent is null ? [new StackProgram(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags)] : Array.Empty<StackProgram>(),
+                .. models.Local ? [new StackProgram(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags)] : Array.Empty<StackProgram>(),
                 new(HarnessName, At("harness", "tks-assistant.exe")),
                 new(FrontName, At("front", "tks-assistant-front.exe")),
                 new(VoiceName, At("voice", "tks-voice.exe")),

@@ -1,5 +1,6 @@
 import { Button, OptionList, SettingsRow, SettingsSection } from "@thekrystalship/krystal";
 import { Got, SpeechModels, lower, size } from "./Models.jsx";
+import { Reach } from "./Reach.jsx";
 
 /** @typedef {import("./Settings.jsx").Store} Store */
 /** @typedef {import("./appSettings.js").Models} Models */
@@ -33,15 +34,24 @@ function Downloading({ app, models }) {
 /** @param {{ app: Store, models: Models }} props */
 function Choosing({ app, models }) {
   const { card, folder, free, needed, list } = models;
-  const blocked = !card || !!card.problem;
+  const unfit = !card || !!card.problem;
+  const { remote } = models;
+  const found = remote.state !== "absent" && !remote.asking && !remote.addressProblem && !remote.keyProblem && !remote.modelProblem;
+  const blocked = remote.chosen ? !found : unfit;
   const full = free !== null && free < needed;
   return (
     <>
       <div className="first__body">
-        <SettingsSection icon="cpu" title={card ? `Model for ${card.name}, ${card.gigabytes} GB` : "Model"}>
-          {blocked && <SettingsRow icon="alert-triangle" tone="danger" title={card ? card.problem : "An NVIDIA card is needed"} sub={card ? card.name : "No graphics card was found"} />}
-          <OptionList label="Model" value={blocked ? undefined : list.find((m) => m.state === "used")?.id} onChange={(id) => app.ask("model", { id })}
-            options={list.map((m) => ({ value: m.id, label: m.name, detail: m.unfit || (m.recommended ? "Recommended" : undefined), aside: size(m.bytes), disabled: blocked || !!m.unfit }))} />
+        <SettingsSection icon="cpu" title={unfit ? "Model" : `Model for ${card.name}, ${card.gigabytes} GB`}>
+          {unfit && <SettingsRow icon="cpu" title={card ? card.problem : "No NVIDIA card was found"} sub="The model has to run on another computer" />}
+          {!unfit && (
+            <OptionList label="Model" value={remote.chosen ? "remote" : list.find((m) => m.state === "used")?.id} onChange={(id) => app.ask("model", { id })}
+              options={[
+                ...list.map((m) => ({ value: m.id, label: m.name, detail: m.unfit || (m.recommended ? "Recommended" : undefined), aside: size(m.bytes), disabled: !!m.unfit })),
+                { value: "remote", label: "On another computer", detail: "With its address and key" },
+              ]} />
+          )}
+          {remote.chosen && <Reach app={app} remote={remote} />}
         </SettingsSection>
         <SpeechModels app={app} models={models} />
         <SettingsSection icon="hard-drive" title="Where to keep them">

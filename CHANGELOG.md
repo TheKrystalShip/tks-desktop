@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.0
+
+- **A model on another computer can answer:** *Another computer* under *Who answers* takes the address and the key of a llama.cpp server and finds the rest by itself: which model it has, whether it sees the screen, and how much a conversation may hold. What does not fit is said in the row that has to change.
+- **A computer without an NVIDIA card can run the app.** The first start asks for the other computer and gets the speech models alone; what hears runs on the processor, with Whisper base recommended.
+- **When that computer goes away,** the settings and the card beside the bubble say so. It is asked again by itself.
+
 ## 0.38.1
 
 - **On Linux a click on a file or a folder says that it only selected it,** in file managers and in the dialogs to open or save, as on Windows. A click that did open something is no longer said to have selected it, on either.

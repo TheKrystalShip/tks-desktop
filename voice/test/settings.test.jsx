@@ -20,6 +20,7 @@ const MODELS = {
     id: "claude-code", name: "Claude Code", goes: "Anthropic", bytes: 2.54e8, state: "absent", got: 0, failed: null, standing: null, options: [], disk: 0, problem: null, installed: true,
     look: { colour: [215, 119, 87], ink: [255, 244, 236], rows: ["##.#", "####"], width: 2, height: 3 },
   }],
+  remote: { address: "", host: "", keyed: false, state: "absent", model: null, models: [], asking: false, plain: false, addressProblem: null, keyProblem: null, modelProblem: null, away: false, failed: null, chosen: false },
   download: { parts: [], running: false, problem: null },
   finding: [model("gemma2", "EmbeddingGemma 2", "used", { bytes: 3.1e8, recommended: true }), model("qwen", "Qwen3 Embedding", "absent", { bytes: 6.4e8 })],
 };
@@ -349,10 +350,68 @@ it("asks on the first start for one choice, and then shows the wait", async () =
   expect(asked.slice(-3)).toEqual([{ kind: "pause" }, { kind: "resume" }, { kind: "resume" }]);
 });
 
-it("says on the first start why this computer will not do", async () => {
-  await shown(withModels({ first: true, needed: 8.8e9, card: { name: "Radeon", gigabytes: 16, problem: "An NVIDIA card is needed" } }));
+const remote = (more) => ({ ...MODELS.remote, ...more });
+const REACHED = { address: "http://model.test:8080", host: "model.test", keyed: true, plain: true, state: "here", model: "gemma", models: [{ id: "gemma", loaded: true }] };
+const field = (label) => screen.getByLabelText(label);
+const type = (label, value) => { fireEvent.change(field(label), { target: { value } }); fireEvent.blur(field(label)); };
+
+it("asks where the model is on a computer that has no card for one, and waits until it was found", async () => {
+  const first = { first: true, needed: 1.8e8, card: { name: "Radeon", gigabytes: 16, problem: "An NVIDIA card is needed" }, remote: remote({ chosen: true }) };
+  await shown(withModels(first));
   screen.getByText("An NVIDIA card is needed");
   expect(button("Download").disabled).toBe(true);
+  type("Address", "model.test:8080");
+  expect(asked.at(-1)).toEqual({ kind: "address", value: "model.test:8080" });
+  await tell(withModels({ ...first, remote: remote({ ...REACHED, chosen: true, asking: true }) }));
+  expect(button("Download").disabled).toBe(true);
+  await tell(withModels({ ...first, remote: remote({ ...REACHED, chosen: true, state: "used" }) }));
+  fireEvent.click(button("Download"));
+  expect(asked.at(-1)).toEqual({ kind: "download" });
+});
+
+it("offers another computer on the first start with a card too", async () => {
+  await shown(withModels({ first: true, needed: 8.8e9 }));
+  fireEvent.click(screen.getByRole("radio", { name: /On another computer/ }));
+  expect(asked.at(-1)).toEqual({ kind: "model", id: "remote" });
+});
+
+it("tries the address and the key of another computer as they are typed, and has it answer with one press", async () => {
+  await shown();
+  tab("Model");
+  fireEvent.click(button("Set up Another computer"));
+  expect(button("Use Another computer").disabled).toBe(true);
+  type("Address", "model.test:8080");
+  await tell(withModels({ remote: remote({ ...REACHED, keyed: false, state: "absent", model: null, models: [], keyProblem: "It asks for a key" }) }));
+  screen.getByText("It asks for a key");
+  type("Key", "secret");
+  expect(asked.slice(-2)).toEqual([{ kind: "address", value: "model.test:8080" }, { kind: "key", value: "secret" }]);
+  await tell(withModels({ remote: remote(REACHED) }));
+  screen.getByText("Not encrypted");
+  expect(field("Key").value).not.toBe("");
+  expect(field("Key").value).not.toBe("secret");
+  fireEvent.blur(field("Key"));
+  fireEvent.click(button("Use Another computer"));
+  expect(asked.at(-1)).toEqual({ kind: "answers", id: "remote" });
+  expect(asked.filter((m) => m.kind === "key")).toHaveLength(1);
+});
+
+it("says that the other computer is away, and lets another of its models answer", async () => {
+  const used = { ...REACHED, state: "used", chosen: true, models: [{ id: "gemma", loaded: true }, { id: "large", loaded: false }] };
+  await shown(withModels({ list: [model("a", "Alpha", "here")], remote: remote({ ...used, away: true }) }));
+  tab("Model");
+  screen.getByText("model.test cannot be reached");
+  await tell(withModels({ list: [model("a", "Alpha", "here")], remote: remote(used) }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Model of the other computer" }), { target: { value: "large" } });
+  expect(asked.at(-1)).toEqual({ kind: "remoteModel", id: "large" });
+  fireEvent.click(button("Use This computer"));
+  expect(asked.at(-1)).toEqual({ kind: "local" });
+});
+
+it("says of a computer without a card that no model answers there", async () => {
+  await shown(withModels({ card: null, remote: remote({ ...REACHED, state: "used", chosen: true }) }));
+  tab("Model");
+  screen.getByText("Needs an NVIDIA card");
+  expect(button("Use This computer").disabled).toBe(true);
 });
 
 const shownFiles = async (files, models = MODELS) => {
