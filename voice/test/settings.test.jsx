@@ -21,10 +21,15 @@ const MODELS = {
     look: { colour: [215, 119, 87], ink: [255, 244, 236], rows: ["##.#", "####"], width: 2, height: 3 },
   }],
   download: { parts: [], running: false, problem: null },
+  finding: [model("gemma2", "EmbeddingGemma 2", "used", { bytes: 3.1e8, recommended: true }), model("qwen", "Qwen3 Embedding", "absent", { bytes: 6.4e8 })],
+};
+const INDEX = { state: "done", files: 1901, done: 0, minutes: 0, byName: 239, unread: [], download: 0, got: 0, stops: false, problem: null, match: 72, matchAtFirst: 72 };
+const FILES = {
+  folders: [{ id: "dir-1", name: "Documents", path: "C:\\Users\\M\\Documents", files: 1648, online: 96, problem: null }], near: ["Downloads", "Pictures"], index: INDEX,
 };
 const TOLD = {
   kind: "settings", version: "1.2.3", model: "gemma", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1,
-  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS,
+  startsWithWindows: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS, files: { folders: [], near: ["Documents", "Downloads"], index: null },
 };
 let asked;
 let tell;
@@ -348,4 +353,81 @@ it("says on the first start why this computer will not do", async () => {
   await shown(withModels({ first: true, needed: 8.8e9, card: { name: "Radeon", gigabytes: 16, problem: "An NVIDIA card is needed" } }));
   screen.getByText("An NVIDIA card is needed");
   expect(button("Download").disabled).toBe(true);
+});
+
+const shownFiles = async (files, models = MODELS) => {
+  await shown({ ...TOLD, models, files });
+  tab("Files");
+};
+const waiting = (more) => ({ ...FILES, index: { ...INDEX, state: "waiting", files: 1904, minutes: 4, ...more } });
+
+it("adds a folder by its name or one the person picks, and asks before one is taken away", async () => {
+  await shownFiles(TOLD.files);
+  screen.getByText("No folders yet");
+  fireEvent.click(screen.getByRole("button", { name: "Add a folder" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Documents" }));
+  expect(asked).toContainEqual({ kind: "addFolder", id: "Documents" });
+
+  await tell({ ...TOLD, files: FILES });
+  screen.getByText("C:\\Users\\M\\Documents, 96 more only in the cloud");
+  fireEvent.click(screen.getByRole("button", { name: "Remove Documents" }));
+  await screen.findByText(/forgets 1,648 files/);
+  expect(asked.some((m) => m.kind === "removeFolder")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(asked).toContainEqual({ kind: "removeFolder", id: "dir-1" }));
+});
+
+it("says how long indexing takes and what it costs, and then how far it is", async () => {
+  await shownFiles(waiting({ download: 310, stops: true }));
+  screen.getByText("About 4 min, 310 MB to download first. The assistant is off meanwhile");
+  fireEvent.click(screen.getByRole("button", { name: "Start indexing" }));
+  expect(asked).toContainEqual({ kind: "index" });
+
+  await tell({ ...TOLD, files: { ...FILES, index: { ...INDEX, state: "running", files: 1904, done: 1210, minutes: 2 } } });
+  screen.getByText(/1,210 of 1,904 files, about 2 min left/);
+  expect(screen.getByRole("button", { name: "Change: Model" }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+  expect(asked).toContainEqual({ kind: "stopIndexing" });
+
+  await tell({ ...TOLD, files: waiting({ problem: "Not enough graphics memory" }) });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(asked.filter((m) => m.kind === "index")).toHaveLength(2);
+
+  await tell({ ...TOLD, files: { ...FILES, index: { ...INDEX, unread: [{ name: "budget.xlsx", why: "Needs a password" }] } } });
+  screen.getByText("239 more by name only");
+  fireEvent.click(screen.getByRole("button", { name: "1 file could not be read" }));
+  screen.getByText("Needs a password");
+});
+
+it("offers other models for finding files, and asks first where there is an index that goes with it", async () => {
+  await shownFiles(waiting({}));
+  const choose = async (name) => {
+    fireEvent.click(screen.getByRole("button", { name: "Change: Model" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  await choose("Qwen3 Embedding, 640 MB");
+  expect(asked).toContainEqual({ kind: "finding", id: "qwen" });
+
+  await tell({ ...TOLD, files: FILES });
+  asked = [];
+  await choose("Use a file");
+  await screen.findByText(/1,901 files will have to be indexed again/);
+  expect(asked).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  await waitFor(() => expect(asked).toContainEqual({ kind: "ownFinding" }));
+});
+
+it("sets how near a file has to come, and brings the first value back", async () => {
+  await shownFiles({ ...FILES, index: { ...INDEX, match: 60 } });
+  expect(screen.getByRole("slider", { name: "Use files that match at least" }).getAttribute("aria-valuenow")).toBe("60");
+  fireEvent.click(screen.getByRole("button", { name: "72% again" }));
+  expect(asked).toContainEqual({ kind: "filesMatch", number: 72 });
+});
+
+it("says of another company's agent that pieces of the files go to it, once there are folders", async () => {
+  await shown();
+  tab("Model");
+  screen.getByText(/Your words and screenshots go to Anthropic/);
+  await tell({ ...TOLD, files: FILES });
+  screen.getByText(/Your words, screenshots and pieces of your files go to Anthropic/);
 });

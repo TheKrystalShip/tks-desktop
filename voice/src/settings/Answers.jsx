@@ -196,14 +196,14 @@ function Option({ app, agent, option, changing }) {
 }
 
 /** @returns {Provider} */
-const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing) => {
+const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing, /** @type {boolean} */ files) => {
   const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed, page = true } = agent;
   const model = options.find((o) => o.category === "model");
   const answers = model?.choices?.find((c) => c.id === model.value)?.name;
   const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
   const ready = state === "used" || state === "here" || state === "loading";
   return {
-    id, name, mark: <Mark look={look} />, goes: `Your words and screenshots go to ${goes}`, state, bytes, got,
+    id, name, mark: <Mark look={look} />, goes: `Your words${files ? ", screenshots and pieces of your files" : " and screenshots"} go to ${goes}`, state, bytes, got,
     trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing, answers) : null),
     signIn: standing?.state === "signed-out",
     get: problem && page ? (installed ? "Update" : "Install") : undefined, broken: !!problem,
@@ -235,12 +235,12 @@ const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /**
 /**
  * Who answers: this computer and every agent that may take its place, each an entry of the same kind with what it reports under it.
  * The one in use, or on its way to be, stands open until the person opens another.
- * @param {{ app: Store, models: Models }} props
+ * @param {{ app: Store, models: Models, files?: boolean }} props `files`: the assistant searches folders of the person's, and pieces of what is in them go where the words go
  */
-export function Answers({ app, models }) {
+export function Answers({ app, models, files = false }) {
   const think = useStore(choices, (s) => s.think);
   const changing = [...models.list, ...models.online].some((m) => m.state === "loading");
-  const providers = [thisComputer(app, models, think, changing), ...models.online.map((a) => agentOf(app, a, changing))];
+  const providers = [thisComputer(app, models, think, changing), ...models.online.map((a) => agentOf(app, a, changing, files))];
   const inUse = (providers.find((p) => p.state === "loading") || providers.find((p) => p.state === "used"))?.name;
   const [opened, setOpened] = React.useState(/** @type {string | null | undefined} */ (undefined));
   React.useEffect(() => { if (inUse) setOpened(undefined); }, [inUse]);

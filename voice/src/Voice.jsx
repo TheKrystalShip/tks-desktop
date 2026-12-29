@@ -247,6 +247,7 @@ export function Voice({ client, app }) {
 
   React.useEffect(() => app.listen((message) => {
     if (message.kind === "hush") { hush(); stopped(); }
+    if (message.kind === "busy") exchange.busy(message.words ? { words: message.words, acts: message.acts || [] } : null);
     if (message.kind === "cannot") {
       exchange.cannot(message.words ? { words: message.words, acts: message.acts } : null);
       if (message.words) sayRef.current(message.words);

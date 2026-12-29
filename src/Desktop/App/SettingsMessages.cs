@@ -22,9 +22,10 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Speech">What the speech daemon runs with.</param>
 /// <param name="Restarting">The assistant's programs are starting again.</param>
 /// <param name="Models">The models, and what can be got of them.</param>
+/// <param name="Files">The folders the assistant searches, and how their index stands.</param>
 public sealed record ToSettings(
     string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, bool StartsWithWindows, bool? Terminals,
-    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models)
+    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files)
 {
     [JsonPropertyOrder(-1)]
     public string Kind => "settings";
@@ -42,9 +43,10 @@ public sealed record ToSettings(
 /// <param name="Turn">What tells that the person has finished.</param>
 /// <param name="Online">Who may answer in place of the language model.</param>
 /// <param name="Download">How the downloads stand.</param>
+/// <param name="Finding">What finds the person's files.</param>
 public sealed record ModelsTold(
     bool First, CardTold? Card, string Folder, long? Free, long Needed, string Model, IReadOnlyList<ModelTold> List, IReadOnlyList<ModelTold> Hearing, IReadOnlyList<ModelTold> Turn,
-    IReadOnlyList<OnlineTold> Online, DownloadStanding Download)
+    IReadOnlyList<OnlineTold> Online, DownloadStanding Download, IReadOnlyList<ModelTold> Finding)
 {
     public const string Used = "used", Here = "here", Absent = "absent", Getting = "getting", Loading = "loading", Signing = "signing", Missing = "missing";
 
@@ -100,7 +102,8 @@ public sealed record ModelsTold(
             With(Catalog.Hearing.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Hearing, Other(s => s.Hearing), null)), chosen.Hearing, Other(s => s.Hearing)),
             [.. With(Catalog.Turn.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Turn, Other(s => s.Turn), null)), chosen.Turn, Other(s => s.Turn)),
                 Told(Selection.None, "None, the pause alone", 0, here: true, recommended: false, chosen.Turn, Other(s => s.Turn), null)],
-            [.. Catalog.Online.Select(Agent)], download);
+            [.. Catalog.Online.Select(Agent)], download,
+            With(Catalog.Finding.Select((m, i) => Told(m.Id, m.Name, m.File.Bytes, chosen.Has(m.File), i == 0, chosen.Finding, null, null)), chosen.Finding, null));
     }
 
     private static string? Unfit(ModelSet model, GraphicsCard? card, long memory) =>

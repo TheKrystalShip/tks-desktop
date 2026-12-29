@@ -16,14 +16,23 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Turn">The same.</param>
 /// <param name="Online">The same.</param>
 /// <param name="Agents">What is kept of each agent that answered, by its id.</param>
+/// <param name="IndexSpeed">The passages a second this card indexed the last time; null before the first with its model.</param>
+/// <param name="Finding">What of <see cref="Selection"/> the person chose; null where they did not.</param>
+/// <param name="Match">What they set of <see cref="Selection.Match"/>, by the model.</param>
 public sealed record Remembered(
     IReadOnlyList<byte>? Accent = null, int Monitor = 1, bool? SpeechMemory = null, int? SpeechThreads = null, int? SpeechRate = null,
-    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null, string? Online = null, IReadOnlyDictionary<string, AgentKept>? Agents = null)
+    string? Folder = null, string? Model = null, string? Hearing = null, string? Turn = null, string? Online = null, IReadOnlyDictionary<string, AgentKept>? Agents = null,
+    double? IndexSpeed = null, string? Finding = null, IReadOnlyDictionary<string, double>? Match = null)
 {
     /// <summary>What is kept of an agent, which is nothing before it answered.</summary>
     public AgentKept Agent(string id) => Agents?.GetValueOrDefault(id) ?? new AgentKept();
 
     public Remembered With(string id, AgentKept agent) => this with { Agents = new Dictionary<string, AgentKept>(Agents ?? new Dictionary<string, AgentKept>()) { [id] = agent } };
+
+    /// <summary>How near a passage has to come with a model.</summary>
+    public double MatchOf(string finding) => Match?.TryGetValue(finding, out var set) == true ? set : Selection.MatchAtFirst;
+
+    public Remembered WithMatch(string finding, double match) => this with { Match = new Dictionary<string, double>(Match ?? new Dictionary<string, double>()) { [finding] = match } };
 
     /// <summary>What was kept, or nothing when there is no file or it does not read.</summary>
     public static Remembered Read(string file)

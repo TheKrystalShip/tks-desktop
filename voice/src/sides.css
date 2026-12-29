@@ -149,8 +149,10 @@ body {
 }
 
 /* ---- it cannot answer: why, and what there is to do about it ---- */
-.exchange__failed { display: flex; align-items: flex-start; gap: 9px; }
+.exchange__failed,
+.exchange__busy { display: flex; align-items: flex-start; gap: 9px; }
 .exchange__failed > svg { flex: none; margin-top: 3px; color: var(--danger-fg); }
+.exchange__busy { align-items: center; }
 
 /* Of what is written while nobody hears it the end shows, which is the newest. */
 .side--written .side__words { display: flex; flex-direction: column; justify-content: flex-end; max-height: 80px; }

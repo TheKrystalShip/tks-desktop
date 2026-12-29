@@ -52,7 +52,7 @@ internal sealed class Stack : IDisposable
         lock (_gate)
         {
             _environment = plan.Environment;
-            wanted = [.. plan.Programs.Where(p => (names.Length == 0 || names.Contains(p.Name)) && !_kept.ContainsKey(p.Name))];
+            wanted = [.. plan.Programs.Where(p => (names.Length == 0 ? !p.OnlyNamed : names.Contains(p.Name)) && !_kept.ContainsKey(p.Name))];
             if (wanted.FirstOrDefault(p => !File.Exists(p.File)) is { } missing)
                 throw new FileNotFoundException($"{missing.File} is missing, so the {missing.Name} cannot start.", missing.File);
             foreach (var program in wanted)
@@ -121,7 +121,7 @@ internal sealed class Stack : IDisposable
             WorkingDirectory = Path.GetDirectoryName(program.File)!,
             CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
         };
-        foreach (var (key, value) in _environment)
+        foreach (var (key, value) in _environment.Where(v => program.Without is null || !v.Key.StartsWith(program.Without, StringComparison.Ordinal)).Concat(program.Own))
             start.Environment[key] = value;
 
         var log = Path.Combine(_logs, program.Name + ".log");

@@ -1,7 +1,19 @@
+using System.Globalization;
+
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>A program the app runs: its file, what it is started with, and the name its log goes by.</summary>
-public sealed record StackProgram(string Name, string File, string Arguments = "");
+public sealed record StackProgram(string Name, string File, string Arguments = "")
+{
+    /// <summary>What of the shared environment it is not given: every variable that begins so. Null for nothing.</summary>
+    public string? Without { get; init; }
+
+    /// <summary>Variables of its own.</summary>
+    public IReadOnlyDictionary<string, string> Own { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>It runs only when it is named, and not with the others.</summary>
+    public bool OnlyNamed { get; init; }
+}
 
 /// <summary>Everything the app starts, which is no model server while another company's agent answers, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
 public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDictionary<string, string> Environment)
@@ -11,6 +23,15 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
 
     /// <summary>The programs' names.</summary>
     public const string ModelServerName = "model-server", HarnessName = "harness", FrontName = "front", VoiceName = "voice";
+
+    /// <summary>The two that hold the model a person's files are found with: on the processor for as long as the app runs, and on the card while everything is indexed.</summary>
+    public const string FilesName = "files", FilesCardName = "files-card";
+
+    // Both answer there, one after the other, so the harness need not know which it is.
+    private const int FilesPort = 8084;
+
+    /// <summary>Where the harness answers to this computer.</summary>
+    public const string HarnessAddress = "http://127.0.0.1:8082";
 
     private const string PortVariable = "LLAMA_ARG_PORT";
 
@@ -65,6 +86,10 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Harness__Tools__Defaults__todowrite"] = "false",
             // A line that was saved changes what the next request begins with: it is read before the person speaks again.
             ["Llm__Scheduler__WarmConversations"] = "true",
+            // The folders given to it are the person's own (App/PersonFolders.cs).
+            ["Harness__PersonFiles"] = "true",
+            ["Harness__PersonFilesAtOnce"] = FilesTold.AtOnce(models.FindingBytes).ToString(CultureInfo.InvariantCulture),
+            ["Harness__KnowledgeMatchFloor"] = models.Match.ToString(CultureInfo.InvariantCulture),
             ["Front__PageDirectory"] = At("voice-page"),
             ["Front__Agents__desktop__Origin"] = Front,
         };
@@ -72,12 +97,34 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             environment["Harness__Outside__Home"] = HomeOf(kept, agent);
         // One setting says where the model server is, to it and to the harness.
         environment["Llm__Endpoint"] = "http://127.0.0.1:" + environment[PortVariable];
+        IReadOnlyList<StackProgram> files = [];
+        if (models.HasFinding)
+        {
+            // The harness knows a model by the name of its file, and one it does not know by the width of its vectors.
+            var name = Path.GetFileNameWithoutExtension(models.FindingFile);
+            environment["Llm__Embedding__Endpoint"] = $"http://127.0.0.1:{FilesPort}";
+            environment["Llm__Embedding__Model"] = name;
+            environment["Llm__Embedding__Width"] = (Gguf.Embeds(models.FindingFile) ?? 0).ToString(CultureInfo.InvariantCulture);
+            environment["Llm__Embedding__ApiKey"] = key;
+            environment["Llm__Embedding__TimeoutSeconds"] = "60";
+            // A step holds the longest passage there is whole.
+            var flags = $"--embeddings --host 127.0.0.1 --port {FilesPort} --alias \"{name}\" -m \"{models.FindingFile}\" --api-key-file \"{KeyFile(kept)}\" -c 8192 -b 8192 -ub 8192 --no-ui";
+            var threads = Math.Clamp(System.Environment.ProcessorCount / 2, 1, 8);
+            var server = Path.Combine(engine, "llama-server.exe");
+            files =
+            [
+                new(FilesName, server, $"{flags} -ngl 0 --device none -t {threads}") { Without = "LLAMA_ARG_", Own = new Dictionary<string, string> { ["CUDA_VISIBLE_DEVICES"] = "-1" } },
+                new(FilesCardName, server, $"{flags} -ngl 999") { Without = "LLAMA_ARG_", OnlyNamed = true },
+            ];
+        }
+
         return new StackPlan(
             [
                 .. models.Agent is null ? [new StackProgram(ModelServerName, Path.Combine(engine, "llama-server.exe"), ModelFlags)] : Array.Empty<StackProgram>(),
                 new(HarnessName, At("harness", "tks-assistant.exe")),
                 new(FrontName, At("front", "tks-assistant-front.exe")),
                 new(VoiceName, At("voice", "tks-voice.exe")),
+                .. files,
             ],
             environment);
     }

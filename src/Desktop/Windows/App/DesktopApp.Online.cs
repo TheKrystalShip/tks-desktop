@@ -206,6 +206,9 @@ internal sealed partial class DesktopApp
             case PageAct.Local:
                 AnswerHere();
                 break;
+            case PageAct.StopIndexing:
+                _ = AskHarnessAsync(HttpMethod.Delete, "/knowledge/index");
+                break;
             case PageAct.Models:
                 OpenSettings("model");
                 break;

@@ -58,7 +58,8 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
 
   const you = muted || !shown ? "" : now.you;
   const { cannot } = now;
-  const showsCard = !cannot && shown && open && !!now.asked && (now.working || !!now.answer);
+  const busy = shown && open && !cannot ? now.busy : null;
+  const showsCard = !cannot && !busy && shown && open && !!now.asked && (now.working || !!now.answer);
   const end = shown && !cannot ? now.end : null;
   const says = shown && !cannot && !end && now.say;
   const step = shown && !end && !says && now.working ? now.step : null;
@@ -73,8 +74,16 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
     const watch = new ResizeObserver(tell);
     [left, right, card].forEach((r) => r.current && watch.observe(r.current));
     return () => watch.disconnect();
-  }, [app, you, end, says, step, parts, showsCard, cannot, now.answer, theme, showsVoice, showsStop]);
+  }, [app, you, end, says, step, parts, showsCard, cannot, busy, now.answer, theme, showsVoice, showsStop]);
 
+  const acts = (/** @type {{ id: string, label: string }[]} */ list) => (
+    <footer className="exchange__foot exchange__acts">
+      {list.map((a, i) => (
+        <Button key={a.id} variant={i === 0 && list.length > 1 ? "primary" : "secondary"} size="sm" icon={{ signIn: "log-in", install: "external-link", models: "box", stopIndexing: "square" }[a.id]}
+          onClick={() => app.tell({ kind: "act", text: a.id })}>{a.label}</Button>
+      ))}
+    </footer>
+  );
   const copy = () => { app.tell({ kind: "copy", text: now.answer }); setCopied(true); };
 
   return (
@@ -113,12 +122,13 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
         <section ref={card} className="exchange" aria-label="The assistant cannot answer">
           {now.asked && <p className="exchange__asked">{now.asked}</p>}
           <div className="exchange__answer exchange__failed"><Icon name="circle-alert" size={14} />{cannot.words}</div>
-          <footer className="exchange__foot exchange__acts">
-            {cannot.acts.map((a, i) => (
-              <Button key={a.id} variant={i === 0 && cannot.acts.length > 1 ? "primary" : "secondary"} size="sm" icon={{ signIn: "log-in", install: "external-link", models: "box" }[a.id]}
-                onClick={() => app.tell({ kind: "act", text: a.id })}>{a.label}</Button>
-            ))}
-          </footer>
+          {acts(cannot.acts)}
+        </section>
+      )}
+      {busy && (
+        <section ref={card} className="exchange" aria-label="What the assistant is busy with">
+          <div className="exchange__answer exchange__busy"><Spinner size={14} />{busy.words}</div>
+          {acts(busy.acts)}
         </section>
       )}
       {showsCard && (

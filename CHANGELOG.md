@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.0
+
+- **The assistant finds the person's files, by what is in them.** Folders are given to it in the settings, under *Files*. What fits a message stands beside it with the file's path, so "When does my car insurance end?" is answered from a PDF called `scan_0043`. PDFs, Office documents and text are read; photos and scans are found by name; what is only in OneDrive is not touched.
+- **Indexing begins when the person says so** (*Start indexing*), with how long it takes. It uses the graphics card, and Gemma and the voice make room meanwhile; with another company's agent the assistant goes on. A few new files are indexed by themselves on the processor, where every search runs.
+- **The model that finds files can be chosen:** EmbeddingGemma 2, Qwen3 Embedding, BGE-M3 or one of the person's own. How well a file has to match is a setting too.
+- **The memory is searched by meaning** once such a model is there.
+- **The settings window opens wider,** for the page.
+- It takes a harness from 25.8.0.
+
 ## 0.33.0
 
 - **What worked is remembered.** After a request that took three actions or more, whoever answered is asked in the background for the shortest way, which becomes a line of the person's memory: what it is for and the steps, never a position on the screen or a text that was typed. The next time the model goes that way. The lines are on the settings' memory page. It takes a harness from 25.7.1.

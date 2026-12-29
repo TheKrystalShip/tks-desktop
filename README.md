@@ -74,8 +74,18 @@ picked. A step of a task is a request, and an account that never bought credits 
 
 They keep themselves up to date. A newer one is used as it is, though it has not been tried here.
 
-What is said and the pictures of the screen go to that company; the sound of the voice stays on the computer. They have this app's tools and none of their own. When one cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics
+What is said, the pictures of the screen and the pieces of the person's files that fit what they ask go to that company; the sound of the voice stays on the computer. They have this app's tools and none of their own. When one cannot answer it says why, and a card under the bubble has what can be done about it. The model of the computer is ended meanwhile and gives the graphics
 card its memory back.
+
+### The person's files
+
+The person gives the assistant folders to search, in the settings under *Files*: Documents, Downloads, the desktop, Pictures, or any other. It then finds a file by what is in it, whatever it is called. What fits a message stands beside it with the file's path, and the assistant asks for more by itself (`recall`).
+
+- **Read:** text, Markdown, code, PDFs with text, Word, Excel, PowerPoint and OpenDocument. Photos, videos and paper that was scanned as a picture are found by their names. A file that is only in OneDrive or its like is not touched.
+- **Names and words are read as a folder is added,** and again when something in it changes. **Finding by meaning needs an index,** which *Start indexing* makes on the graphics card: the page says how long it takes. The language model and the voice make room meanwhile, unless another company's agent answers. A few new files are indexed by themselves, on the
+  processor, and every search runs there too, for about 1 GB of memory.
+- **The model that finds them** is the person's to choose: EmbeddingGemma 2 (310 MB, recommended), Qwen3 Embedding 0.6B or 4B, BGE-M3, or an embedding model of their own as a GGUF file. Each has an index of its own, so another one means indexing again.
+- **How well a file has to match** to stand beside a message is set there as well. Each model has a measure of its own; the 72% it begins with was measured with EmbeddingGemma 2.
 
 ### Where things are
 
@@ -106,6 +116,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **Windows tells it when a window opens, closes, comes to the front or changes its title, and when a menu does.** What it waits for goes on then, and what is open is asked of Windows
   anew each time. Windows has no word for a program that has finished drawing, so the picture is still looked at until it rests.
 - **An address that is open in a tab is shown there** and not opened a second time, in Firefox, Edge and Chrome on Windows: the agent searches the browser's open tabs for it from the address bar.
+- **What fits a message out of the person's folders stands beside it,** each passage under its file's whole path, which `open_item` takes.
 - **What worked is remembered:** after a request of three actions or more the harness asks for the shortest way and saves it as a line of the person's memory, which they see and delete in the settings.
 - **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
 - **It asks what plays to pause, to go on or to skip**, through Windows and without the program's window (`media`), and answers with what the program says then. What plays stands beside

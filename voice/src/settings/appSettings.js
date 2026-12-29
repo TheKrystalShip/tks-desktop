@@ -3,7 +3,7 @@ import { createStore } from "@thekrystalship/krystal";
 // appSettings.js — what the app holds of its settings, and what the page may ask of it (`src/Desktop/App/SettingsMessages.cs` declares both on the app's
 // side). The app answers each with the whole of what holds now, so the page shows what is and never what was asked for.
 //
-//   app → page   { kind: "settings", version, model, monitors, monitor, startsWithWindows, terminals, programs, open, speech, restarting, models }
+//   app → page   { kind: "settings", version, model, monitors, monitor, startsWithWindows, terminals, programs, open, speech, restarting, models, files }
 //   page → app   { kind: "open" }                          the page is there
 //                { kind: "dark", on }                      the palette is a dark one: the title bar's
 //                { kind: "monitor", number }               the monitor the bubble stands on
@@ -23,6 +23,11 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "folder" }                        the first start: the person picks where the models stand
 //                { kind: "download" }                      the first start: gets what is missing
 //                { kind: "pause" | "resume" }              the downloads
+//                { kind: "addFolder", id? }                  a folder the assistant is to search, by the name in `files.near`; without it the person picks one
+//                { kind: "removeFolder", id }
+//                { kind: "index" | "stopIndexing" }          has everything indexed that waits, with the model got first where it is not there
+//                { kind: "finding", id } | { kind: "ownFinding" }   the model that finds files; what was indexed with another is indexed again
+//                { kind: "filesMatch", number }            how near a file has to come to be used unasked, in percent
 //                { kind: "openLogs" | "openMicrophone" | "restart" }
 
 /** @typedef {{ name: string, program: string }} Program */
@@ -93,7 +98,29 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {Model[]} hearing
  * @property {Model[]} turn
  * @property {OnlineAgent[]} online
+ * @property {Model[]} finding what finds the person's files
  * @property {{ parts: { id: string, name: string, bytes: number, got: number, done: boolean }[], running: boolean, problem: string | null }} download
+ */
+/**
+ * @typedef {object} Files the folders the assistant searches
+ * @property {{ id: string, name: string, path: string, files: number, online: number, problem: string | null }[]} folders `online`: files that are only in a cloud
+ * @property {string[]} near the names of the folders most people keep things in that are not among them
+ * @property {Index | null} index null while there is no folder
+ */
+/**
+ * @typedef {object} Index
+ * @property {"reading" | "waiting" | "getting" | "running" | "few" | "done"} state
+ * @property {number} files those the state is about
+ * @property {number} done how many of them are done
+ * @property {number} minutes how long it takes, or still does
+ * @property {number} byName files that are found by their names alone
+ * @property {{ name: string, why: string }[]} unread those of them whose text could not be read
+ * @property {number} download the megabytes to be got first
+ * @property {number} got
+ * @property {boolean} stops the assistant answers nobody meanwhile
+ * @property {string | null} problem why the last run ended before its end
+ * @property {number} match how near a file has to come to be used unasked, in percent
+ * @property {number} matchAtFirst what that is until the person sets it
  */
 /**
  * @typedef {object} AppSettings
@@ -108,6 +135,7 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {{ keepMemory: boolean, threads: number, rate: number }} speech what the speech daemon runs with
  * @property {boolean} restarting
  * @property {Models} models
+ * @property {Files} files
  */
 
 /** @param {ReturnType<typeof import("../appLink.js").appLink>} app */

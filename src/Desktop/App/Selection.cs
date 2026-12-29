@@ -9,6 +9,15 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Set">What was chosen of what that one lets be set, by its own ids; null for what it takes by itself.</param>
 public sealed record Selection(string Folder, string Model, string Hearing, string Turn, string? Online = null, IReadOnlyDictionary<string, string>? Set = null)
 {
+    /// <summary>What a person's files are found with: one of <see cref="Catalog.Finding"/> by its id, or the path of a file of the person's own.</summary>
+    public string Finding { get; init; } = Catalog.Finding[0].Id;
+
+    /// <summary>How near in meaning a passage has to come to a message to stand beside it, from 0 to 1. Each model has a measure of its own.</summary>
+    public double Match { get; init; } = MatchAtFirst;
+
+    /// <summary>What holds until the person sets it. It was measured with the model that is recommended: 13 of 16 requests get their file, and none of 30 messages about something else gets one.</summary>
+    public const double MatchAtFirst = 0.72;
+
     /// <summary>No model tells that the person has finished: their pause alone does.</summary>
     public const string None = "none";
 
@@ -21,9 +30,13 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>What was chosen, and what is recommended where nothing was.</summary>
     public static Selection Of(Remembered chosen, GraphicsCard? card, string folder) => new(
         chosen.Folder ?? folder, chosen.Model ?? (Catalog.For(card) ?? Catalog.Models[0]).Id, chosen.Hearing ?? Catalog.Hearing[0].Id, chosen.Turn ?? Catalog.Turn[0].Id,
-        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.Online is { } online ? chosen.Agent(online).Set : null);
+        Catalog.Online.FirstOrDefault(a => a.Id == chosen.Online)?.Id, chosen.Online is { } online ? chosen.Agent(online).Set : null)
+    {
+        Finding = chosen.Finding ?? Catalog.Finding[0].Id,
+        Match = chosen.MatchOf(chosen.Finding ?? Catalog.Finding[0].Id),
+    };
 
-    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online };
+    public Remembered In(Remembered remembered) => remembered with { Folder = Folder, Model = Model, Hearing = Hearing, Turn = Turn, Online = Online, Finding = Finding };
 
     public string At(RemoteFile file) => Path.Combine(Folder, file.Folder, file.Name);
 
@@ -46,6 +59,23 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         var release = Path.Combine(at, ReleaseFile);
         return !File.Exists(release) || File.ReadAllText(release).Trim() == unpacked.Release;
     }
+
+    /// <summary>Where the model stands that finds a person's files.</summary>
+    public string FindingFile => Find(Catalog.Finding, Finding) is { } known ? At(known.File) : Finding;
+
+    /// <summary>Its bytes, whether it is there or still to be got.</summary>
+    public long FindingBytes => Find(Catalog.Finding, Finding)?.File.Bytes ?? (new FileInfo(Finding) is { Exists: true } own ? own.Length : 0);
+
+    /// <summary>Whether it is there, with what runs it.</summary>
+    public bool HasFinding => HasEngine && (Find(Catalog.Finding, Finding) is { } known ? Has(known.File) : File.Exists(Finding));
+
+    /// <summary>Why a file the person picked cannot find their files; null when it can.</summary>
+    public static string? RefusedFinding(string model) => Gguf.Embeds(model) switch
+    {
+        null => "This is not a GGUF model",
+        0 => "This is no embedding model",
+        _ => null,
+    };
 
     /// <summary>What the app got for an agent takes of the disk; 0 while there is nothing.</summary>
     public long Size(OnlineAgent agent) =>
@@ -193,7 +223,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         var here = new Selection(folder, "", "", None);
         RemoteFile[] files =
         [
-            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Engine,
+            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Finding.Select(f => f.File), .. Catalog.Engine,
             .. Catalog.Online.SelectMany(a => a.Adapter?.Files ?? []),
         ];
         foreach (var file in files)

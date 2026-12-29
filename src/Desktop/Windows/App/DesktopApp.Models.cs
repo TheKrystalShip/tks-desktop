@@ -33,7 +33,7 @@ internal sealed partial class DesktopApp
     private static Remembered Standing(Remembered remembered)
     {
         static string? There(string? id) => id is not null && Path.IsPathRooted(id) && !File.Exists(id) ? null : id;
-        return remembered with { Model = There(remembered.Model), Hearing = There(remembered.Hearing), Turn = There(remembered.Turn) };
+        return remembered with { Model = There(remembered.Model), Hearing = There(remembered.Hearing), Turn = There(remembered.Turn), Finding = There(remembered.Finding) };
     }
 
     // ---- the first start ------------------------------------------------------------------------
@@ -268,7 +268,7 @@ internal sealed partial class DesktopApp
     // another company's agent answers, and is started before that one is given up, so that what was there is there again at once.
     private void Change(Selection next, string id, bool anew = false)
     {
-        if (_next is not null || (next == _selection && !anew) || _stack is not { } stack)
+        if (_next is not null || _indexing.Running || (next == _selection && !anew) || _stack is not { } stack)
             return;
         Log($"The models change: {next.Online ?? next.Model}, {next.Hearing}, {next.Turn}");
         (_next, _failed) = (next, null);

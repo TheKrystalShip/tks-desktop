@@ -22,10 +22,10 @@ export const Loading = () => <Button variant="secondary" size="sm" busy>Loading<
 const words = (/** @type {Model} */ m) => [m.name, m.recommended && "recommended", m.state === "absent" && size(m.bytes)].filter(Boolean).join(", ");
 
 /**
- * One of the two jobs a speech model does, and the menu that gives it to another.
- * @param {{ app: Store, models: Models, icon: string, title: string, list: Model[], kind: "hearing" | "turn", own: "ownHearing" | "ownTurn" }} props
+ * The job a model does beside the language model, and the menu that gives it to another. With `onChoose` the choice is told there first.
+ * @param {{ app: Store, models: Models, icon: string, title: string, list: Model[], kind: "hearing" | "turn" | "finding", own: "ownHearing" | "ownTurn" | "ownFinding", disabled?: boolean, onChoose?: (go: () => void) => void }} props
  */
-function Job({ app, models, icon, title, list, kind, own }) {
+export function Job({ app, models, icon, title, list, kind, own, disabled = false, onChoose = (go) => go() }) {
   const used = list.find((m) => m.state === "used") || list.find((m) => m.state === "loading");
   const coming = list.find((m) => m.state === "loading" || m.state === "getting");
   const failed = list.find((m) => m.failed);
@@ -40,10 +40,10 @@ function Job({ app, models, icon, title, list, kind, own }) {
       {stopped && <Button variant="secondary" size="sm" icon="rotate-cw" onClick={() => app.ask("resume")}>Try again</Button>}
       {coming?.state === "getting" && !models.first && <IconButton icon="x" size="sm" label={`Stop downloading ${coming.name}`} onClick={() => app.ask("stopGetting", { id: coming.id })} />}
       {(!coming || models.first) && (
-        <Menu label={title} placement="bottom-end" trigger={<Button variant="secondary" size="sm" aria-label={`Change: ${title}`}>Change</Button>}>
-          {list.map((m) => <MenuItem key={m.id} icon={m.state === "used" ? "check" : m.state === "absent" ? "download" : "box"} onSelect={() => app.ask(kind, { id: m.id })}>{words(m)}</MenuItem>)}
+        <Menu label={title} placement="bottom-end" trigger={<Button variant="secondary" size="sm" disabled={disabled} aria-label={`Change: ${title}`}>Change</Button>}>
+          {list.map((m) => <MenuItem key={m.id} icon={m.state === "used" ? "check" : m.state === "absent" ? "download" : "box"} onSelect={() => { if (m.state !== "used") onChoose(() => app.ask(kind, { id: m.id })); }}>{words(m)}</MenuItem>)}
           <MenuSeparator />
-          <MenuItem icon="folder-open" onSelect={() => app.ask(own)}>Use a file</MenuItem>
+          <MenuItem icon="folder-open" onSelect={() => onChoose(() => app.ask(own))}>Use a file</MenuItem>
         </Menu>
       )}
     </SettingsRow>

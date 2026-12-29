@@ -216,7 +216,7 @@ internal sealed partial class DesktopApp : IDisposable
             Say(ToPage.Press((x - _page.Area.X) / _page.Scale, (y - _page.Area.Y) / _page.Scale));
         else if (right)
             Menu();
-        else
+        else if (!_indexing.Running || _selection.Agent is not null)
             Mute(!_muted);
     }
 
@@ -369,8 +369,8 @@ internal sealed partial class DesktopApp : IDisposable
 
     private void Pose()
     {
-        var standing = VoiceStanding.Of(_standing, _muted);
-        _bubble.Pose(standing.Faded, standing.Mark, standing.Talking, standing.Avatar);
+        var standing = VoiceStanding.Of(_standing, _muted || Deaf);
+        _bubble.Pose(standing.Faded, standing.Mark && !Deaf, standing.Talking, standing.Avatar);
     }
 
     private void Mute(bool muted)
@@ -435,7 +435,7 @@ internal sealed partial class DesktopApp : IDisposable
     {
         if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
             return;
-        if (AskedOfModels(asked, window.Handle))
+        if (AskedOfModels(asked, window.Handle) || AskedOfFiles(asked, window.Handle))
         {
             TellSettings();
             return;
@@ -446,6 +446,7 @@ internal sealed partial class DesktopApp : IDisposable
             case "open":
                 _ = LookForAllAsync();
                 _ = ReadOutsideAsync();
+                _ = FollowFilesAsync();
                 break;
             case "dark":
                 window.Dark(asked.On);
@@ -527,7 +528,7 @@ internal sealed partial class DesktopApp : IDisposable
             typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             PersonChoices.StartsWithWindows, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
-            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models());
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files());
         window.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
 
@@ -589,7 +590,7 @@ internal sealed partial class DesktopApp : IDisposable
     // The page stays and finds the assistant again by itself, as after any end of the harness.
     private void Restart()
     {
-        if (_restarting || _stack is not { } stack)
+        if (_restarting || _indexing.Running || _stack is not { } stack)
             return;
         Log("The person starts the assistant again");
         _restarting = true;

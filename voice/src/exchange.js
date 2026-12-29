@@ -27,12 +27,13 @@ const ALONE_MS = 6000;
  * @property {boolean} working a turn runs
  * @property {{ kind: "stopped" | "failed", words: string } | null} end how a job ended that was not finished
  * @property {{ words: string, acts: { id: string, label: string }[] } | null} cannot why the assistant cannot answer, until something is done about it
+ * @property {{ words: string, acts: { id: string, label: string }[] } | null} busy what keeps the assistant from answering for a while, for whoever points at the bubble
  * @property {string} asked what the last exchange began with
  * @property {string} answer what it came to
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, busy: null, asked: "", answer: "" });
 
 /** The words of a text, as they are drawn. */
 const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
@@ -155,6 +156,8 @@ function createExchange() {
       if (why) never("you", "say", "end");
       set({ cannot: why, ...(why ? { working: false, step: null, you: "", say: "", end: null, answer: "" } : {}) });
     },
+    /** Something keeps the assistant from answering for a while; null once it is over. */
+    busy(what) { set({ busy: what }); },
     /** The person pulled the emergency stop. */
     stopped() {
       never("say");

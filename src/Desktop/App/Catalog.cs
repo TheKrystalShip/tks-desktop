@@ -134,6 +134,21 @@ public static class Catalog
     public static SpeechModel Voice { get; } = new("voice", "Voice", new("voice-models", "mesm-heart-v2g.onnx",
         Face + "mesmertech/mesm-tts/resolve/40a3b2aa25ac9f1eea64b7ecb1da39891590820e/onnx/heart/v2g.onnx", 2_320_277, "3194a5d447e4f34333f1764d3da4ffab546acee728d57539c887c5b6b4e8eb1a"));
 
+    /// <summary>
+    /// What a person's files are found with, by their meaning, the one to recommend first. The chosen one is got as the person indexes the first time.
+    /// </summary>
+    public static IReadOnlyList<SpeechModel> Finding { get; } =
+    [
+        new("embeddinggemma-2", "EmbeddingGemma 2", new("models", "embeddinggemma-2-Q8_0.gguf",
+            Face + "ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf", 309_855_456, "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135")),
+        new("qwen3-embedding-0.6b", "Qwen3 Embedding 0.6B", new("models", "Qwen3-Embedding-0.6B-Q8_0.gguf",
+            Face + "Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf", 639_150_592, "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439")),
+        new("bge-m3", "BGE-M3", new("models", "bge-m3-q8_0.gguf",
+            Face + "ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf", 634_553_760, "aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173")),
+        new("qwen3-embedding-4b", "Qwen3 Embedding 4B", new("models", "Qwen3-Embedding-4B-Q4_K_M.gguf",
+            Face + "Qwen/Qwen3-Embedding-4B-GGUF/resolve/f4602530db1d980e16da9d7d3a70294cf5c190be/Qwen3-Embedding-4B-Q4_K_M.gguf", 2_496_703_776, "2b0cf8f17b4c723c27303015383c27ec4bf2d8314bb677d05e920dd70bb0f16b")),
+    ];
+
     /// <summary>The agents that may answer in place of the language model.</summary>
     public static IReadOnlyList<OnlineAgent> Online { get; } =
     [

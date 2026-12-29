@@ -47,6 +47,9 @@ public sealed record ToPage(
     /// <param name="why">Null for a request that failed by itself.</param>
     public static ToPage Cannot(Cannot? why) => new("cannot", Words: why?.Words, Acts: why?.Acts, Failed: true);
 
+    /// <summary>What keeps the assistant from answering for a while, shown to whoever points at the bubble; null once it is over.</summary>
+    public static ToPage Busy(string? words) => new("busy", Words: words, Acts: words is null ? null : [new(PageAct.StopIndexing, "Stop indexing")]);
+
     /// <summary>Something was done about why it did not answer.</summary>
     public static readonly ToPage Can = new("cannot");
 }

@@ -13,6 +13,7 @@
 //                { kind: "act", text }                      what the person pressed under why the assistant cannot answer, by its id
 //   app → page   { kind: "cannot", words, acts, failed }    why it cannot, with what there is to press, each { id, label }; without words the
 //                                                         request failed by itself, or something was done about it when `failed` is false
+//                { kind: "busy", words, acts }              what keeps it from answering for a while, shown to whoever points at the bubble; without words it is over
 //                { kind: "mute", muted }                    the person muted or unmuted
 //                { kind: "hush" }                           the person pulled the emergency stop
 //                { kind: "point", over }                    what the person's mouse is on: "bubble", "side", "card", "voice", "stop" or ""

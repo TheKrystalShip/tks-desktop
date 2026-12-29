@@ -56,6 +56,22 @@ internal static unsafe class PersonChoices
         }
     }
 
+    /// <summary>The folders most people keep things in, by the name they are called by, wherever they stand: OneDrive takes three of them to its own.</summary>
+    public static IReadOnlyList<(string Name, string Path)> KnownFolders() =>
+        [.. new[]
+        {
+            ("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)), ("Downloads", Downloads()),
+            ("Desktop", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), ("Pictures", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
+        }.Where(f => Directory.Exists(f.Item2))];
+
+    // .NET names no folder for downloads, which a person may have moved to another drive.
+    private static string Downloads()
+    {
+        var place = AppNative.SHGetKnownFolderPath(new("374de290-123f-4565-9164-39c4925e467b"), 0, 0, out var path) < 0 ? null : Marshal.PtrToStringUni(path);
+        Marshal.FreeCoTaskMem(path);
+        return place ?? "";
+    }
+
     /// <summary>Has the person pick a folder; null when they leave it.</summary>
     public static string? PickFolder(nint owner, string title)
     {

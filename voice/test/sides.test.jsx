@@ -175,3 +175,15 @@ it("follows what is written while nobody hears it, and leaves it as long as it t
   pass(15_000);
   expect(side("it")).toBe("");
 });
+
+it("says what keeps the assistant busy to whoever points at the bubble, and to nobody else", () => {
+  tell(() => exchange.busy({ words: "Indexing your files, about 2 min left", acts: [{ id: "stopIndexing", label: "Stop indexing" }] }));
+  expect(screen.queryByText(/Indexing your files/)).toBeNull();
+  toPage({ kind: "point", over: "bubble" });
+  screen.getByText("Indexing your files, about 2 min left");
+  act(() => screen.getByRole("button", { name: "Stop indexing" }).click());
+  expect(told).toContainEqual({ kind: "act", text: "stopIndexing" });
+
+  tell(() => exchange.busy(null));
+  expect(screen.queryByText(/Indexing your files/)).toBeNull();
+});
