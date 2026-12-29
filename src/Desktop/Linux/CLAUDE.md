@@ -16,6 +16,9 @@ A desktop with the app too has a second one (`X11/X11App.cs`), and `App` in its 
 - **Firefox tells nothing of what is behind a modal dialog of a page,** and gives no place for the page itself: it fills what it stands in.
 - **AT-SPI knows no parts that scroll,** so `Scrolling` is empty and the picture says how far a page went.
 
+- **i3 is spoken to over its socket** (`I3`, <https://i3wm.org/docs/ipc.html>), by the X number of a window. A manager that lays windows out itself is an `ITiles`, and one that lets them be put anywhere an `IArranger`: a desktop has one of the two, and the model gets `move_window` or `arrange_window`. An order i3 refuses comes back with its words.
+- **`xdg-open` gives a folder to whatever is registered for it,** which on some computers is a terminal. `MenuPrograms` opens folders itself.
+
 ## `Common/Gtk`, the app's windows
 
 - **WebKit says that it takes the echo out of the microphone, and does not.** `ear.conf` is a program of PipeWire's that does, and `link.js` has the pages open that one. Where it does not run, `link.js` tells them that the echo stays. Believe no other `echoCancellation` here.
@@ -30,6 +33,8 @@ A desktop with the app too has a second one (`X11/X11App.cs`), and `App` in its 
 - **The person's mouse is told from the agent's by its device** (`XMouse`). `xdotool` is the agent's to it. To try a press at the bubble, make a mouse of the kernel's (`/dev/uinput`).
 - **The app's windows are left out of the agent's pictures by a mark on them** (`XProperties.IsTheAssistants`): `XScreen` puts together what lies below from the windows' own content, which only a compositor keeps. Shadows are the compositor's, and are not in it.
 - **Without a compositor nothing is see-through:** the words stand off the screen then, and the bubble is cut to its outline.
+- **Nothing is stored on X11's clipboard** (`XClipboard`): the program that copied gives it to each that asks. So what is pasted, and what was the person's before, stands there for as long as the agent runs. A program that asks is known by its connection, and one that keeps a history is not taken for the paste.
+- **The outline's windows are marked as the assistant's too,** and stand under the lowest marked window there is, which is the bubble of the app.
 - **A bar need not be in the window manager's list,** as in i3: `XProperties.Room` looks at every window for a strut.
 
 - **There are two connections, each with a lock:** `XEyes` for reading, and the one in `XHands` for input. An

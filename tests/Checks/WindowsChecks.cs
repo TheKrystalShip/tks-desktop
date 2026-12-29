@@ -868,7 +868,7 @@ internal static class WindowsChecks
 
     // A page with a button that does nothing, ten that count, and a picture beside them that never rests.
     // Its title says what it was given by pasting.
-    private const string Chat = """
+    internal const string Chat = """
         <!doctype html><meta charset="utf-8"><title>Chat</title><h1>Harbour history</h1><p>The harbour was first built in 1702, by hand.</p>
         <label>Message <input id="m" size="60"></label>
         <script>

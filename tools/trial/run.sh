@@ -72,7 +72,7 @@ else
     there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true, \"Preferences\": {\"browser.sessionstore.resume_from_crash\": {\"Value\": false, \"Status\": \"locked\"}}}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
     dotnet publish "$repo/tests/Checks" "${self[@]}" -o "$root/serve"
     scp -q "${opts[@]/-p/-P}" "$root/serve/desktop-checks" "${files[@]}" tester@127.0.0.1:trial/
-    reach=(tester@127.0.0.1 'DISPLAY=:0 exec ~/trial/tks-desktop')
+    reach=(tester@127.0.0.1 'DISPLAY=:0 exec ~/trial/tks-desktop agent')
     session=(tester@127.0.0.1 'DISPLAY=:0 exec bash -s')
 fi
 # In the machine the agent finds the harness where it looks for one, and the browser the web site where the tasks say it is.

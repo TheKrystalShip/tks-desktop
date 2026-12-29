@@ -764,7 +764,7 @@ public sealed partial class Operator(
             var chord = Chord(keys);
             // It is what a small model reaches for whatever is to be done with a window.
             if (chord.Contains("alt") && chord.Contains("f4"))
-                throw new NotDone("Alt+F4 closes a window, so it was not pressed." + (desktop.Arranger is not null ? " To minimize or move a window call arrange_window." : "") + " To close one, if the person asked for that, call close_window.");
+                throw new NotDone("Alt+F4 closes a window, so it was not pressed." + (desktop.Arranger is not null ? " To minimize or move a window call arrange_window." : desktop.Tiles is not null ? " To move or hide a window call move_window." : "") + " To close one, if the person asked for that, call close_window.");
             if (chord.FirstOrDefault(k => !desktop.Hands.HasKey(k)) is { } unknown)
                 throw new NotDone($"There is no key '{unknown}'. Keys are named as Enter, Escape, Tab, Ctrl+S, Alt+Left, Win, Down, PageDown.");
             if (chord.Count == 2 && chord.Contains("shift") && (chord.Contains("delete") || chord.Contains("del")))
@@ -1059,14 +1059,20 @@ public sealed partial class Operator(
             if (offLimits.ReasonToOpen(program) is { } reason)
                 throw new NotDone(reason);
             var before = desktop.Windows.Focused()?.Id;
-            var open = desktop.Windows.All().Select(w => w.Id).ToHashSet();
+            var there = desktop.Windows.All();
+            var open = there.Select(w => w.Id).ToHashSet();
             pass.Check();
             if (!await Task.Run(() => desktop.Programs.Open(program), token))
                 throw new NotDone($"There is no program called '{program}' on this computer. {Installed()}");
             // Its window may open behind a notification, which has the keyboard then.
             WindowInfo? New() => desktop.Windows.All().FirstOrDefault(w => !open.Contains(w.Id) && !w.Minimized);
-            await UntilAsync(() => desktop.Windows.Focused() is { Shell: false } now ? now.Id != before : New() is not null, OpensWithin, token);
-            if (desktop.Windows.Focused() is null or { Shell: true } && New() is { } hidden)
+            // One that runs already may show what is new in the window it has, which can be on another workspace.
+            bool IsIts(WindowInfo w) => w is { Minimized: true, Workspace: not null } && (program.Contains(w.Program, StringComparison.OrdinalIgnoreCase) || w.Program.Contains(program.Trim(), StringComparison.OrdinalIgnoreCase));
+            WindowInfo? Elsewhere() => desktop.Windows.All().FirstOrDefault(w => IsIts(w) && there.All(t => t.Id != w.Id || t.Title != w.Title));
+            await UntilAsync(() => (desktop.Windows.Focused() is { Shell: false } now ? now.Id != before : New() is not null) || Elsewhere() is not null, OpensWithin, token);
+            var front = desktop.Windows.Focused() is { Shell: false } shown ? shown : null;
+            var came = front is not null && front.Id != before;
+            if ((came ? null : (front is null ? New() : null) ?? Elsewhere() ?? desktop.Windows.All().FirstOrDefault(IsIts)) is { } hidden)
             {
                 pass.Check();
                 desktop.Windows.Bring(hidden);

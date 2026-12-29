@@ -50,7 +50,7 @@ scripts/deploy-linux.sh <host> <folder>
 It needs:
 
 - Windows 10 from version 2004, and leave for desktop apps to use the microphone. The setup program installs Microsoft's WebView2 where it is missing.
-- Or Linux with X11 and a compositor such as picom, WebKitGTK 4.1 built with the microphone (Arch builds it so), and PipeWire. There the assistant has no clipboard of its own, arranges no windows and captures nothing.
+- Or Linux with X11 and a compositor such as picom, WebKitGTK 4.1 built with the microphone (Arch builds it so), and PipeWire. Windows are arranged there on i3 alone, and videos need `ffmpeg`.
 - An NVIDIA card with 6 GB or more, and a driver from version 580. Without one, a llama.cpp server on another computer that does have what a model needs.
 
 | Model | Download | Graphics card | |

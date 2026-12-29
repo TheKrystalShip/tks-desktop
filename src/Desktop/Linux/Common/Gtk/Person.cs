@@ -97,7 +97,7 @@ internal sealed class Person(string desktop) : IPerson
 
     public bool Open(string what) => DesktopEntries.Start(["xdg-open", what]);
 
-    public void Show(string file) => Open(Path.GetDirectoryName(file)!);
+    public void Show(string file) => new MenuPrograms().OpenPath(Path.GetDirectoryName(file)!);
 }
 
 /// <summary>A file only the person reads. A desktop has a store for secrets only where something runs that holds one, and a window manager alone has none.</summary>

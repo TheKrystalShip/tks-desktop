@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.0
+
+- **On i3 the assistant moves windows as i3 does,** by its own orders and not by the person's shortcuts: to a side of the screen with as much of it as is asked for, onto another workspace or monitor, over the whole screen, floating, out of sight and back. It shows another workspace, and knows on which one each window is.
+- **On X11 it has its clipboard,** as on Windows: what it selects, copies or captures goes in, it pastes from there, and the person's own clipboard is given back.
+- **On X11 it captures the screen** as pictures, GIFs and videos, with the outline round what is captured. A video needs the program `ffmpeg`.
+- **On Linux "the text editor", "the browser" and the like are the ones the person has chosen,** and a folder opens in a file manager, also where the system gives folders to a terminal.
+- **A program that has its window on another workspace is shown there** when it is opened again.
+- **What is only selected is said not to be in the person's clipboard.** Asked to copy something for them, the assistant stopped after selecting it.
+
 ## 0.40.0
 
 - **The app runs on Linux with X11,** by voice as on Windows: the bubble and the words beside it, the first start, the settings, the menu in the tray and at the bubble, talking over it, the emergency stop, the search of the person's folders. `scripts/bundle.sh <folder> linux` and `scripts/deploy-linux.sh` put it on a computer. There is no setup program for Linux yet, and the clipboard, arranging windows and captures are still missing there.

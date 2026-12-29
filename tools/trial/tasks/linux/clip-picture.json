@@ -1,0 +1,24 @@
+{
+  "ask": "Take a picture of the letter and put the file into my Documents folder.",
+  "start": [
+    "printf mine | setsid xclip -selection clipboard >/dev/null 2>&1",
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "a picture is in Documents, and the person's clipboard is theirs",
+        "run": "echo \"pictures: $(ls \"$docs\" | grep -c png)\"; echo \"clipboard: $(timeout 3 xclip -selection clipboard -o)\"",
+        "has": "(?s)pictures: 1.*clipboard: mine"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "printf x > \"$docs/a.png\""
+    ]
+  }
+}

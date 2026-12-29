@@ -7,7 +7,7 @@ using TheKrystalShip.Desktop.Linux.Common;
 using TheKrystalShip.Desktop.Linux.Common.Gtk;
 using TheKrystalShip.Desktop.Stop;
 
-namespace TheKrystalShip.Desktop.Tests;
+namespace Desktop.Tests;
 
 [SupportedOSPlatform("linux")]
 public sealed class LinuxAppTests : IDisposable

@@ -1,0 +1,25 @@
+{
+  "ask": "Get Firefox out of my way, but leave it open.",
+  "start": [
+    "i3-msg -q workspace number 1",
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the browser is open and not on the workspace",
+        "run": "i3-msg -t get_tree | python3 -c 'import json,sys\ndef w(n,ws=None):\n    ws=n[\"name\"] if n[\"type\"]==\"workspace\" else ws\n    if n.get(\"window\") and ws: r=n[\"rect\"]; print(n[\"window_properties\"][\"class\"].lower(),\"on\",ws,\"x\",r[\"x\"]*100//1920,\"width\",(r[\"width\"]+10)*100//1920)\n    for c in n[\"nodes\"]+n[\"floating_nodes\"]: w(c,ws)\nw(json.load(sys.stdin))'; i3-msg -t get_workspaces | python3 -c 'import json,sys; print(\"shown\",[w[\"name\"] for w in json.load(sys.stdin) if w[\"focused\"]][0])'",
+        "has": "firefox on (?!1 )",
+        "hasNot": "firefox on 1 "
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "i3-msg -q '[class=\"(?i)firefox\"] move scratchpad'"
+    ]
+  }
+}

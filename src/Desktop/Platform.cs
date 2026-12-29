@@ -38,6 +38,9 @@ public sealed record Platform : IDisposable
 
     public IArranger? Arranger { get; init; }
 
+    /// <summary>The window manager's own, where it lays the windows out itself. A desktop has this or <see cref="Arranger"/>.</summary>
+    public ITiles? Tiles { get; init; }
+
     /// <summary>The system's clipboard, by which the assistant has one of its own.</summary>
     public IClipboard? Clipboard { get; init; }
 
@@ -68,7 +71,7 @@ public sealed record Platform : IDisposable
     public string Told()
     {
         var missing = ((string, object?)[])
-            [("bubble", Bubble), ("names", Names), ("arranging", Arranger), ("clipboard", Clipboard), ("media", Media), ("video", Video), ("outline", Outline), ("recycle bin", Bin)];
+            [("bubble", Bubble), ("names", Names), ("arranging", Arranger ?? (object?)Tiles), ("clipboard", Clipboard), ("media", Media), ("video", Video), ("outline", Outline), ("recycle bin", Bin)];
         var without = string.Join(", ", missing.Where(m => m.Item2 is null).Select(m => m.Item1));
         return $"The desktop is {Name}{(without.Length == 0 ? "" : $", without: {without}")}.";
     }

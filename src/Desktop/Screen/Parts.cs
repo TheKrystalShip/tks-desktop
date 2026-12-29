@@ -53,6 +53,9 @@ public sealed record WindowInfo(
     /// <summary>The process of its program; 0 where nobody asks for it.</summary>
     public uint Process { get; init; }
 
+    /// <summary>The workspace it is on, by the name the person knows it by; null where there are none, and for one that is on none.</summary>
+    public string? Workspace { get; init; }
+
     /// <summary>Where its program draws in it: without the title bar its desktop puts around it.</summary>
     public Area Inside { get => field.IsEmpty ? Bounds : field; init; }
 

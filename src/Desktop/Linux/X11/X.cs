@@ -39,6 +39,12 @@ internal static unsafe partial class X
         [FieldOffset(32)] public int Extension; [FieldOffset(36)] public int Kind; [FieldOffset(48)] public void* Data;
         // A button of the mouse.
         [FieldOffset(72)] public int RootX; [FieldOffset(76)] public int RootY; [FieldOffset(84)] public uint Button;
+        // A property that changed.
+        [FieldOffset(32)] public nint EventWindow; [FieldOffset(40)] public nint PropertyName; [FieldOffset(56)] public int PropertyState;
+        // A program asks for what is on the clipboard.
+        [FieldOffset(40)] public nint Requestor; [FieldOffset(56)] public nint Target; [FieldOffset(64)] public nint Into; [FieldOffset(72)] public nint At;
+        // The answer to that.
+        [FieldOffset(32)] public nint Answered; [FieldOffset(40)] public nint Selection; [FieldOffset(48)] public nint Form; [FieldOffset(56)] public nint Put; [FieldOffset(64)] public nint When;
         // A client message.
         [FieldOffset(32)] public nint Window; [FieldOffset(40)] public nint MessageType; [FieldOffset(48)] public int Format;
         [FieldOffset(56)] public fixed long Longs[5];
@@ -94,6 +100,22 @@ internal static unsafe partial class X
     [LibraryImport(X11)] public static partial nint XResourceManagerString(nint display);
     [LibraryImport(X11, StringMarshalling = StringMarshalling.Utf8)] public static partial nint XGetSelectionOwner(nint display, nint selection);
 
+    [LibraryImport(X11)] public static partial int XSetSelectionOwner(nint display, nint selection, nint owner, nint time);
+    [LibraryImport(X11)] public static partial int XConvertSelection(nint display, nint selection, nint target, nint property, nint requestor, nint time);
+    [LibraryImport(X11)] public static partial int XDeleteProperty(nint display, nint window, nint property);
+    [LibraryImport(X11)] public static partial int XSelectInput(nint display, nint window, nint events);
+    [LibraryImport(X11)] private static partial nint XGetAtomName(nint display, nint atom);
+
+    /// <summary>The name an atom stands for; empty for none.</summary>
+    public static string NameOf(nint display, nint atom)
+    {
+        var name = XGetAtomName(display, atom);
+        var text = Marshal.PtrToStringUTF8(name) ?? "";
+        if (name != 0)
+            XFree(name);
+        return text;
+    }
+
     [LibraryImport(X11)] public static partial int XDisplayKeycodes(nint display, out int least, out int most);
     [LibraryImport(X11)] public static partial nuint* XGetKeyboardMapping(nint display, byte first, int count, out int each);
     [LibraryImport(X11)] public static partial int XChangeKeyboardMapping(nint display, int first, int each, nuint* symbols, int count);
@@ -106,6 +128,7 @@ internal static unsafe partial class X
     [LibraryImport(X11)] public static partial int XDestroyWindow(nint display, nint window);
     [LibraryImport(X11)] public static partial int XMapRaised(nint display, nint window);
     [LibraryImport(X11)] public static partial int XClearWindow(nint display, nint window);
+    [LibraryImport(X11)] public static partial int XSetWindowBackground(nint display, nint window, nuint pixel);
     [LibraryImport(X11)]
     public static partial int XChangeProperty(nint display, nint window, nint property, nint type, int format, int mode, long* values, int count);
     [LibraryImport(X11)] public static partial int XUnmapWindow(nint display, nint window);
@@ -126,6 +149,8 @@ internal static unsafe partial class X
     [LibraryImport(Randr)] public static partial Monitor* XRRGetMonitors(nint display, nint window, int active, out int count);
     [LibraryImport(Randr)] public static partial void XRRFreeMonitors(Monitor* monitors);
 
+    [LibraryImport(Fixes)] public static partial int XFixesQueryExtension(nint display, out int events, out int errors);
+    [LibraryImport(Fixes)] public static partial void XFixesSelectSelectionInput(nint display, nint window, nint selection, nuint events);
     [LibraryImport(Fixes)] public static partial nint XFixesCreateRegion(nint display, nint rectangles, int count);
     [LibraryImport(Fixes)] public static partial void XFixesSetWindowShapeRegion(nint display, nint window, int kind, int x, int y, nint region);
     [LibraryImport(Fixes)] public static partial void XFixesDestroyRegion(nint display, nint region);
@@ -137,6 +162,9 @@ internal static unsafe partial class X
     [StructLayout(LayoutKind.Sequential)]
     public struct Waited { public int File; public short Wanted, Got; }
 
+    [LibraryImport("libc")] public static partial int pipe(int[] ends);
+    [LibraryImport("libc")] public static partial nint read(int file, byte* into, nuint count);
+    [LibraryImport("libc")] public static partial nint write(int file, byte* from, nuint count);
     [LibraryImport("libc")] public static partial int poll(ref Waited waited, nuint count, int milliseconds);
 
     static X()

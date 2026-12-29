@@ -67,7 +67,8 @@ public sealed partial class Operator
 
         if (!selects || await Task.Run(() => desktop.Names?.Selected(front), CancellationToken.None).WaitAsync(token) is not { } text || string.IsNullOrWhiteSpace(text))
             return null;
-        return WentIn(Add(new ClipboardEntry { Kind = EntryKind.Text, Text = text, Program = front.Program, Title = front.Title }, grows: true));
+        // The model takes its own clipboard for the person's, and theirs is what they asked for when it was to be copied for them.
+        return WentIn(Add(new ClipboardEntry { Kind = EntryKind.Text, Text = text, Program = front.Program, Title = front.Title }, grows: true)) + " It is not in the person's clipboard: Ctrl+C puts it there.";
     }
 
     private ClipboardEntry? Copied(ClipboardContent copied, WindowInfo front)

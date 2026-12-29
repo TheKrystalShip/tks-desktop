@@ -25,11 +25,18 @@ internal sealed unsafe class XWindows(XEyes eyes) : IWindows
             return [.. Stacked().Select(Describe).OfType<WindowInfo>().Where(w => !w.Shell)];
     }
 
+    // The managers' own lists are not to be relied on: i3 leaves out a window that just came, the one in front too, until something else changes places. The server's order of what
+    // stands on the desktop is always right. A window is its manager's when it says how it stands, and is found on the desktop or in the frame its manager put around it.
     private IEnumerable<nint> Stacked()
     {
-        var stacked = eyes.Properties.Numbers(eyes.Root, "_NET_CLIENT_LIST_STACKING");
-        return (stacked.Length > 0 ? stacked : eyes.Properties.Numbers(eyes.Root, "_NET_CLIENT_LIST")).Reverse().Select(w => (nint)w);
+        var there = eyes.Properties.Children(eyes.Root).Reverse()
+            .SelectMany(w => IsManaged(w) ? [w] : eyes.Properties.Children(w).Reverse().Where(IsManaged)).ToList();
+        var listed = eyes.Properties.Numbers(eyes.Root, "_NET_CLIENT_LIST_STACKING").Reverse().Select(w => (nint)w).ToList();
+        // Another manager may put a frame within the frame, and there its list is what there is.
+        return listed.All(there.Contains) ? there : [.. there.Where(w => !listed.Contains(w)), .. listed];
     }
+
+    private bool IsManaged(nint window) => eyes.Properties.Numbers(window, "WM_STATE") is [not 0, ..];
 
     private WindowInfo? Describe(nint window)
     {
@@ -44,11 +51,20 @@ internal sealed unsafe class XWindows(XEyes eyes) : IWindows
         var kinds = eyes.Properties.Numbers(window, "_NET_WM_WINDOW_TYPE");
         var bar = kinds.Contains(eyes.Properties.Atom("_NET_WM_WINDOW_TYPE_DOCK")) || kinds.Contains(eyes.Properties.Atom("_NET_WM_WINDOW_TYPE_DESKTOP"));
         var program = ProgramOf(type.LastOrDefault() ?? "");
-        return new WindowInfo(window, title, program, type.FirstOrDefault() ?? "", area, Minimized: !shown, Shell: bar)
+        var states = eyes.Properties.Numbers(window, "_NET_WM_STATE");
+        bool Is(string state) => states.Contains(eyes.Properties.Atom(state));
+        return new WindowInfo(window, title, program, type.FirstOrDefault() ?? "", area, Minimized: !shown, Shell: bar,
+            Maximized: Is("_NET_WM_STATE_FULLSCREEN") || (Is("_NET_WM_STATE_MAXIMIZED_HORZ") && Is("_NET_WM_STATE_MAXIMIZED_VERT")))
         {
             Sort = FileManagers.SortOf(program), Process = (uint)eyes.Properties.Numbers(window, "_NET_WM_PID").FirstOrDefault(), Inside = inside,
+            Workspace = WorkspaceOf(window),
         };
     }
+
+    // Its number is a place in the list of their names. One that is on every workspace, or kept out of sight, has none there.
+    private string? WorkspaceOf(nint window) =>
+        eyes.Properties.Numbers(window, "_NET_WM_DESKTOP") is [>= 0 and var at, ..] && eyes.Properties.Text(eyes.Root, "_NET_DESKTOP_NAMES").Split('\0', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } names && at < names.Length
+            ? names[at].Split(':')[0] : null;
 
     // A program names its windows after itself, or after its address read backwards: org.xfce.mousepad is mousepad.
     internal static string ProgramOf(string type)

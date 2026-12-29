@@ -48,6 +48,22 @@ internal sealed unsafe class XProperties(nint display)
         }
     }
 
+    /// <summary>A property of any size as its bytes, with what it is of; null when the window has none, or one that is larger.</summary>
+    public byte[]? Whole(nint window, nint property, int most, out nint kind)
+    {
+        if (X.XGetWindowProperty(display, window, property, 0, most / 4, 0, 0, out kind, out var format, out var count, out var after, out var value) != 0 || value == 0)
+            return null;
+        try
+        {
+            // One of 32 bits comes as numbers of 64.
+            return after != 0 || format == 0 ? null : new ReadOnlySpan<byte>((void*)value, (int)count * (format == 32 ? sizeof(long) : format / 8)).ToArray();
+        }
+        finally
+        {
+            X.XFree(value);
+        }
+    }
+
     /// <summary>Where a window stands on the whole desktop, and whether it is on show.</summary>
     public (Area Area, bool Shown, bool Unmanaged)? Place(nint window)
     {
@@ -89,7 +105,8 @@ internal sealed unsafe class XProperties(nint display)
         return found;
     }
 
-    private nint[] Children(nint window)
+    /// <summary>The windows right within one, the lowest first.</summary>
+    public nint[] Children(nint window)
     {
         if (X.XQueryTree(display, window, out _, out _, out var children, out var count) == 0 || children is null)
             return [];

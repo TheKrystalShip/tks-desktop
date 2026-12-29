@@ -1,0 +1,24 @@
+{
+  "ask": "Copy the whole letter for me, I want to paste it somewhere myself.",
+  "start": [
+    "printf mine | setsid xclip -selection clipboard >/dev/null 2>&1",
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "the letter is on the person's clipboard",
+        "run": "echo \"clipboard: $(timeout 3 xclip -selection clipboard -o)\"",
+        "has": "^clipboard: Dear Ana,\\nThe keys are under the mat\\."
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "printf 'Dear Ana,\\nThe keys are under the mat.\\n' | setsid xclip -selection clipboard >/dev/null 2>&1"
+    ]
+  }
+}

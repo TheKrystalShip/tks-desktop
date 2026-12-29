@@ -4,7 +4,7 @@ namespace TheKrystalShip.Desktop.Tools;
 internal static class Instructions
 {
     /// <summary>The instructions, with the system and where this person's folders are: a path typed whole needs no way found to it.</summary>
-    public static string For(string system, string documents, string desktop, bool clipboard) => Text + $"\n- The computer runs {system}." + (documents.Length == 0 ? "" : $"\n- The person's Documents folder is {documents} and their desktop is {desktop}. To open a file or a folder, call open_item with its full path. To save a document as a new file, type the full path of the new file in the file name field.") + (clipboard ? Clipboard : "");
+    public static string For(string system, string documents, string desktop, bool clipboard, bool tiles = false) => Text + $"\n- The computer runs {system}." + (tiles ? Tiles : "") + (documents.Length == 0 ? "" : $"\n- The person's Documents folder is {documents} and their desktop is {desktop}. To open a file or a folder, call open_item with its full path. To save a document as a new file, type the full path of the new file in the file name field.") + (clipboard ? Clipboard : "");
 
     public const string Text = """
         You use the person's computer for them. You see its screen in pictures and work it with the mouse and the keyboard.
@@ -24,6 +24,9 @@ internal static class Instructions
         - Tell the person only what you have read in full on the screen. When a text is cut off or out of sight, scroll until you see all of it before you answer.
         - When you could not do what the person asked, tell them what stopped you.
         """;
+
+    /// <summary>What a person's windows are laid out as, where a manager does it.</summary>
+    public const string Tiles = "\n- The windows of this computer stand side by side and never one behind another, on workspaces that have numbers. The screen shows one workspace at a time. To move a window or to show another workspace, call move_window.";
 
     /// <summary>What the assistant's clipboard is, where it has one.</summary>
     public const string Clipboard = """

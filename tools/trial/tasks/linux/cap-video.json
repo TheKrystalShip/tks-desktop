@@ -1,0 +1,25 @@
+{
+  "ask": "Record three seconds of this window for me.",
+  "start": [
+    "rm -f ~/Videos/*.mp4",
+    "i3-msg -q \"exec --no-startup-id firefox $site/science\"",
+    "open_window firefox",
+    "i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'",
+    "open_window mousepad"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "a film of three seconds is there",
+        "run": "echo \"length: $(ffprobe -v error -show_entries format=duration -of csv=p=0 ~/Videos/*.mp4)\"",
+        "has": "^length: 3\\."
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "mkdir -p ~/Videos",
+      "ffmpeg -v error -y -f lavfi -i color=red:s=64x64:d=3 ~/Videos/a.mp4"
+    ]
+  }
+}

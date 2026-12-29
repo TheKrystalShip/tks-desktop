@@ -15,6 +15,8 @@ internal static class X11Desktop
         var eyes = new XEyes();
         var hands = new XHands();
         var session = Bus.Session();
+        var clipboard = new XClipboard(eyes);
+        var motion = new Motion(session);
         var names = session is null ? null : new AtSpiNames(session);
         return new Platform
         {
@@ -25,11 +27,22 @@ internal static class X11Desktop
             Hands = hands,
             Programs = new MenuPrograms(),
             Watch = stop => new Watches(new XWatch(stop), new StopSocket(stop)),
-            Bubble = new XBubble(cover, new Motion(session)),
+            Bubble = new XBubble(cover, motion),
             Names = names,
+            Clipboard = clipboard,
+            Tiles = I3Socket(eyes) is { } i3 ? new I3(i3) : null,
             Media = session is null ? null : new Mpris(session),
-            Holds = [hands, .. names is null ? (IDisposable[])[] : [names, session!]],
+            Video = new FfmpegVideo(),
+            Outline = new XOutline(motion),
+            Holds = [hands, clipboard, .. names is null ? (IDisposable[])[] : [names, session!]],
         };
+    }
+
+    // i3 says on the desktop where it can be spoken to.
+    private static string? I3Socket(XEyes eyes)
+    {
+        lock (eyes.Gate)
+            return eyes.Properties.Text(eyes.Root, "I3_SOCKET_PATH").TrimEnd('\0') is { Length: > 0 } there && File.Exists(there) ? there : null;
     }
 
     private sealed class Watches(XWatch keys, StopSocket button) : IDisposable

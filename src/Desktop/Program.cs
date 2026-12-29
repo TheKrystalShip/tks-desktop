@@ -57,7 +57,8 @@ using var outline = platform.Outline is { } surface ? new OutlineThread(surface)
 var captures = outline is null ? null : new CaptureParts(
     // Where the app shows the bubble, it is told, and else the agent's own is.
     outline, drawn is null ? token => CaptureTalk.OpenAsync(token) : _ => Task.FromResult<ICaptureTalk>(new BubbleTalk(drawn, settings.Accent)),
-    Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos));
+    // Made with the first capture where they are not there yet.
+    Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify));
 if (outline is not null)
     stop.Pulled += () => outline.Close(atOnce: true);
 var clipboard = platform.Clipboard is null ? null
@@ -77,9 +78,10 @@ var options = new McpServerOptions
     ServerInfo = new Implementation { Name = "tks-desktop", Version = typeof(DesktopSettings).Assembly.GetName().Version!.ToString(3) },
     ServerInstructions = Instructions.For(
         platform.System,
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), clipboard is not null),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), clipboard is not null, platform.Tiles is not null),
     // What this system cannot do the model is not offered.
     ToolCollection = [.. host.Tools.Where(t => !offLimits.Tools.Contains(t.ProtocolTool.Name) && (platform.Arranger is not null || t.ProtocolTool.Name != ArrangeWindowTool.Name)
+        && (platform.Tiles is not null || t.ProtocolTool.Name != MoveWindowTool.Name)
         && (platform.Media is not null || t.ProtocolTool.Name != MediaTool.Name)
         && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
         && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name))],

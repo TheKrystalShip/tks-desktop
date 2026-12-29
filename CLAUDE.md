@@ -45,7 +45,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is rows 17 and 18. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
-- `src/Desktop/Screen`: the parts a desktop is made of (`Parts.cs`: `IScreen`, `IWindows`, `IHands`, `IPrograms`, `INames`, `IArranger`, `IMedia`, `IVideo`, `IBin`), and `Frame`, a picture of the screen: compared, scaled, PNG.
+- `src/Desktop/Screen`: the parts a desktop is made of (`Parts.cs`: `IScreen`, `IWindows`, `IHands`, `IPrograms`, `INames`, `IArranger` or `ITiles`, `IMedia`, `IVideo`, `IBin`), and `Frame`, a picture of the screen: compared, scaled, PNG.
 - `src/Desktop/Screen/Computer.cs`: what is open on the computer, read around every action, and the words the model reads of it.
 - `src/Desktop/Screen/WindowSignals.cs`: where the system tells of windows and menus as they come and go. A signal says that something is to be read anew, and never what is there. `LiveComputer` follows them, and `Operator.UntilAsync` is woken by them.
 - `src/Desktop/Windows/Media.cs`, `WindowWatch.cs`: what plays, and the signals of Windows.

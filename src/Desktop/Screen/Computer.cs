@@ -65,17 +65,20 @@ public sealed record ComputerState(WindowInfo? Front, IReadOnlyList<WindowInfo> 
     private string On(WindowInfo window) =>
         Monitors.Count > 1 && Monitors.FirstOrDefault(m => m.Bounds.Contains(window.Bounds.X + window.Bounds.Width / 2, window.Bounds.Y + window.Bounds.Height / 2)) is { } on ? $", on monitor {on.Number}" : "";
 
+    // One that is on another workspace is out of sight too, and it helps to know where.
+    private string Away(WindowInfo window) => window.Workspace is { } its && its != (Front ?? Windows.FirstOrDefault(w => !w.Minimized))?.Workspace ? $", on workspace {its}" : ", out of sight";
+
     /// <summary>What the model reads of it beside a person's message.</summary>
     /// <param name="playing">What plays, in a sentence; empty when nothing does.</param>
     public string Beside(string playing = "")
     {
-        var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}{On(Front)}.");
+        var text = new StringBuilder("<computer>\n").Append(Meaning).Append(Front is null ? "No window is in front." : $"In front: {Named(Front)}{On(Front)}{(Front.Workspace is { } shown ? $", on workspace {shown}" : "")}.");
         // Before the other windows, whose line is lost first when the harness cuts the text.
         if (playing.Length > 0)
             text.Append('\n').Append(playing);
         var others = Windows.Where(w => w.Id != Front?.Id).ToList();
         if (others.Count > 0)
-            text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? ", out of sight" : Covered.Contains(w.Id) ? $"{On(w)}, behind another window" : On(w))))
+            text.Append("\nAlso open: ").AppendJoin("; ", others.Take(Most).Select(w => Named(w) + (w.Minimized ? Away(w) : Covered.Contains(w.Id) ? $"{On(w)}, behind another window" : On(w))))
                 .Append(others.Count > Most ? $"; and {others.Count - Most} more." : ".");
         else
             text.Append(Front is null ? playing.Length > 0 ? "\nNothing is open." : " Nothing is open." : "\nNothing else is open.");

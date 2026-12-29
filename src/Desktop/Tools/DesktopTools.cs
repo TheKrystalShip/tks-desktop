@@ -59,6 +59,13 @@ public sealed record ArrangeArgs(
     [property: Description("The monitor it goes to: left, right, other, main or its number. Leave it out to stay on the one it is on.")] string? Monitor = null,
     [property: Description("The window: its title, a part of it, or its program's name. Leave it out for the one in front.")] string? Window = null);
 
+public sealed record MoveArgs(
+    [property: Description("Where the window goes on the screen: " + Operator.TilePlaces + ". Hidden takes it out of sight and leaves it open.")] string? Place = null,
+    [property: Description("How much of the screen the window takes, in percent, such as 70. Leave it out for half.")] int? Size = null,
+    [property: Description("Another workspace or monitor the window goes to: \"workspace 3\", \"empty workspace\" or \"other monitor\". Leave it out to keep the window where it is.")] string? To = null,
+    [property: Description("The window: its title, a part of it, or its program's name. Leave it out for the one in front.")] string? Window = null,
+    [property: Description("A workspace to show on the screen, such as \"2\". Leave it out to stay on this one.")] string? ShowWorkspace = null);
+
 public sealed record CloseArgs(
     [property: Description("The window: its title, a part of it, or its program's name. Leave it out for the one in front.")] string? Window = null);
 
@@ -94,6 +101,7 @@ public sealed record PasteArgs(
 [JsonSerializable(typeof(TypeArgs))]
 [JsonSerializable(typeof(KeysArgs))]
 [JsonSerializable(typeof(ArrangeArgs))]
+[JsonSerializable(typeof(MoveArgs))]
 [JsonSerializable(typeof(CloseArgs))]
 [JsonSerializable(typeof(WaitArgs))]
 [JsonSerializable(typeof(MediaArgs))]
@@ -219,6 +227,16 @@ internal sealed partial class ArrangeWindowTool : AgentTool<ArrangeArgs>
 
     protected override async ValueTask<ToolOutcome> RunAsync(ArrangeArgs args, ToolContext context) =>
         await context.Operator().ArrangeAsync(context.Call, args.Place, args.Monitor, args.Window, context.CancellationToken);
+}
+
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, Order = 14, Title = "Move a window")]
+[Description("Moves a window to a side of the screen, changes how much of the screen it takes, fills the screen with it, hides it, or sends it to another workspace. Shows another workspace too. The window stays open.")]
+internal sealed partial class MoveWindowTool : AgentTool<MoveArgs>
+{
+    public const string Name = "move_window";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(MoveArgs args, ToolContext context) =>
+        await context.Operator().MoveAsync(context.Call, args.Place, args.Size, args.To, args.Window, args.ShowWorkspace, context.CancellationToken);
 }
 
 [AgentTool("close_window", ToolClass.Write, Parallel = false, Replay = false, Order = 15, Title = "Close a window")]

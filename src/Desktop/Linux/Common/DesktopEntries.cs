@@ -21,8 +21,8 @@ internal static class DesktopEntries
             if (!Directory.Exists(applications))
                 continue;
             foreach (var file in Directory.EnumerateFiles(applications, "*.desktop", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
-                if (seen.Add(Path.GetRelativePath(applications, file).Replace('/', '-')) && Read(File.ReadLines(file)) is { } entry)
-                    entries.Add(entry);
+                if (Path.GetRelativePath(applications, file).Replace('/', '-') is var id && seen.Add(id) && Read(File.ReadLines(file)) is { } entry)
+                    entries.Add(entry with { Id = id });
         }
 
         return entries;
@@ -47,6 +47,7 @@ internal static class DesktopEntries
             ? new AppEntry(name, words, Is("Terminal"))
             {
                 Kind = values.GetValueOrDefault("GenericName") ?? "",
+                Shows = values.GetValueOrDefault("Categories")?.Split(';').Contains("FileManager") == true,
                 Keywords = values.GetValueOrDefault("Keywords")?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
             }
             : null;
@@ -96,9 +97,32 @@ internal static class DesktopEntries
     /// The program a person means: by its name, else by the sort of program it says it is, else by a word it goes by. A name
     /// with its sort in brackets, <c>Mousepad (Text Editor)</c>, as the list of programs writes it, is found by the name.
     /// </summary>
-    public static AppEntry? Find(string wanted, IReadOnlyList<AppEntry> entries) =>
-        ByName(wanted, entries)
+    /// <param name="usual">The entry of the program the person has chosen for a type of file or address; null when nobody says.</param>
+    public static AppEntry? Find(string wanted, IReadOnlyList<AppEntry> entries, Func<string, string?>? usual = null) =>
+        entries.FirstOrDefault(e => e.Name.Equals(wanted.Trim(), StringComparison.OrdinalIgnoreCase))
+        ?? (usual is not null && TypeOf(wanted) is { } type ? type == Folders ? ForFolders(entries, usual) : entries.FirstOrDefault(e => e.Id == usual(type)) : null)
+        ?? ByName(wanted, entries)
         ?? (wanted.TrimEnd().EndsWith(')') && wanted.LastIndexOf(" (", StringComparison.Ordinal) is var at and > 0 ? ByName(wanted[..at], entries) : null);
+
+    /// <summary>What a folder is of, to the lists of what opens what.</summary>
+    private const string Folders = "inode/directory";
+
+    // What a person calls a program they have one of, by what it opens. Several may call themselves so, and the one they mean is the one they chose.
+    private static string? TypeOf(string wanted) => wanted.Trim().ToLowerInvariant() switch
+    {
+        "text editor" or "editor" or "notepad" => "text/plain",
+        "web browser" or "browser" or "internet" => "x-scheme-handler/https",
+        "file manager" or "files" or "file explorer" or "explorer" => Folders,
+        "image viewer" or "picture viewer" or "photo viewer" => "image/png",
+        "video player" or "media player" => "video/mp4",
+        "music player" => "audio/mpeg",
+        "pdf viewer" or "document viewer" => "application/pdf",
+        _ => null,
+    };
+
+    /// <summary>The program that shows folders: the one that was chosen, where it does that. Some computers give a folder to a terminal, which shows none.</summary>
+    public static AppEntry? ForFolders(IReadOnlyList<AppEntry> entries, Func<string, string?> usual) =>
+        entries.FirstOrDefault(e => e.Shows && !e.Terminal && e.Id == usual(Folders)) ?? entries.FirstOrDefault(e => e.Shows && !e.Terminal);
 
     private static AppEntry? ByName(string wanted, IReadOnlyList<AppEntry> entries) =>
         AppNames.Find(wanted, entries, e => e.Name)
@@ -129,6 +153,12 @@ internal static class DesktopEntries
 /// <summary>A program of the menu: its name, what starts it, and whether it runs in a terminal.</summary>
 internal sealed record AppEntry(string Name, string[] Command, bool Terminal)
 {
+    /// <summary>Its entry's file, by which the system's lists name it.</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>Whether it shows what is in folders.</summary>
+    public bool Shows { get; init; }
+
     /// <summary>What sort of program it is, as "Text Editor".</summary>
     public string Kind { get; init; } = "";
 

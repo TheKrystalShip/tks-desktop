@@ -3,7 +3,7 @@ using System.Text;
 
 using TheKrystalShip.Desktop.App;
 
-namespace TheKrystalShip.Desktop.Tests;
+namespace Desktop.Tests;
 
 public sealed class OtherComputerTests
 {
