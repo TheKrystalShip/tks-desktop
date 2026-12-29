@@ -3,9 +3,10 @@ import { useStore } from "@thekrystalship/krystal";
 import {
   applyMessage, armAudio, chatAudio, chatUid, createSpokenReply, soundOf, usePersonEvents, useHandsFree, useTalkOver, useVoiceSession,
 } from "@thekrystalship/krystal-chat";
-import { choices, withPause } from "./choices.js";
+import { choices, choose, withPause } from "./choices.js";
 import { createExchange } from "./exchange.js";
 import { Sides } from "./Sides.jsx";
+import { phrasesOf } from "./spokenWords.js";
 
 // How often the loudness of the assistant's voice is told while it plays, and how long after a failure to open the session
 // it is tried again, in milliseconds.
@@ -43,7 +44,7 @@ const windowOf = (message) => {
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
   const [exchange] = React.useState(createExchange);
-  const { microphone, speaker, words, pause, think } = useStore(choices, (s) => s);
+  const { microphone, speaker, words, pause, think, quiet, said } = useStore(choices, (s) => s);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -51,6 +52,10 @@ export function Voice({ client, app }) {
   const answer = React.useRef("");
   const following = React.useRef(/** @type {AbortController | null} */ (null));
   const talk = useTalkOver();
+  // Silent, the assistant writes and says nothing; what it has written of the running turn, for the moment that is asked.
+  const silent = React.useRef(quiet);
+  silent.current = quiet;
+  const written = React.useRef("");
   // The press on Mute, for what is written above the session that holds it.
   const muteRef = React.useRef((/** @type {boolean} */ _on) => {});
 
@@ -69,6 +74,7 @@ export function Voice({ client, app }) {
   };
   const say = async (text) => {
     if (!text) return;
+    if (silent.current) { exchange.writes(text); exchange.wrote(); return; }
     try {
       const sound = await client.say(text, { markdown: true });
       setSaying(true);
@@ -93,7 +99,7 @@ export function Voice({ client, app }) {
       talk.outcome(outcome.became);
       if (outcome.became === "stop") { hush(); stopped(); }
       switch (outcome.became) {
-        case "pending": case "unclear": case "answer": case "command": exchange.heard(outcome.heard, outcome.became === "pending"); break;
+        case "pending": case "unclear": case "answer": case "command": case "quiet": case "speak": exchange.heard(outcome.heard, outcome.became === "pending"); break;
         case "turn": case "question": exchange.heard(outcome.heard, !!outcome.provisional, "anew"); break;
         case "steer": exchange.heard(outcome.heard, !!outcome.provisional, "more"); break;
         case "settled": exchange.settled(); break;
@@ -102,6 +108,7 @@ export function Voice({ client, app }) {
       }
       // "Stop listening" closes the microphone, as a click on the bubble does, and a click brings it back.
       if (outcome.became === "close") muteRef.current(true);
+      if (outcome.became === "quiet" || outcome.became === "speak") choose({ quiet: outcome.became === "quiet" });
       if (outcome.became === "repeat") { hush(); say(answer.current); }
       if (outcome.say) say(outcome.say);
     },
@@ -121,11 +128,16 @@ export function Voice({ client, app }) {
     const mine = new AbortController();
     following.current = mine;
     if (spoken.current) spoken.current.stop();
-    const reply = createSpokenReply({
-      onIdle: () => { if (spoken.current === reply) { setSaying(false); exchange.said(); } },
-      onSentence: exchange.says,
-    });
-    spoken.current = reply;
+    // The voice of this turn: another one when it was taken away and came back in the middle.
+    const voiceOf = () => {
+      const reply = createSpokenReply({
+        onIdle: () => { if (spoken.current === reply) { setSaying(false); exchange.said(); } },
+        onSentence: exchange.says,
+      });
+      return reply;
+    };
+    spoken.current = null;
+    written.current = "";
     exchange.begins();
     let heard = false;
     let at = "";
@@ -136,12 +148,21 @@ export function Voice({ client, app }) {
         signal: mine.signal,
         onMessage: (message) => {
           const sound = soundOf(message);
-          if (sound) { heard = true; setSaying(true); reply.push(sound); }
+          if (sound) {
+            heard = true;
+            if (silent.current) return;
+            spoken.current ??= voiceOf();
+            setSaying(true);
+            spoken.current.push(sound);
+          }
           else {
             messages = applyMessage(messages, message);
             at = windowOf(message) ?? at;
             const answer = messages.findLast((m) => m.role === "assistant");
             exchange.does(stepOf(answer, at), answer?.todos || NO_PARTS);
+            const wrote = answer?.content || "";
+            if (wrote !== written.current && silent.current) exchange.writes(wrote);
+            written.current = wrote;
           }
         },
       });
@@ -151,6 +172,7 @@ export function Voice({ client, app }) {
       const question = spokenQuestion(messages.filter((m) => m.role === "question").flatMap((m) => m.questions));
       answer.current = said.content || question;
       exchange.ends(answer.current);
+      if (silent.current) exchange.wrote();
       if (!heard && question) say(question);
     } catch (e) {
       if (mine.signal.aborted) return;
@@ -158,6 +180,19 @@ export function Voice({ client, app }) {
       exchange.ends("");
     }
   };
+
+  // Taken away, the voice ends in the middle of a word, and what is written stands in its place. It comes back with the next sentence.
+  React.useEffect(() => {
+    if (!quiet) return;
+    const reply = spoken.current;
+    spoken.current = null;
+    if (reply) reply.stop();
+    chatAudio.stop();
+    setSaying(false);
+    const { working: runs, say: saidLast } = exchange.getState();
+    if (runs && written.current) exchange.writes(written.current);
+    else if (saidLast && answer.current) { exchange.writes(answer.current); exchange.wrote(); }
+  }, [exchange, quiet]);
 
   usePersonEvents({
     client,
@@ -180,12 +215,22 @@ export function Voice({ client, app }) {
     let timer = 0;
     (async () => {
       await armAudio();
-      if (gone || (await voice.open({ speak: true })) || gone) return;
+      if (gone || (await voice.open({ speak: true, words: phrasesOf(said) })) || gone) return;
       timer = setTimeout(() => setRetry((n) => n + 1), RETRY_MS);
     })();
     return () => { gone = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.open` is asked once for each time the session is missing
   }, [offered, mine, closed, retry]);
+
+  // A session has the words it was opened with: with others it is closed, and opened again above.
+  const opened = React.useRef(said);
+  React.useEffect(() => {
+    if (opened.current === said) return;
+    const same = JSON.stringify(phrasesOf(opened.current)) === JSON.stringify(phrasesOf(said));
+    opened.current = said;
+    if (!same && mine) voice.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `voice.close` is asked once for each change of the words
+  }, [said]);
 
   // Whether it thinks first belongs to the conversation, which begins without. One the assistant does not know yet is told as well.
   const thinks = React.useRef(false);
@@ -227,5 +272,5 @@ export function Voice({ client, app }) {
 
   React.useEffect(() => () => exchange.close(), [exchange]);
 
-  return <Sides exchange={exchange} app={app} muted={muted} hidden={!words} />;
+  return <Sides exchange={exchange} app={app} muted={muted} hidden={!words} saying={saying} quiet={quiet} onQuiet={() => choose({ quiet: !silent.current })} />;
 }

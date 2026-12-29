@@ -14,13 +14,23 @@ public enum PointerOver
 
     /// <summary>The last exchange, which has a button.</summary>
     Card,
+
+    /// <summary>The speaker at the bubble's foot, which takes the voice away and brings it back.</summary>
+    Voice,
+
+    /// <summary>The stop at its other foot.</summary>
+    Stop,
 }
 
 /// <summary>Where the bubble and the words around it are on the desktop, in its pixels.</summary>
-public sealed record PointerPlaces(BubbleSpot? Bubble, IReadOnlyList<Area> Sides, Area Card)
+/// <param name="Voice">The speaker, with some room around it: the bubble lies behind both, and a press beside them is one on the microphone.</param>
+/// <param name="Stop">The stop, the same.</param>
+public sealed record PointerPlaces(BubbleSpot? Bubble, IReadOnlyList<Area> Sides, Area Card, Area Voice = default, Area Stop = default)
 {
     public PointerOver At(int x, int y) =>
-        Bubble?.Holds(x, y) == true ? PointerOver.Bubble
+        Voice.Contains(x, y) ? PointerOver.Voice
+        : Stop.Contains(x, y) ? PointerOver.Stop
+        : Bubble?.Holds(x, y) == true ? PointerOver.Bubble
         : Card.Contains(x, y) ? PointerOver.Card
         : Sides.Any(s => s.Contains(x, y)) ? PointerOver.Side
         : PointerOver.Nothing;

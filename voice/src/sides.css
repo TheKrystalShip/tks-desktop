@@ -151,3 +151,43 @@ body {
 /* ---- it cannot answer: why, and what there is to do about it ---- */
 .exchange__failed { display: flex; align-items: flex-start; gap: 9px; }
 .exchange__failed > svg { flex: none; margin-top: 3px; color: var(--danger-fg); }
+
+/* Of what is written while nobody hears it the end shows, which is the newest. */
+.side--written .side__words { display: flex; flex-direction: column; justify-content: flex-end; max-height: 80px; }
+
+/* ---- the two at the bubble's foot, over its edge when it rests: the speaker on the left, and on the right what stops everything. Each takes a press a little beside it too. ---- */
+.foot {
+  position: absolute;
+  top: 59.67px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  animation: foot-in var(--d-fast) var(--ease-out);
+}
+
+.foot--voice { left: -37px; }
+.foot--stop { left: 5px; }
+
+.foot__mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--surface-1);
+  border-radius: 50%;
+  color: var(--fg-1);
+  box-shadow: var(--shadow-2);
+}
+
+.foot--off .foot__mark { background: var(--fg-1); color: var(--surface-1); }
+.foot--hot .foot__mark { background: var(--danger-fg); color: var(--surface-1); }
+
+@keyframes foot-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .foot { animation: none; }
+}

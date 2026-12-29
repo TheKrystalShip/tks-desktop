@@ -118,7 +118,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     private DesktopApp()
     {
-        _bubble = new BubbleThread(new BubbleWindow(), Accent, BubblePlace.TopCentre);
+        _bubble = new BubbleThread(new BubbleWindow { Under = _page.Handle }, Accent, BubblePlace.TopCentre);
         _mouse = new BubbleMouse(
             () => _places with { Bubble = _bubble.Spot },
             over => _window.Do(() => Say(ToPage.Point(over))),
@@ -201,11 +201,18 @@ internal sealed partial class DesktopApp : IDisposable
 
     // Where the words are on the desktop, for the mouse.
     private void Place() => _places = new PointerPlaces(
-        null, [.. (_shown?.Sides ?? []).Select(s => PointerPlaces.OnDesktop(s, _page.Area, _page.Scale))], PointerPlaces.OnDesktop(_shown?.Card, _page.Area, _page.Scale));
+        null, [.. (_shown?.Sides ?? []).Select(s => PointerPlaces.OnDesktop(s, _page.Area, _page.Scale))], PointerPlaces.OnDesktop(_shown?.Card, _page.Area, _page.Scale),
+        PointerPlaces.OnDesktop(_shown?.Voice, _page.Area, _page.Scale), PointerPlaces.OnDesktop(_shown?.Stop, _page.Area, _page.Scale));
 
     private void Pressed(PointerOver on, bool right, int x, int y)
     {
-        if (on == PointerOver.Card)
+        if (on == PointerOver.Stop)
+        {
+            // The agent is another program: it cuts what it does and has the harness stop, as it does for the keys.
+            StopSignal.Give();
+            _stop.Pull();
+        }
+        else if (on is PointerOver.Card or PointerOver.Voice)
             Say(ToPage.Press((x - _page.Area.X) / _page.Scale, (y - _page.Area.Y) / _page.Scale));
         else if (right)
             Menu();

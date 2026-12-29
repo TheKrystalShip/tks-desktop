@@ -224,4 +224,14 @@ public class AppTests
         loading[centre + 3].Should().BeInRange(110, 120, "the faded bubble alone is there");
         muted[beside + 3].Should().BeGreaterThan(200, "the icon stands on a ground of its own, over whatever is on the desktop");
     }
+
+    [Fact]
+    public void A_press_at_the_bubble_s_foot_is_on_what_stands_there_and_not_on_the_bubble_behind_it()
+    {
+        var places = new PointerPlaces(new BubbleSpot(100, 100, 40), [], default, Voice: new Area(70, 110, 32, 32), Stop: new Area(110, 110, 32, 32));
+
+        (places.At(80, 120), places.At(120, 120), places.At(100, 90), places.At(105, 125)).Should().Be((PointerOver.Voice, PointerOver.Stop, PointerOver.Bubble, PointerOver.Bubble));
+        (places with { Voice = default, Stop = default }).At(80, 120).Should().Be(PointerOver.Bubble);
+        ToPage.Point(PointerOver.Stop).Over.Should().Be("stop");
+    }
 }

@@ -20,9 +20,9 @@ const box = (/** @type {Element | null} */ el) => {
  * The words beside the bubble: the person's on its left, the assistant's on its right, and the last exchange in a card below it
  * while the person points at it. The bubble is the app's own window (`src/Desktop/Bubble`), over the middle of this page.
  * No mouse reaches this page: the app tells where the person's is, and is told what stands where.
- * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean, hidden?: boolean }} props
+ * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean, hidden?: boolean, saying?: boolean, quiet?: boolean, onQuiet?: () => void }} props
  */
-export function Sides({ exchange, app, muted, hidden = false }) {
+export function Sides({ exchange, app, muted, hidden = false, saying = false, quiet = false, onQuiet }) {
   const now = useStore(exchange, (s) => s);
   // Without the words the bubble stands alone, whatever goes on.
   const shown = !hidden;
@@ -33,6 +33,8 @@ export function Sides({ exchange, app, muted, hidden = false }) {
   const left = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   const right = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   const card = React.useRef(/** @type {HTMLDivElement | null} */ (null));
+  const voice = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const stop = React.useRef(/** @type {HTMLButtonElement | null} */ (null));
   const accent = React.useRef(/** @type {HTMLSpanElement | null} */ (null));
 
   React.useEffect(() => app.listen((message) => {
@@ -41,7 +43,7 @@ export function Sides({ exchange, app, muted, hidden = false }) {
     if (message.kind === "press") document.elementFromPoint(message.x, message.y)?.closest("button")?.click();
   }), [app]);
 
-  const pointed = over === "bubble" || over === "card";
+  const pointed = ["bubble", "card", "voice", "stop"].includes(over);
   React.useEffect(() => {
     if (pointed) { setOpen(true); return undefined; }
     const timer = setTimeout(() => { setOpen(false); setCopied(false); }, CLOSING_MS);
@@ -61,14 +63,17 @@ export function Sides({ exchange, app, muted, hidden = false }) {
   const says = shown && !cannot && !end && now.say;
   const step = shown && !end && !says && now.working ? now.step : null;
   const parts = now.parts;
+  // At the bubble's foot, for whoever points at it. The speaker stays while the assistant is silent, or its silence would look like a fault.
+  const showsVoice = open || quiet;
+  const showsStop = open && (now.working || saying);
 
   React.useLayoutEffect(() => {
-    const tell = () => app.tell({ kind: "shown", sides: [...box(left.current), ...box(right.current)], card: box(card.current)[0] || null });
+    const tell = () => app.tell({ kind: "shown", sides: [...box(left.current), ...box(right.current)], card: box(card.current)[0] || null, voice: box(voice.current)[0] || null, stop: box(stop.current)[0] || null });
     tell();
     const watch = new ResizeObserver(tell);
     [left, right, card].forEach((r) => r.current && watch.observe(r.current));
     return () => watch.disconnect();
-  }, [app, you, end, says, step, parts, showsCard, cannot, now.answer, theme]);
+  }, [app, you, end, says, step, parts, showsCard, cannot, now.answer, theme, showsVoice, showsStop]);
 
   const copy = () => { app.tell({ kind: "copy", text: now.answer }); setCopied(true); };
 
@@ -81,7 +86,7 @@ export function Sides({ exchange, app, muted, hidden = false }) {
         </p></div>
       )}
       {(end || says || step) && !showsCard && (
-        <div ref={right} className="side side--it">
+        <div ref={right} className={"side side--it" + (says && now.written ? " side--written" : "")}>
           <div className="side__line">
             {end?.kind === "failed" && <span className="side__mark side__mark--failed"><Icon name="circle-alert" size={14} /></span>}
             {end?.kind === "stopped" && <span className="side__mark"><Icon name="square" size={14} /></span>}
@@ -92,6 +97,17 @@ export function Sides({ exchange, app, muted, hidden = false }) {
             <SegmentBar className="side__parts" label="Parts of the job" segments={parts.map((p) => ({ tone: SEGMENT[p.status] }))} />
           )}
         </div>
+      )}
+      {showsVoice && (
+        <Button ref={voice} variant="bare" className={"foot foot--voice" + (quiet ? " foot--off" : "")} aria-label={quiet ? "Speak" : "Quiet"} aria-pressed={quiet} onClick={onQuiet}>
+          <span className="foot__mark"><Icon name={quiet ? "volume-x" : "volume-2"} size={14} /></span>
+        </Button>
+      )}
+      {/* The app takes the press on it, since what it stops is not this page's alone. */}
+      {showsStop && (
+        <Button ref={stop} variant="bare" className={"foot foot--stop" + (over === "stop" ? " foot--hot" : "")} aria-label="Stop">
+          <span className="foot__mark"><Icon name="square" size={11} strokeWidth={3} /></span>
+        </Button>
       )}
       {cannot && (
         <section ref={card} className="exchange" aria-label="The assistant cannot answer">

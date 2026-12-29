@@ -8,6 +8,10 @@ import { createStore } from "@thekrystalship/krystal";
 const READ_MS = 1500;
 const END_MS = 5000;
 const SAID_MS = 1200;
+/** How long the last words of an answer nobody hears stay: so long for each of them, between the two. */
+const WORD_MS = 280, WRITTEN_LEAST_MS = 3500, WRITTEN_MOST_MS = 15000;
+/** As much of the end of an answer as can show, in characters. */
+const END_OF = 400;
 /** What was heard and came to nothing that shows. */
 const ALONE_MS = 6000;
 
@@ -16,7 +20,8 @@ const ALONE_MS = 6000;
  * @property {string} you what the person says or has just said, "" for nothing
  * @property {boolean} open they may still go on
  * @property {number} sure how many of those words, from the first, are certain
- * @property {string} say the sentence that is being said
+ * @property {string} say the sentence that is being said, or the end of what is being written while the assistant is silent
+ * @property {boolean} written it is the second: the end of it shows, and not the start
  * @property {{ label: string, at: string } | null} step what the assistant does now, and the window it named for it
  * @property {{ content: string, status: string }[]} parts the assistant's own list of what is to do in this job
  * @property {boolean} working a turn runs
@@ -27,7 +32,7 @@ const ALONE_MS = 6000;
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, sure: 0, say: "", step: null, parts: [], working: false, end: null, cannot: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, asked: "", answer: "" });
 
 /** The words of a text, as they are drawn. */
 const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
@@ -39,6 +44,9 @@ const alike = (/** @type {string[]} */ a, /** @type {string[]} */ b) => {
   while (n < a.length && n < b.length && plain(a[n]) === plain(b[n])) n++;
   return n;
 };
+
+/** A text without the signs that only shape it. */
+const bare = (/** @type {string} */ text) => text.replace(/```[^\n]*\n?/g, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(?:#{1,6}|[-*+]|\d+\.|>)\s+/gm, "").replace(/[*_`~|]+/g, "").replace(/\s+/g, " ").trim();
 
 const done = (parts) => parts.filter((p) => p.status === "completed").length;
 
@@ -115,11 +123,25 @@ function createExchange() {
     says(sentence) {
       if (!sentence) return;
       never("say");
-      set({ say: sentence });
+      set({ say: sentence, written: false });
       giveWay();
     },
+    /** What the assistant has written so far, while it is silent. */
+    writes(text) {
+      const words = bare(text);
+      if (!words) return;
+      never("say");
+      // Cut between two words.
+      set({ say: words.length > END_OF ? words.slice(words.indexOf(" ", words.length - END_OF) + 1) : words, written: true });
+      giveWay();
+    },
+    /** Nothing more is written: the last of it stays as long as it takes to read. */
+    wrote() {
+      const { say, written } = store.getState();
+      if (say && written) later("say", Math.min(WRITTEN_MOST_MS, Math.max(WRITTEN_LEAST_MS, wordsOf(say).length * WORD_MS)), () => set({ say: "" }));
+    },
     /** Nothing is being said. */
-    said() { if (store.getState().say) later("say", SAID_MS, () => set({ say: "" })); },
+    said() { if (store.getState().say && !store.getState().written) later("say", SAID_MS, () => set({ say: "" })); },
     /** The turn is over, with what it answered. */
     ends(answer, failed = "") {
       set({ working: false, step: null, answer });

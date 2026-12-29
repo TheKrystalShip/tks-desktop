@@ -15,6 +15,14 @@ public sealed class BubbleWindow : IBubbleSurface
     private Bitmap? _bitmap;
     private bool _shown;
 
+    // How often the window over this one is raised, in milliseconds: this one raises itself with every picture, and stands under it.
+    private const long RaisedEvery = 1000;
+
+    private long _raised;
+
+    /// <summary>A window that stands right over the bubble, with what is to be pressed at its edge; none by itself.</summary>
+    public nint Under { get; init; }
+
     public void Open() => _window = OpenOverlay();
 
     /// <summary>
@@ -73,7 +81,15 @@ public sealed class BubbleWindow : IBubbleSurface
         if (!_shown)
             Native.ShowWindow(_window, showNoActivate);
         _shown = true;
-        Native.SetWindowPos(_window, topMost, x, y, size, size, noActivate);
+        if (Under != 0 && Environment.TickCount64 - _raised > RaisedEvery)
+        {
+            // Another thread's window: it is asked, and not waited for.
+            const uint noSize = 0x1, noMove = 0x2, notWaited = 0x4000;
+            Native.SetWindowPos(Under, topMost, 0, 0, 0, 0, noActivate | noSize | noMove | notWaited);
+            _raised = Environment.TickCount64;
+        }
+
+        Native.SetWindowPos(_window, Under != 0 ? Under : topMost, x, y, size, size, noActivate);
         var dc = Native.GetDC(_window);
         Native.BitBlt(dc, 0, 0, size, size, _bitmap.Dc, 0, 0, sourceCopy);
         Native.ReleaseDC(_window, dc);

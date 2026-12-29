@@ -1,8 +1,9 @@
 import React from "react";
 import {
-  Button, IconButton, Menu, MenuItem, MenuSeparator, Meter, Select, SettingsRow, Slider, SettingsSection, Tab, TabList, TabPanel, Tabs, THEME_OPTS, ThemePicker, Toggle, useResolvedTheme, useStore,
+  Button, IconButton, Input, Menu, MenuItem, MenuSeparator, Meter, Select, SettingsRow, Slider, SettingsSection, Tab, TabList, TabPanel, Tabs, THEME_OPTS, ThemePicker, Toggle, useResolvedTheme, useStore,
 } from "@thekrystalship/krystal";
 import { AssistantMemory, chatAudio } from "@thekrystalship/krystal-chat";
+import { COMMANDS, plain, problemOf, wordFor } from "../spokenWords.js";
 import { choices, choose } from "../choices.js";
 import { First } from "./First.jsx";
 import { Answers } from "./Answers.jsx";
@@ -83,6 +84,47 @@ function Sample({ client }) {
   return <IconButton icon="play" size="sm" label="Hear it" disabled={busy} onClick={play} />;
 }
 
+/** What the person says for a command: kept once it can be one, and until then the word before holds. */
+function SpokenWord({ command, others }) {
+  const { id, word, does, icon } = command;
+  const said = useStore(choices, (s) => s.said);
+  const now = wordFor(said, id);
+  const [text, setText] = React.useState(now);
+  const [problem, setProblem] = React.useState(/** @type {string | null} */ (null));
+  React.useEffect(() => { setText(now); setProblem(null); }, [now]);
+  const keep = (/** @type {string} */ next) => {
+    const own = next.trim();
+    const why = own && plain(own) !== plain(word) ? problemOf(id, own, said, others) : null;
+    setProblem(why);
+    if (why) return;
+    const { [id]: _was, ...rest } = said;
+    choose({ said: own && plain(own) !== plain(word) ? { ...rest, [id]: own } : rest });
+    if (!own || plain(own) === plain(word)) setText(word);
+  };
+  return (
+    <SettingsRow icon={icon} title={does} sub={problem || undefined} tone={problem ? "danger" : undefined}>
+      {(said[id] || problem) && <IconButton icon="rotate-ccw" size="sm" label={`${word} again`} onClick={() => { setText(word); keep(word); }} />}
+      <Input className="settings__word" size="sm" aria-label={does} value={text} maxLength={40} invalid={!!problem}
+        onChange={(e) => setText(e.target.value)} onBlur={() => keep(text)} onKeyDown={(e) => { if (e.key === "Enter") keep(text); }} />
+    </SettingsRow>
+  );
+}
+
+function SpokenWords({ client }) {
+  // What else the assistant takes for a command is its session's to say, which the voice page holds.
+  const [others, setOthers] = React.useState([]);
+  React.useEffect(() => {
+    let gone = false;
+    Promise.resolve(client.voice?.()).then((session) => { if (!gone && session?.commands) setOthers(session.commands); }, () => {});
+    return () => { gone = true; };
+  }, [client]);
+  return (
+    <SettingsSection icon="quote" title="Words you say">
+      {COMMANDS.map((c) => <SpokenWord key={c.id} command={c} others={others} />)}
+    </SettingsSection>
+  );
+}
+
 function Speech({ app, told, client }) {
   const pause = useStore(choices, (s) => s.pause);
   const { keepMemory, threads, rate } = told.speech;
@@ -109,6 +151,7 @@ function Speech({ app, told, client }) {
           <Sample client={client} />
         </SettingsRow>
       </SettingsSection>
+      <SpokenWords client={client} />
       <SpeechModels app={app} models={told.models} />
     </div>
   );

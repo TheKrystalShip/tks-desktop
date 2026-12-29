@@ -49,7 +49,7 @@ beforeEach(() => {
       { kind: "audiooutput", deviceId: "h", label: "Headphones" }],
   } }));
 });
-afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000, think: false }); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000, think: false, quiet: false, said: {} }); vi.unstubAllGlobals(); });
 
 it("offers each microphone once, with the one of Windows first, and keeps what is chosen", async () => {
   await shown();
@@ -122,7 +122,7 @@ it("follows what the other page of the app has chosen", async () => {
   followChoices();
   window.localStorage.setItem("tks-desktop:choices", JSON.stringify({ words: false }));
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "tks-desktop:choices" })); });
-  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000, think: false });
+  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000, quiet: false, said: {}, think: false });
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "krystal:theme", newValue: "nord" })); });
   expect(document.documentElement.dataset.theme).toBe("nord");
 });
@@ -271,6 +271,34 @@ it("searches a long list of models, says what each costs, and lets none be chose
   await router({ state: "spent", lacks: "credits" });
   screen.getByText("No credits left");
   vi.useRealTimers();
+});
+
+it("has a word of the person's own for each command, and refuses one that is taken", async () => {
+  const commands = [{ name: "stop", phrases: ["stop", "stop it"] }, { name: "quiet", phrases: ["quiet"] }];
+  render(<Settings app={createAppSettings({ tell: (m) => asked.push(m), listen: (heard) => { tell = (m) => act(() => heard(m)); return () => {}; } })} client={{ memories: async () => [], voice: async () => ({ commands }) }} />);
+  await tell(TOLD);
+  tab("Speech");
+  await act(async () => {});
+  const field = (does) => screen.getByRole("textbox", { name: does });
+  const write = (does, text) => { fireEvent.change(field(does), { target: { value: text } }); fireEvent.blur(field(does)); };
+  expect(field("Stop speaking").value).toBe("Quiet");
+
+  write("Stop speaking", " Shush ");
+  expect(choices.getState().said).toEqual({ quiet: "Shush" });
+  write("Speak again", "shush!");
+  screen.getByText("Already used to stop speaking");
+  write("Speak again", "Stop it.");
+  screen.getByText("Already used for something else");
+  write("Speak again", "okay");
+  screen.getByText("Already an answer to a question");
+  write("Speak again", "now you may speak again");
+  screen.getByText("Three words at most");
+  expect(choices.getState().said, "the one before holds").toEqual({ quiet: "Shush" });
+  fireEvent.click(screen.getByRole("button", { name: "Speak again" }));
+  expect(field("Speak again").value).toBe("Speak");
+  write("Stop speaking", "");
+  expect(choices.getState().said).toEqual({});
+  expect(field("Stop speaking").value).toBe("Quiet");
 });
 
 it("keeps whether it thinks first, which the voice page reads", async () => {

@@ -10,10 +10,12 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Accent">The palette's accent: red, green and blue.</param>
 /// <param name="Sides">Where the words beside the bubble stand on the page.</param>
 /// <param name="Card">Where the last exchange stands on it, while it shows.</param>
+/// <param name="Voice">Where the speaker at the bubble's foot does.</param>
+/// <param name="Stop">Where the stop does.</param>
 public sealed record FromPage(
     string Kind, string? State = null, bool Muted = false, bool Talking = false, double Level = 0, string? Text = null,
     IReadOnlyList<byte>? Accent = null, IReadOnlyList<PagePlace>? Sides = null, PagePlace? Card = null,
-    bool Working = false, bool Saying = false, bool Stuck = false);
+    bool Working = false, bool Saying = false, bool Stuck = false, PagePlace? Voice = null, PagePlace? Stop = null);
 
 /// <summary>A place on the page, in its own pixels.</summary>
 public sealed record PagePlace(double X, double Y, double Width, double Height);
@@ -33,10 +35,12 @@ public sealed record ToPage(
         PointerOver.Bubble => "bubble",
         PointerOver.Side => "side",
         PointerOver.Card => "card",
+        PointerOver.Voice => "voice",
+        PointerOver.Stop => "stop",
         _ => "",
     });
 
-    /// <summary>The person pressed the card, at a place of the page.</summary>
+    /// <summary>The person pressed something of the page, at a place of it.</summary>
     public static ToPage Press(double x, double y) => new("press", X: x, Y: y);
 
     /// <summary>Why the assistant does not answer, which stands until something is done about it.</summary>

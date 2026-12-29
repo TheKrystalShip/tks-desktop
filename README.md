@@ -20,8 +20,10 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 - **The words beside the bubble** are the person's on its left, as they are spoken, gray while they may still change, and in the end as they were heard, and the assistant's on its right: the step it is at and the window it names for it, one segment for each part of its own
   to-do list, and then the sentence it is saying. They come and go by themselves. A side is seen through while the mouse is on it, every click goes through it, and no screenshot has it.
 - **Pointing at the bubble** shows the last exchange below it, with a button to copy the answer; while the assistant works, the parts of the job and the keys that stop it.
+- **The speaker at the bubble's foot**, there while it is pointed at, takes the assistant's voice away and brings it back, as *Quiet* and *Speak* do. What it answers is written beside the bubble meanwhile. It stays silent, over a restart too, and the crossed speaker stays with it.
+- **The stop at the other foot**, there while something is at work or being said, does what two presses of Escape do.
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*
-  leaves the microphone open for *Unmute* alone: what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
+  leaves the microphone open for *Unmute* alone (the four words are the person's to change, in the settings under *Speech*): what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
   icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*.
 - **Settings** is a window of its own, offered once the models are loaded, and what is changed there holds at once: the microphone, the speaker, the
   monitor of the bubble, the words beside it, starting with Windows, the language model and whether it thinks before it answers, how it listens and speaks and with which models, the palette, the programs the assistant never uses,

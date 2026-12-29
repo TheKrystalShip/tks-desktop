@@ -3,6 +3,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { chatAudio } from "@thekrystalship/krystal-chat";
 import { assistantSays } from "@thekrystalship/krystal-chat/lib/acpSays";
 import { Voice } from "../src/Voice.jsx";
+import { choices, choose } from "../src/choices.js";
 
 // The microphone is the listener's: what the page hands it is what is under test, and a test speaks through it.
 let mic;
@@ -48,6 +49,7 @@ const said = (client, outcome) => {
 };
 
 beforeEach(() => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem() {} });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   told = [];
   vi.spyOn(chatAudio, "playClip").mockResolvedValue(undefined);
@@ -55,7 +57,7 @@ beforeEach(() => {
   vi.spyOn(chatAudio, "duck").mockImplementation(() => {});
   vi.spyOn(chatAudio, "restore").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ quiet: false, said: {} }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("listens from the start, in a session that speaks", async () => {
   const client = await begun();
@@ -191,4 +193,32 @@ it("shows what it heard and the step it is at, with the window the step names", 
   expect(side("it")).toBe("Stopped");
   await client.turn("t1", assistantSays("t1").ended());
   expect(side("it")).toBe("Stopped");
+});
+
+it("falls silent when it is told to, goes on writing, and has its voice back when it is told so", async () => {
+  const client = await begun();
+  expect(client.openVoice.mock.calls[0][0].words).toEqual({ quiet: ["Quiet", "Be quiet", "Quiet please"], speak: ["Speak", "You can speak", "Speak to me"] });
+  const conversationId = client.openVoice.mock.calls[0][0].conversationId;
+  await client.emit({ type: "turn.started", conversationId, turnId: "t1" });
+
+  await said(client, { became: "quiet" });
+  expect(choices.getState().quiet).toBe(true);
+  expect(chatAudio.stop).toHaveBeenCalled();
+  await client.tell("t1", assistantSays("t1").wrote("It is moved."));
+  expect(document.querySelector(".side--it").textContent).toBe("It is moved.");
+  expect(state().saying).toBe(false);
+  await said(client, { became: "repeat", say: "Again." });
+  expect(client.say).not.toHaveBeenCalled();
+
+  await said(client, { became: "speak" });
+  expect(choices.getState().quiet).toBe(false);
+  await said(client, { became: "answer", say: "Yes." });
+  expect(client.say).toHaveBeenCalledTimes(1);
+});
+
+it("opens its session anew with the words the person chose", async () => {
+  const client = await begun();
+  act(() => choose({ said: { mute: "Cover your ears", quiet: "Shush" } }));
+  await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
+  expect(client.openVoice.mock.calls[1][0].words).toMatchObject({ mute: ["Cover your ears"], quiet: ["Shush"] });
 });

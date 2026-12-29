@@ -139,3 +139,39 @@ it("shows a word plainly once two readings in a row have it, and quietly again w
   tell(() => exchange.heard("and put it in my calendar.", false, "more"));
   expect(unsure()).toBe("");
 });
+
+it("has the speaker and the stop at the bubble's foot for whoever points at it, and the speaker for as long as it is silent", () => {
+  const button = (name) => screen.queryByRole("button", { name });
+  tell(() => { exchange.begins(); exchange.does({ label: "Type", at: "" }, []); });
+  expect([button("Quiet"), button("Stop")]).toEqual([null, null]);
+  toPage({ kind: "point", over: "bubble" });
+  expect(button("Quiet")).not.toBeNull();
+  expect(Object.keys(told.findLast((m) => m.kind === "shown"))).toEqual(["kind", "sides", "card", "voice", "stop"]);
+  toPage({ kind: "point", over: "stop" });
+  expect(button("Stop").className).toContain("foot--hot");
+  tell(() => exchange.ends("Done."));
+  expect(button("Stop"), "there is nothing to stop").toBeNull();
+  toPage({ kind: "point", over: "" });
+  pass(5000);
+  expect(button("Quiet")).toBeNull();
+
+  cleanup();
+  const pressed = vi.fn();
+  render(<Sides exchange={exchange} app={app} muted={false} quiet onQuiet={pressed} />);
+  act(() => button("Speak").click());
+  expect(pressed).toHaveBeenCalledTimes(1);
+});
+
+it("follows what is written while nobody hears it, and leaves it as long as it takes to read", () => {
+  tell(() => { exchange.begins(); exchange.writes("## The **invoice** is in [Invoices](file:///x)."); });
+  expect(side("it")).toBe("The invoice is in Invoices.");
+  expect(document.querySelector(".side--written")).not.toBeNull();
+  const long = Array.from({ length: 200 }, (_, i) => `word${i}`).join(" ");
+  tell(() => { exchange.writes(long); exchange.ends(long); exchange.said(); exchange.wrote(); });
+  expect(side("it").endsWith("word199")).toBe(true);
+  expect(side("it").length).toBeLessThanOrEqual(400);
+  pass(SAID_MS + 5000);
+  expect(side("it")).not.toBe("");
+  pass(15_000);
+  expect(side("it")).toBe("");
+});

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0
+
+- **The assistant can be silenced without being stopped.** *Quiet*, or the speaker at the bubble's foot, ends the voice at once while the answer goes on being written beside the bubble, until *Speak* or another click. It stays so over a restart.
+- **A stop at the bubble's foot** does what Esc Esc does. Both are there while the bubble is pointed at; the speaker stays while the assistant is silent.
+- **The words for it can be changed,** with those for the microphone (*Mute*, *Unmute*), in the settings under *Speech*.
+- It takes a harness from 25.6.0.
+
 ## 0.30.1
 
 - **OpenCode shows every model it has, the free ones too.** When it refuses one, the card says that no free requests are left and offers another model.

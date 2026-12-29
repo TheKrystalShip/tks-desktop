@@ -23,6 +23,8 @@ A change here is tried by starting the app on Windows.
 - **The words and the bubble are two windows, one over the other, that agree on one place:** `PageWindow` stands at the top of the work area in the middle, as `BubbleThread` does, and `voice/src/sides.css` leaves room for a bubble of 109.33 px. Move one
   and the others have to follow.
 - **A window that is see-through needs a black brush.** With the white one of `STATIC` the whole window shows as a pale sheet, though every check of the page is right.
+- **The page's window stands over the bubble's,** for the two buttons at its foot: `BubbleWindow.Under` keeps the bubble right below it, and raises it now and then as the bubble raised itself.
+- **The stop is pulled in two programs:** the app silences the voice, and the agent cuts its hands and has the harness stop. Each hears the keys by itself, and for the button the app gives `StopSignal`.
 - **No click reaches the page.** Its window lets the mouse through, so `BubbleMouse` tells the page what the person's mouse is on and takes a press on the card, which the page then does itself. The page says where its words
   stand (`shown`). The agent's own moves carry `Native.Marker` and are nobody pointing.
 - **The web view, the menu and `Mute` belong to the app's own thread.** From any other thread go through `AppWindow.Do`. An
