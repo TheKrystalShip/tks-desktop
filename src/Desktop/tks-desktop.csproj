@@ -12,9 +12,9 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.45.1</Version>
+    <Version>0.45.2</Version>
     <!-- What Task Manager calls the program. -->
-    <AssemblyTitle>TKS Assistant</AssemblyTitle>
+    <AssemblyTitle>TKS Desktop</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- An MCP server over stdio, published natively on the system it runs on. What each system does its own way is behind

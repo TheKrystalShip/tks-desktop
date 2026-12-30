@@ -64,7 +64,7 @@ found = {(n, u): (l, c, t) for n, u, l, c, t in [*((n, u, l, c, []) for n, u, l,
 nameless = sorted(n for (n, _), (licence, _, inside) in found.items() if not licence and not inside)
 if nameless:
     sys.exit("These name no licence: " + ", ".join(nameless))
-out = ["TKS Assistant is free software under the GNU General Public License, version 3 (LICENSE). It carries the work of others, under these terms.", ""]
+out = ["TKS Desktop is free software under the GNU General Public License, version 3 (LICENSE). It carries the work of others, under these terms.", ""]
 for (name, url), (licence, owner, inside) in sorted(found.items(), key=lambda f: f[0][0].lower()):
     out += ["-" * 100, name, *(x for x in (url, licence and "Licence: " + licence, owner) if x), ""]
     out += [t for text in inside for t in (text, "")] or ([MIT, ""] if licence == "MIT" else [])

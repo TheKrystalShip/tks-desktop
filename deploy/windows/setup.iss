@@ -3,7 +3,9 @@
 ; or by .github/workflows/release.yml. With Uninstaller the first run leaves the uninstaller in that folder to be signed, and the next one takes it from there.
 ; It installs for the person who runs it, so Windows asks for no administrator. The models are not in it: the app gets them on its first start.
 
-#define Name "TKS Assistant"
+#define Name "TKS Desktop"
+; What the folder, the entry that starts it with Windows and the app's mutex are called on every computer that has it (src/Desktop/Windows/App).
+#define Kept "TKS Assistant"
 #define Program "tks-desktop.exe"
 ; The class of the app's own window (src/Desktop/Windows/App/AppWindow.cs).
 #define Window "TksDesktopApp"
@@ -22,7 +24,7 @@ AppPublisher=TheKrystalShip
 VersionInfoVersion={#Version}
 VersionInfoProductTextVersion={#Version}
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\{#Name}
+DefaultDirName={autopf}\{#Kept}
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 MinVersion=10.0.19041
@@ -32,7 +34,7 @@ WizardStyle=modern
 SetupIconFile={#Icon}
 UninstallDisplayIcon={app}\{#Program}
 UninstallDisplayName={#Name}
-OutputBaseFilename=TKS-Assistant-Setup-{#Version}
+OutputBaseFilename=TKS-Desktop-Setup-{#Version}
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=force
@@ -63,7 +65,11 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Program}"; Comment: "Talk to t
 
 [Registry]
 ; The app's settings have the same switch, and write the same value.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Name}"; ValueData: """{app}\{#Program}"""; Tasks: startup; Check: IsNew
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Kept}"; ValueData: """{app}\{#Program}"""; Tasks: startup; Check: IsNew
+
+[UninstallDelete]
+; One that was renamed is not in the list of what was installed.
+Type: files; Name: "{autodesktop}\{#Name}.lnk"
 
 [Run]
 Filename: "{tmp}\webview.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NoWebView
@@ -102,18 +108,36 @@ function Closed: Boolean;
 var
   Tries: Integer;
 begin
-  if CheckForMutexes('{#Name}') then
+  if CheckForMutexes('{#Kept}') then
     PostMessage(FindWindowByClassName('{#Window}'), $10, 0, 0);
   for Tries := 1 to 75 do
-    if CheckForMutexes('{#Name}') then
+    if CheckForMutexes('{#Kept}') then
       Sleep(200);
-  Result := not CheckForMutexes('{#Name}');
+  Result := not CheckForMutexes('{#Kept}');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   if not Closed then
     Result := '{#Name} is still open. Close it, then try again.';
+end;
+
+{ A shortcut of the first name is this app's too, wherever the person kept it. }
+procedure Renamed(Folder: String);
+begin
+  if FileExists(Folder + '\{#Kept}.lnk') then
+    if FileExists(Folder + '\{#Name}.lnk') then
+      DeleteFile(Folder + '\{#Kept}.lnk')
+    else
+      RenameFile(Folder + '\{#Kept}.lnk', Folder + '\{#Name}.lnk');
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if Step <> ssPostInstall then
+    Exit;
+  Renamed(ExpandConstant('{autoprograms}'));
+  Renamed(ExpandConstant('{autodesktop}'));
 end;
 
 { Where Microsoft says that the runtime's version stands. }
@@ -139,7 +163,7 @@ var
 begin
   if Step <> usUninstall then
     Exit;
-  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#Name}');
+  RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#Kept}');
   if SuppressibleMsgBox('Delete the downloaded models, the settings and what the assistant remembers as well?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
   begin
     Exec(ExpandConstant('{app}\{#Program}'), 'remove-models', '', SW_HIDE, ewWaitUntilTerminated, Code);

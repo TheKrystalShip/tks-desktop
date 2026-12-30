@@ -51,7 +51,7 @@ internal static class LinuxDesktops
             try
             {
                 GtkApp.Open();
-                GtkApp.Say("TKS Assistant", problem);
+                GtkApp.Say(Product.Name, problem);
             }
             catch (Exception ex) when (ex is DllNotFoundException or InvalidOperationException)
             {

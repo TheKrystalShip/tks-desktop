@@ -5,7 +5,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"; assistant="${ASSISTANT_REPO:-$repo/../tks-assistant}"; out="${1:?a folder for the programs}"
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj")"
 runtime=win-x64; [[ "$(uname)" == Linux ]] && runtime=linux-x64
-product=("-p:Product=TKS Assistant" "-p:InformationalVersion=$version" -p:IncludeSourceRevisionInInformationalVersion=false)
+product=("-p:Product=TKS Desktop" "-p:InformationalVersion=$version" -p:IncludeSourceRevisionInInformationalVersion=false)
 publish() { dotnet publish "$2" -c Release -r "$runtime" -o "$out/$1" -nologo -warnaserror "${product[@]}"; }
 publish app "$repo/src/Desktop/tks-desktop.csproj"
 publish harness "$assistant/src/Harness/TheKrystalShip.Harness.csproj"

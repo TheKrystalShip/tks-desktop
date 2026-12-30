@@ -24,7 +24,7 @@
   16 to 19 ms, so `MostText` of them take more than a minute. Raise it with `MostText` or `BetweenCharacters`.
 - **Renaming or removing a tool can keep the agent from starting.** A person's own `off-limits.json` may name it, and an
   unknown name there ends the program. Say in `CHANGELOG.md` that the name has to be taken out.
-- The list of tools in `README.md` is written by hand.
+- The list of tools in `docs/agent.md` is written by hand.
 
 ## An action in `Operator`
 

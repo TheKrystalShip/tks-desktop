@@ -35,7 +35,7 @@ internal sealed class Person(string desktop, Func<TimeSpan> still) : IPerson
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(Entry)!);
-            File.WriteAllText(Entry, $"[Desktop Entry]\nType=Application\nName=TKS Assistant\nExec=\"{Environment.ProcessPath}\"\nIcon={GtkApp.Picture}\nTerminal=false\n");
+            File.WriteAllText(Entry, $"[Desktop Entry]\nType=Application\nName={Product.Name}\nExec=\"{Environment.ProcessPath}\"\nIcon={GtkApp.Picture}\nTerminal=false\n");
         }
     }
 

@@ -40,7 +40,7 @@ public sealed class RouterSignIn : IDisposable
         }
 
         var challenge = Encoded(SHA256.HashData(Encoding.ASCII.GetBytes(_proof)));
-        Page = $"{Site}auth?callback_url={Uri.EscapeDataString($"http://localhost:{port}/signed-in")}&code_challenge={challenge}&code_challenge_method=S256&state={_state}&key_label={Uri.EscapeDataString("TKS Assistant")}";
+        Page = $"{Site}auth?callback_url={Uri.EscapeDataString($"http://localhost:{port}/signed-in")}&code_challenge={challenge}&code_challenge_method=S256&state={_state}&key_label={Uri.EscapeDataString(Product.Name)}";
     }
 
     /// <summary>What to open in the browser.</summary>
@@ -91,7 +91,7 @@ public sealed class RouterSignIn : IDisposable
                 {
                 }
 
-                var page = !ours ? "" : $"<!doctype html><meta charset=utf-8><title>TKS Assistant</title><body style=\"font:18px system-ui;display:grid;place-items:center;height:90vh\"><p>{(code is null ? "Not signed in." : "Signed in.")} You can close this page.</p>";
+                var page = !ours ? "" : $"<!doctype html><meta charset=utf-8><title>{Product.Name}</title><body style=\"font:18px system-ui;display:grid;place-items:center;height:90vh\"><p>{(code is null ? "Not signed in." : "Signed in.")} You can close this page.</p>";
                 var body = Encoding.UTF8.GetBytes(page);
                 await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {(ours ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"), patience.Token).ConfigureAwait(false);
                 await stream.WriteAsync(body, patience.Token).ConfigureAwait(false);

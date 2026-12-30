@@ -62,7 +62,7 @@ The app itself, whichever system it runs on. `dotnet test` covers all but `Deskt
   that starts each model as a process of its own, and those would be outside the job that ends everything with the app
   (`ITether`).
 - **A new program** is added to `StackPlan.For`, to what `DesktopApp.OpenWhenReadyAsync` waits for, to `scripts/bundle.sh` (and
-  `scripts/publish-in-vm.sh` when it is built there) and to the table in `README.md`. `Stack` does not start at all while
+  `scripts/publish-in-vm.sh` when it is built there) and to the table in `docs/guide.md`. `Stack` does not start at all while
   one of its files is missing.
 
 `VoiceMessages.cs` and `VoiceStanding.cs` are one half of an agreement with the voice page, and `SettingsMessages.cs` of one with

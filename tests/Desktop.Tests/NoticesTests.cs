@@ -111,7 +111,7 @@ public sealed class NoticesTests
     [Fact]
     public void Why_nothing_can_be_seen_is_said()
     {
-        _way.Look(null, "message").Should().Match<TheKrystalShip.Agent.Mcp.ToolOutcome>(o => o.IsError && o.Content.Contains("not switched on a program") && o.Content.Contains("TKS Assistant settings"));
+        _way.Look(null, "message").Should().Match<TheKrystalShip.Agent.Mcp.ToolOutcome>(o => o.IsError && o.Content.Contains("not switched on a program") && o.Content.Contains("TKS Desktop settings"));
         Allow("mail");
         _way.Look("Discord", "message").Should().Match<TheKrystalShip.Agent.Mcp.ToolOutcome>(o => o.IsError && o.Content.Contains("notifications of Discord"));
         _way.Look("Alex", "message").Content.Should().Contain("No notification of \"Alex\"").And.Contain("Mail");

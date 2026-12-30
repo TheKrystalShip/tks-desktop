@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 `tks-desktop` is the assistant on a person's own computer: the agent that works the desktop, on Windows and on Linux with X11, and on Windows the
-app that runs the whole assistant by voice. `README.md` says what it does; the scope and the owner's
+app that runs the whole assistant by voice. `README.md` shows people what it is for, `docs/guide.md` is everything the app does, and `docs/agent.md` how the agent works; the scope and the owner's
 decisions are `../kgsm-docs/plans/desktop-agent.md`. The workspace rules in `../CLAUDE.md` bind this repo.
 
 ## Commands
@@ -16,7 +16,7 @@ scripts/presence-golden.sh                    # the bubble's expected states, fr
 ```
 
 The Native AOT binary is published on Windows, with the Visual Studio C++ tools: `scripts/publish-in-vm.sh <folder> [app] [harness] [front]` does
-it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/installer.sh` make the setup program of it (`README.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
+it in the test machine, from each repository's last commit; `scripts/bundle.sh` and `scripts/installer.sh` make the setup program of it (`docs/guide.md`). Expect no IL or ILC warning. `tools/trial/run.sh windows|linux <folder>` gives the agent a person's tasks there
 with a real model and judges what is left on the machine; `--prove` in place of the folder holds its checks against machines where the tasks
 are and are not done, with no model (`tools/trial/README.md`). **What came of every run is in `tools/trial/RESULTS.md`: a "before" that stands there is not run again.**
 

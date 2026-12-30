@@ -19,7 +19,7 @@ namespace TheKrystalShip.Desktop.App;
 /// </summary>
 internal sealed partial class DesktopApp : IDisposable
 {
-    private const string Title = "TKS Assistant";
+    private const string Title = Product.Name;
 
     private static readonly string Kept = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tks-assistant");
     private static readonly string RememberedFile = Path.Combine(Kept, "app.json");

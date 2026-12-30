@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.2
+
+- **It is called TKS Desktop,** in its menu, its settings, its shortcuts and its setup program. An installation is updated in place, with its settings and models as they are.
+
 ## 0.45.1
 
 - **A folder with a long path is watched and no other.** The path was cut at 80 characters, and a folder of a similar name could be taken for it.

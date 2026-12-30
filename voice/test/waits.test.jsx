@@ -92,7 +92,7 @@ it("keeps a tick for what ended while nobody was there, and what follows it, unt
 
 it("lists what the app gets itself, whose cross ends the download, and leads to all of them where they do not fit", () => {
   stand(zip(), film, bread);
-  act(() => waits.gets([{ id: "whisper", name: "Whisper small", how: "TKS Assistant · 210 of 488 MB", percent: 43 }]));
+  act(() => waits.gets([{ id: "whisper", name: "Whisper small", how: "TKS Desktop · 210 of 488 MB", percent: 43 }]));
   point("card", 0);
   expect(rows()).toHaveLength(3);
   expect(rows()[0]).toContain("Stop the download");

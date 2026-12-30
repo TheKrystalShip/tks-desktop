@@ -107,5 +107,5 @@ public class OffLimitsTests
 
     [Fact]
     public void The_assistant_does_not_change_its_own_settings() =>
-        new OffLimits(new OffLimitsFile()).Reason(new WindowInfo(1, "TKS Assistant settings", "tks-desktop", OffLimits.SettingsWindow, default)).Should().Contain("your own settings");
+        new OffLimits(new OffLimitsFile()).Reason(new WindowInfo(1, "TKS Desktop settings", "tks-desktop", OffLimits.SettingsWindow, default)).Should().Contain("your own settings");
 }

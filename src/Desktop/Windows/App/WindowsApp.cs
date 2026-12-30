@@ -8,7 +8,7 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal static class WindowsApp
 {
-    public static AppStart Start { get; } = new(Alone, Make, problem => AppWindow.Say("TKS Assistant", problem));
+    public static AppStart Start { get; } = new(Alone, Make, problem => AppWindow.Say(Product.Name, problem));
 
     // By this name the installer knows that the app runs.
     private static Mutex? Alone()

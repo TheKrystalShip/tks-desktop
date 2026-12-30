@@ -7,4 +7,4 @@ program has its digest. The libraries of others are carried as their publishers 
 downloads the models a person picks from Hugging Face llama.cpp from GitHub, and what joins Claude Code and Codex to it from npm and Node.js, and their [privacy](https://huggingface.co/privacy) [policies](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) hold there. The setup program downloads
 Microsoft's WebView2 on a computer that has none.
 
-**Removing it:** Windows' *Settings*, *Apps*, *TKS Assistant*. It asks whether the models, the settings and the memory go too.
+**Removing it:** Windows' *Settings*, *Apps*, *TKS Desktop*. It asks whether the models, the settings and the memory go too.

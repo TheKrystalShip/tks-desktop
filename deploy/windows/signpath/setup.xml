@@ -5,7 +5,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="TKS-Assistant-Setup-${version}.exe" product-name="TKS Assistant" product-version="${version}">
+    <pe-file path="TKS-Desktop-Setup-${version}.exe" product-name="TKS Desktop" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

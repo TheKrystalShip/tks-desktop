@@ -30,6 +30,6 @@ for file in webview.exe app.tgz setup.iss app.ico; do give "$stage/$file" C:/set
 on 'powershell -NoProfile -Command "$s = Get-AuthenticodeSignature C:\setup\webview.exe; if ($s.Status -ne 1 -and $s.Status -ne \"Valid\" -or $s.SignerCertificate.Subject -notmatch \"O=Microsoft Corporation\") { exit 1 }"' \
     || { echo "The installer of WebView2 is not signed by Microsoft" >&2; exit 1; }
 on "cd C:\\setup && tar -xzf app.tgz && C:\\inno\\ISCC.exe /Q /DVersion=$version /DFrom=C:\\setup\\app /DWebView=C:\\setup\\webview.exe /DIcon=app.ico /OC:\\setup\\out setup.iss"
-scp -q "${opts[@]}" -P 2222 "tester@127.0.0.1:C:/setup/out/TKS-Assistant-Setup-$version.exe" "$at/" </dev/null
+scp -q "${opts[@]}" -P 2222 "tester@127.0.0.1:C:/setup/out/TKS-Desktop-Setup-$version.exe" "$at/" </dev/null
 on 'rmdir /S /Q C:\setup\app & del C:\setup\app.tgz' >/dev/null
-ls -l "$at/TKS-Assistant-Setup-$version.exe"
+ls -l "$at/TKS-Desktop-Setup-$version.exe"

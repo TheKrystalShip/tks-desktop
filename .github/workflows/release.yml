@@ -197,4 +197,4 @@ jobs:
             if [[ '${{ needs.build.outputs.signed }}' != true ]]; then echo; echo 'This version is not signed, so Windows warns of it: *More info*, then *Run anyway*.'; fi
             echo; echo '[Signature and privacy](https://github.com/TheKrystalShip/tks-desktop/blob/main/docs/code-signing.md)'
           } >notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Assistant $VERSION" --notes-file notes.md --verify-tag setup/*.exe setup/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Desktop $VERSION" --notes-file notes.md --verify-tag setup/*.exe setup/SHA256SUMS.txt

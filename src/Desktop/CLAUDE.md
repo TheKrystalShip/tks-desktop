@@ -11,7 +11,7 @@ This covers what the whole program shares, with `Stop/`, `Harness/` and `Pages/`
   one's streams (`DesktopEntries.Start` in `Linux/Common/`).
 - **What both programs share reports with `Console.Error`,** as `BubbleThread` and `KeyboardWatch` do. In the app `DesktopApp`
   sends its lines to `app.log`, and only whole ones: `ErrorLog` writes nothing for a `Write` without a line's end.
-- **A new `TKS_DESKTOP_` setting** goes into `DesktopSettings.From` and the table in `README.md`. Under the app it reaches
+- **A new `TKS_DESKTOP_` setting** goes into `DesktopSettings.From` and the table in `docs/agent.md`. Under the app it reaches
   the agent when `settings.env` names it, as the harness hands its environment on. The app itself reads none of them: its
   bubble takes the defaults of `DesktopSettings`.
 - **What an older harness lacks fails without an error.** One that does not say when a turn has ended leaves the bubble on

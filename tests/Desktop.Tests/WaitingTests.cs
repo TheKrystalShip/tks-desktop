@@ -325,6 +325,6 @@ public sealed class WaitingTests : IDisposable
         ToPage.Point(PointerOver.Card).Row.Should().BeNull();
 
         ToPage.Gets(new DownloadStanding([new PartStanding("w", "Whisper small", 488_000_000, 210_000_000), new PartStanding("t", "Smart Turn", 5, 5)], Running: true, null)).Things
-            .Should().ContainSingle().Which.Should().Be(new Getting("w", "Whisper small", "TKS Assistant · 210 of 488 MB", 43));
+            .Should().ContainSingle().Which.Should().Be(new Getting("w", "Whisper small", "TKS Desktop · 210 of 488 MB", 43));
     }
 }

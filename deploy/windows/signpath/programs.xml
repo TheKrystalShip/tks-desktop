@@ -6,10 +6,10 @@
   </parameters>
   <zip-file>
     <pe-file-set>
-      <include path="tks-desktop.exe" product-name="TKS Assistant" product-version="${version}" />
-      <include path="tks-assistant.exe" product-name="TKS Assistant" product-version="${version}" />
-      <include path="tks-assistant-front.exe" product-name="TKS Assistant" product-version="${version}" />
-      <include path="tks-voice.exe" product-name="TKS Assistant" product-version="${version}" />
+      <include path="tks-desktop.exe" product-name="TKS Desktop" product-version="${version}" />
+      <include path="tks-assistant.exe" product-name="TKS Desktop" product-version="${version}" />
+      <include path="tks-assistant-front.exe" product-name="TKS Desktop" product-version="${version}" />
+      <include path="tks-voice.exe" product-name="TKS Desktop" product-version="${version}" />
       <include path="uninstaller.exe" />
       <for-each>
         <authenticode-sign />

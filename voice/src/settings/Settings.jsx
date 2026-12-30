@@ -198,7 +198,7 @@ function Programs({ app, told }) {
 function About({ app, told }) {
   return (
     <div className="settings__column">
-      <SettingsSection icon="info" title="TKS Assistant">
+      <SettingsSection icon="info" title="TKS Desktop">
         <SettingsRow icon="package" title="Version" value={told.version} mono />
         <SettingsRow icon="cpu" title="Model" value={told.model} mono />
         <SettingsRow icon="scroll-text" title="Logs"><Button variant="secondary" size="sm" icon="folder-open" onClick={() => app.ask("openLogs")}>Open folder</Button></SettingsRow>

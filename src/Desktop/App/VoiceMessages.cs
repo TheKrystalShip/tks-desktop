@@ -86,7 +86,7 @@ public sealed record Getting(string Id, string Name, string How, int Percent)
     {
         var large = part.Bytes >= 1_000_000_000;
         string Size(long bytes) => large ? (bytes / 1e9).ToString("0.0", CultureInfo.InvariantCulture) : (bytes / 1_000_000).ToString(CultureInfo.InvariantCulture);
-        return new(part.Id, part.Name, $"TKS Assistant · {Size(part.Got)} of {Size(part.Bytes)} {(large ? "GB" : "MB")}", (int)(part.Got * 100 / Math.Max(1, part.Bytes)));
+        return new(part.Id, part.Name, $"{Product.Name} · {Size(part.Got)} of {Size(part.Bytes)} {(large ? "GB" : "MB")}", (int)(part.Got * 100 / Math.Max(1, part.Bytes)));
     }
 }
 

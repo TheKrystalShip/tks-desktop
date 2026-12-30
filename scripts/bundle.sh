@@ -13,7 +13,7 @@ cp "$at/build/app/tks-desktop$exe" "$at/build/app/off-limits.json" "$repo/LICENS
 cp -r "$at/build/harness" "$at/build/front" "$to/"
 (cd "$repo/voice" && npm ci --silent --no-audit --no-fund && npm run -s build >/dev/null); cp -r "$repo/voice/dist" "$to/voice-page"
 dotnet publish "$voice/src/Daemon/tks-voice.csproj" -c Release -r "$runtime" --self-contained -o "$to/voice" -nologo -v q -warnaserror \
-    "-p:Product=TKS Assistant" "-p:InformationalVersion=$version" -p:IncludeSourceRevisionInInformationalVersion=false
+    "-p:Product=TKS Desktop" "-p:InformationalVersion=$version" -p:IncludeSourceRevisionInInformationalVersion=false
 # Kokoro's voices and ONNX Runtime's CUDA half serve Kokoro alone, which the app does not speak with.
 rm -rf "$to/voice/voices" "$to"/voice/{,lib}onnxruntime_providers_{cuda,tensorrt}.{dll,so}
 projects=("$repo/src/Desktop/tks-desktop.csproj" "$assistant/src/Harness/TheKrystalShip.Harness.csproj" "$assistant/src/Front/TheKrystalShip.Assistant.Front.csproj" "$voice/src/Daemon/tks-voice.csproj")
