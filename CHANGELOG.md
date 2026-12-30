@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.1
+
+- **A folder with a long path is watched and no other.** The path was cut at 80 characters, and a folder of a similar name could be taken for it.
+
 ## 0.45.0
 
 - **It waits for what comes to the computer:** a new file in a folder, a USB stick or a memory card, a headset, the battery at a level the person names, the charger, the internet that is back, and the end of printing. It does then what was asked for in advance: "when the scan arrives in the Scans folder, open it".

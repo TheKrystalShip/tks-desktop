@@ -87,6 +87,14 @@ public sealed class DevicesTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_with_a_long_path_is_found_whole()
+    {
+        var deep = In("Documents/The papers of the old house by the harbour/Everything that was scanned since the spring of 2019/Scans");
+        Directory.CreateDirectory(deep);
+        Id(Asks("new_file", deep)).Should().Contain($"|{deep}|");
+    }
+
+    [Fact]
     public void A_path_that_was_guessed_leads_to_the_folder_of_its_name()
     {
         Id(Asks("new_file", In("Scans"))).Should().Contain($"|{In("Documents/Office/Scans")}|");

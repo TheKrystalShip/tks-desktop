@@ -182,7 +182,8 @@ public class ClipboardTests
     {
         using var bench = With();
         bench.Clipboard.Add(Text("hello"));
-        (await Paste(bench, bench.Ask(), item)).Content.Should().Contain(said);
+        // A whole path begins with its drive on Windows.
+        (await Paste(bench, bench.Ask(), item.StartsWith('/') && OperatingSystem.IsWindows() ? "C:" + item : item)).Content.Should().Contain(said);
         bench.Desktop.Log.Should().BeEmpty();
     }
 

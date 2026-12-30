@@ -24,7 +24,7 @@ public sealed class LinuxAppTests : IDisposable
         Machine.FreeIn("MemTotal:       16114040 kB\nMemFree:         1000000 kB\nMemAvailable:   13000000 kB\n").Should().Be(13_000_000L * 1024);
     }
 
-    [Fact]
+    [LinuxFact]
     public void A_secret_is_read_by_the_person_alone_and_gone_with_its_file()
     {
         var (secrets, file) = (new Secrets(), Path.Combine(_folder, "homes", "remote", "key"));
@@ -37,7 +37,7 @@ public sealed class LinuxAppTests : IDisposable
         File.GetUnixFileMode(file).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task The_stop_given_in_the_app_is_pulled_in_the_agent()
     {
         var place = Path.Combine(_folder, "stop");
@@ -52,7 +52,7 @@ public sealed class LinuxAppTests : IDisposable
         await pulled.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    [Fact]
+    [LinuxFact]
     public void An_archive_keeps_its_programs_startable_and_the_short_names_of_its_libraries()
     {
         var from = Path.Combine(_folder, "engine.tar.gz");
@@ -73,5 +73,15 @@ public sealed class LinuxAppTests : IDisposable
         File.GetUnixFileMode(Path.Combine(to, "server")).Should().HaveFlag(UnixFileMode.UserExecute);
         File.GetUnixFileMode(Path.Combine(to, "lib.so.1")).Should().NotHaveFlag(UnixFileMode.UserExecute);
         File.ReadAllBytes(Path.Combine(to, "lib.so")).Should().Equal(1);
+    }
+}
+
+/// <summary>A test of what only a Linux has: rights of files, sockets that are files, links. Elsewhere it is passed over.</summary>
+internal sealed class LinuxFactAttribute : FactAttribute
+{
+    public LinuxFactAttribute()
+    {
+        if (!OperatingSystem.IsLinux())
+            Skip = "Only on Linux";
     }
 }

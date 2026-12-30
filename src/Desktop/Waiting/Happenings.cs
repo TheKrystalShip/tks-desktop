@@ -129,7 +129,8 @@ public sealed partial class Happenings(IWindows windows, IMedia? media, Signs si
     {
         var said = string.Join(' ', (name ?? "").Replace(Between, ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         said = Waiting.Said.WithoutWhatHappens(said) ?? said;
-        if (said.Length > 80)
+        // A folder's path is needed whole.
+        if (said.Length > 80 && what != NewFile)
             said = said[..80];
         lock (_gate)
         {
