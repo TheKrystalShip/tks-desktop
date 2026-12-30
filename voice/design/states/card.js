@@ -52,7 +52,7 @@ export const CARD = [
       "While it is open, the words on either side of the bubble are gone.",
     ],
     states: [
-      { name: "The bubble is pointed at", shows: "window", bubble: "rest", play: async (s) => { answers(s); s.waitsFor([BUILD()]); await s.point("bubble"); } },
+      { name: "The bubble is pointed at", shows: "window", bubble: {}, play: async (s) => { answers(s); s.waitsFor([BUILD()]); await s.point("bubble"); } },
     ],
   },
   {

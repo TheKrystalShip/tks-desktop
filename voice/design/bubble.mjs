@@ -1,45 +1,66 @@
-// bubble.mjs — the bubble as a drawing: what the reference (`krystal-chat`'s speakingPresence) paints, written down as lines and circles.
-import { BOX, createPresence, drawBubble } from "../node_modules/@thekrystalship/krystal-chat/dist/chat/speakingPresence.js";
+// bubble.mjs — what the app paints itself: asks `paint/`, which runs the app's own code, and makes pictures of its answers.
+import { Buffer } from "node:buffer";
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 
-const n = (/** @type {number} */ v) => Number(v.toFixed(2));
-let made = 0;
+const here = dirname(fileURLToPath(import.meta.url));
+/** The bubble's box on the page, and how much finer its picture is. */
+export const BOX = 109.33;
+const SIZE = 328;
 
-/** What the bubble's drawing asks of a canvas, kept as SVG. */
-function pen() {
-  const drawn = [], defs = [];
-  let path = "";
-  const ctx = {
-    fillStyle: "", strokeStyle: "", globalAlpha: 1, lineWidth: 1,
-    clearRect() {}, save() {}, restore() {}, setTransform() {},
-    beginPath() { path = ""; },
-    closePath() { path += "Z"; },
-    moveTo(x, y) { path += `M${n(x)} ${n(y)}`; },
-    lineTo(x, y) { path += `L${n(x)} ${n(y)}`; },
-    quadraticCurveTo(a, b, x, y) { path += `Q${n(a)} ${n(b)} ${n(x)} ${n(y)}`; },
-    bezierCurveTo(a, b, c, d, x, y) { path += `C${n(a)} ${n(b)} ${n(c)} ${n(d)} ${n(x)} ${n(y)}`; },
-    arc(x, y, r) { path += `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`; },
-    createRadialGradient(x, y, _, cx, cy, r) {
-      const id = `glow${made++}`, stops = [];
-      defs.push(() => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}">${stops.join("")}</radialGradient>`);
-      return { addColorStop(at, color) { stops.push(color === "transparent" || /, ?0\)$/.test(color) ? `<stop offset="${at}" stop-color="currentColor" stop-opacity="0"/>` : `<stop offset="${at}" stop-color="${color}"/>`); }, toString: () => `url(#${id})` };
-    },
-    fill() { drawn.push(`<path d="${path}" fill="${ctx.fillStyle}" opacity="${n(ctx.globalAlpha)}"/>`); },
-    stroke() { drawn.push(`<path d="${path}" fill="none" stroke="${ctx.strokeStyle}" stroke-width="${n(ctx.lineWidth)}" opacity="${n(ctx.globalAlpha)}"/>`); },
-  };
-  return { ctx, svg: () => `<defs>${defs.map((d) => d()).join("")}</defs>${drawn.join("")}` };
+const run = (command, args, input) => {
+  const done = spawnSync(command, args, { input, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (done.status) throw new Error(`${command} ${args[0]}: ${done.stderr || done.stdout}`);
+  return done.stdout.trim().split("\n");
+};
+
+let built = false;
+/** Asks the program, a line for a line. */
+export function ask(lines) {
+  if (!built) run("dotnet", ["build", join(here, "paint/paint.csproj"), "-v", "q", "-nologo"]);
+  built = true;
+  return run("dotnet", [join(here, "paint/bin/Debug/net10.0/paint.dll")], `${lines.join("\n")}\n`);
 }
 
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const chunk = (kind, data) => {
+  const body = Buffer.concat([Buffer.from(kind, "latin1"), data]);
+  let c = 0xffffffff;
+  for (const b of body) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+  const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+  size.writeUInt32BE(data.length);
+  sum.writeUInt32BE((c ^ 0xffffffff) >>> 0);
+  return Buffer.concat([size, body, sum]);
+};
+/** A PNG of blue, green, red and alpha, premultiplied. */
+const png = (/** @type {Buffer} */ pixels) => {
+  const rows = Buffer.alloc(SIZE * (SIZE * 4 + 1));
+  for (let y = 0, at = 0, to = 0; y < SIZE; y++) {
+    to++;
+    for (let x = 0; x < SIZE; x++, at += 4, to += 4) {
+      const alpha = pixels[at + 3], whole = (v) => (alpha ? Math.min(255, Math.round((v * 255) / alpha)) : 0);
+      rows.set([whole(pixels[at + 2]), whole(pixels[at + 1]), whole(pixels[at]), alpha], to);
+    }
+  }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(SIZE, 0);
+  head.writeUInt32BE(SIZE, 4);
+  head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+};
+
+/** A name for a bubble that looks so. */
+export const nameOf = ({ who, bare, pose = "rests", ...how } = {}, theme = "dark") =>
+  ["bubble", who || theme, bare ? "bare" : pose, ...Object.entries(how).filter(([, v]) => v).map(([k]) => k)].join("-");
+
 /**
- * The bubble in one of its poses.
- * @param {"rest" | "works"} pose
+ * The pictures of bubbles, by their names.
+ * @param {{ name: string, colour: string, avatar: string, bubble: any }[]} all
+ * @returns {Map<string, Buffer>}
  */
-export function bubbleOf(pose) {
-  const model = createPresence();
-  model.start({ reduced: false });
-  let s = model.step(0, 0);
-  // Long enough for it to have come in, and a voice in the middle of a word.
-  for (let i = 0; i < 180; i++) s = model.step(1 / 60, pose === "works" ? 0.35 + 0.3 * Math.sin(i / 5) : 0);
-  const { ctx, svg } = pen();
-  drawBubble(ctx, s, "currentColor");
-  return `<svg class="bubble" viewBox="0 0 ${BOX} ${BOX}" aria-hidden="true"><g opacity="${n(s.opacity)}" transform="translate(${n(BOX / 2)} ${n(BOX / 2)}) scale(${n(s.scale)}) translate(${n(-BOX / 2)} ${n(-BOX / 2)})">${svg()}</g></svg>`;
+export function paint(all) {
+  const answers = ask(all.map(({ colour, avatar, bubble: b }) => `bubble ${SIZE} ${colour} ${b.pose || "rests"} ${!!b.faded} ${!!b.mark} ${!!b.talking} ${b.level || 0} ${!!b.records} ${avatar || "-"}`));
+  return new Map(all.map((one, i) => [one.name, png(Buffer.from(answers[i], "base64"))]));
 }

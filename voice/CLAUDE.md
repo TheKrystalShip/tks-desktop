@@ -11,7 +11,7 @@ what the page tells the app. `settings.html` is the settings window (`src/settin
 - **Whoever answers is one `Provider`** (`src/settings/Answers.jsx`), this computer too, and `Entry` knows no other difference between them. A new agent needs nothing here. What one reports is a row by what it is: a choice, a switch or a measure.
 - **`waits.js` makes a row of what is waited for,** for the card below the bubble and for the settings alike. The harness tells how each stands (`monitors.updated`); the page asks the app only whether the person is there (`over`, answered with `away`).
 - **It thinks while it neither does nor writes anything** (`does` in `exchange.js`), whether or not who answers tells the thoughts: some keep them to themselves. A turn's thoughts come as one text without a break between two steps, so
-  `exchange.js` cuts it where a thought began. Their design is sheet 69 of the canvas, in `Thoughts.jsx`.
+  `exchange.js` cuts it where a thought began. They are drawn in `Thoughts.jsx`.
 - **The window is 600 pixels high and what does not fit is cut off without an error.** Of the rows of what is waited for as many are drawn as fit (`most` in `Sides.jsx`); whatever else grows has a height of its own. No wheel reaches the page: a long text moves with buttons.
 - **What is shown is only what is known.** There is no bar without the assistant's own list, no window without one that the step names, and no
   sentence without its words, which come with the sound (`onSentence`).

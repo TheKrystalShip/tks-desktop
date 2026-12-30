@@ -11,6 +11,7 @@ dotnet build tks-desktop.slnx                 # 0 warnings expected
 dotnet test  tests/Desktop.Tests              # hermetic, on any system
 tests/Checks/run.sh windows|linux <folder>    # what only a real system can say, in its test machine; results land in <folder>, which is deleted first. CHECKS_ONLY names one check, or several joined by commas
 (cd voice && npm ci && npm run lint && npm test && npm run build)   # the app's voice page
+(cd voice && npm run draw)                    # the sheets of the design canvas, from the app as it is (voice/design/README.md)
 tools/voice-check/run.sh                      # talks to the voice page in a browser: a harness, a front, the speech daemon and the model of this machine, with the page as it was last built
 scripts/presence-golden.sh                    # the bubble's expected states, from Pocket's
 ```
@@ -42,7 +43,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Windows/App`: those parts on Windows: the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
 - `src/Desktop/Linux/Common/Gtk`, `src/Desktop/Linux/X11`: the same on Linux: GTK and WebKitGTK for every desktop, and the window of the words, the mouse and the bubble on X11.
 - `src/Desktop/App/PersonFolders.cs`, `DesktopApp.Files.cs`: the folders the assistant searches. The harness holds the index and the app asks it (`/knowledge/files`); `FilesTold` is what the page is told, and a run that indexes swaps the server that embeds (`StackPlan.FilesName` on the processor, `FilesCardName` on the card, one address) and stops what is in the way on the card.
-- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is sheets 49 to 52, 62 and 69 of the canvas `DfwrjsMNSAd93KZHtWGyrE`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is on the pages Settings, Installing and Who answers. A change to how a session behaves is
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. How they look is on the design canvas, drawn by `voice/design`. The settings page, which is the first start as well, is in `voice/src/settings`. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: the parts a desktop is made of (`Parts.cs`: `IScreen`, `IWindows`, `IHands`, `IPrograms`, `INames`, `IArranger` or `ITiles`, `IMedia`, `IVideo`, `IBin`), and `Frame`, a picture of the screen: compared, scaled, PNG.
@@ -57,15 +58,15 @@ Shut them down when they are not in use: their memory is the game servers'.
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
 - `src/Desktop/Captures`: what is captured for the person: which area a box means (`CaptureArea`), the recording's pace (`Clip`), the GIF, the outline's measures and times (`Outline`, drawn by `Windows/OutlineWindows.cs`) and the agent's link to the app (`CaptureLink`), which has the red dot and the still. `Tools/Operator.Capture.cs` is the tool. On Windows `ScreenCopy` takes
-  the pictures from the graphics card and `VideoFile` writes the MP4. How it looks is sheet 64 of the canvas `DfwrjsMNSAd93KZHtWGyrE`.
+  the pictures from the graphics card and `VideoFile` writes the MP4.
 - `src/Desktop/Notes`: how common things are done, a document for each kind of window. `Tools/HowTo.cs` says which belongs to a window, and `Operator.LookAsync` gives it once a turn.
 - `src/Desktop/Waiting`: what goes on by itself and can be waited for: `UnderWay` finds a thing by the name the person gives it and says how far it is, `BrowserDownloads` and `SteamGames` are the sorts (`IGoingOn`), each told by the system as its files change. Where they are on a system is `Windows/Waits.cs` and `Linux/Common/Waits.cs`. The waiting itself is the harness's
-  (`../kgsm-docs/systems/assistant/harness.md`, "Monitors"). How it looks is sheet 66 of the canvas, in `voice/src/waits.js`, `Waits.jsx` and `settings/Waiting.jsx`.
+  (`../kgsm-docs/systems/assistant/harness.md`, "Monitors"). What the person sees of it is `voice/src/waits.js`, `Waits.jsx` and `settings/Waiting.jsx`.
 - `src/Desktop/Waiting/Happenings.cs`: what happens by itself and is over in a moment. It finds which thing is meant, keeps it by an id that says all that is needed to find it again, and knows when it has happened. What a system tells for it are its `Signs` (`Signs.cs`: `IRuns`, `ICalls`, `IAttention`): `Windows/RunningPrograms.cs`, `Microphones.cs`, `Flashing.cs`, `Linux/Common/ProcRuns.cs`, `PulseCalls.cs`, `Linux/X11/XAttention.cs`. Windows and media come from the parts
   that work them. The assistant's own programs are left out (`Run.OfThis`), so a check starts what it waits for apart from itself.
 - `src/Desktop/Waiting/Happenings.Devices.cs`: the same for what comes to the computer: files (`Folders.cs` finds a folder by its name), drives, headsets, the battery, the internet, printing. Its signs are plain questions, asked once a second while a wait stands: `Windows/Waits.cs`, `PluggedDrives.cs`, `SoundDevices.cs`, `PrintQueues.cs`, `Linux/Common/Waits.cs`, `Devices.cs`, `PulseSinks.cs`, `Network.cs`, `CupsJobs.cs`.
 - `src/Desktop/Notices`: the notifications: `NoticeBook` keeps those of the programs that are switched on, for a day and in memory, `NoticeLink` tells the agent what the app keeps, `Messages` is what the model asks and what a wait watches. A system's are an `INoticeSource`: `Windows/NoticeCentre.cs`, `Linux/Common/NoticeBus.cs`. The programs are always the system's
-  own list, never one written here. The page is `voice/src/settings/Notifications.jsx`, sheet 68 of the canvas.
+  own list, never one written here. The page is `voice/src/settings/Notifications.jsx`.
 - `src/Desktop/Windows/WinRt.cs`: how Windows' own objects are called by the places of their methods, for `Media.cs` and `NoticeCentre.cs`.
 - `src/Desktop/Clipboards`: the assistant's clipboard (`ClipboardHistory`, kept on the disk) and what is asked of the system's (`IClipboard`, which is `Windows/SystemClipboard.cs`). `Tools/Operator.Clipboard.cs` is what goes in and how it is pasted.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
@@ -86,8 +87,9 @@ Shut them down when they are not in use: their memory is the game servers'.
   writes and the agent only reads.
 - **Files go to the recycle bin and never past it** (owner's rule, no setting): every click, key, drag and text passes `Operator.NotForGoodAsync`. What a system
   knows of it is its `IBin`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
-- **What a person sees is drawn first,** on the canvas `DfwrjsMNSAd93KZHtWGyrE` (https://claude.ai/artifact/DfwrjsMNSAd93KZHtWGyrE), and built once the owner has approved it. It has a page for each feature. A new sheet stands on its feature's page and takes the next number of the whole canvas, by which
-  the docs name it. The chat's own canvas, where the bubble itself is drawn, is `9fnzKMUVRt1yTggvpfRXGK`.
+- **What a person sees is drawn first,** on the canvas https://claude.ai/artifact/DfwrjsMNSAd93KZHtWGyrE, on its page Proposals, and built once the owner has approved it. **Read its page Start here, or `voice/design/states`, before a change to what is seen:** they have every state of the app as it is.
+- **A change to what is seen changes its sheets in the same piece of work:** the state in `voice/design/states`, `npm run draw` in `voice/`, and what came of it sent to the canvas (`voice/design/README.md`). A sheet is not drawn when a word or a measure it names is gone from the code. The chat's own canvas, where the bubble itself is drawn, is
+  `9fnzKMUVRt1yTggvpfRXGK`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
 ## Rules by folder
