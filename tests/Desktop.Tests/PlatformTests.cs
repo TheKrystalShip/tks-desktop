@@ -72,7 +72,7 @@ public sealed partial class PlatformTests
     {
         var all = new FakeDesktop().Whole;
 
-        (all with { Names = null, Bin = null }).Told().Should().Be("The desktop is fake, without: bubble, names, outline, recycle bin, waiting.");
+        (all with { Names = null, Bin = null }).Told().Should().Be("The desktop is fake, without: bubble, names, outline, recycle bin, waiting, notifications.");
     }
 
     [Fact]

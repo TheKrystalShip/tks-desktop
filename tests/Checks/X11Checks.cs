@@ -65,11 +65,13 @@ internal static class X11Checks
         });
 
         var (home, settings) = (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
-        await DownloadChecks.RunAsync(b,
+        Browser[] browsers =
         [
             new("Firefox", "/usr/bin/firefox", "firefox", new[] { Path.Combine(settings, "mozilla/firefox"), Path.Combine(home, ".mozilla/firefox") }.FirstOrDefault(Directory.Exists) ?? ""),
             new("Chromium", "/usr/bin/chromium", "chromium", Path.Combine(settings, "chromium")),
-        ], Path.Combine(home, "Downloads"));
+        ];
+        await DownloadChecks.RunAsync(b, browsers, Path.Combine(home, "Downloads"));
+        await NoticeChecks.RunAsync(b, browsers);
 
         await b.Check("every window", async () =>
         {

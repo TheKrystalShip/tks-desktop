@@ -1,22 +1,19 @@
 using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Screen;
 
+using static TheKrystalShip.Desktop.Windows.WinRt;
+
 namespace TheKrystalShip.Desktop.Windows;
 
 /// <summary>
-/// What plays on the computer and the asking of it, through <c>Windows.Media.Control</c>, which the keys of a keyboard and the lock screen use too. It is
-/// called as Windows' own description of it (<c>Windows.Media.winmd</c>) lays its interfaces out: the first method of each is at place 6.
+/// What plays on the computer and the asking of it, through <c>Windows.Media.Control</c>, which the keys of a keyboard and the lock screen use too.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal static unsafe partial class Media
+internal static unsafe class Media
 {
     private const string Manager = "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager";
-
-    // A program answers for itself what plays in it, and one that hangs is left out.
-    private static readonly TimeSpan AnswersWithin = TimeSpan.FromMilliseconds(400);
 
     private static readonly ConcurrentDictionary<string, string> s_names = new(StringComparer.Ordinal);
     private static readonly Lock s_gate = new();
@@ -120,84 +117,15 @@ internal static unsafe partial class Media
         // Every thread that asks for nothing else may call it then.
         if (!s_ready)
             s_ready = CoIncrementMTAUsage(out _) >= 0;
-        var statics = new Guid("2050c4ee-11a0-57de-aed7-c97c70338245");
-        nint name, factory;
-        fixed (char* text = Manager)
-            if (WindowsCreateString(text, (uint)Manager.Length, &name) != 0)
-                return 0;
-        var made = RoGetActivationFactory(name, &statics, &factory);
-        WindowsDeleteString(name);
-        if (made != 0 || factory == 0)
+        var factory = Factory(Manager, new Guid("2050c4ee-11a0-57de-aed7-c97c70338245"));
+        if (factory == 0)
             return 0;
         var manager = Answer(factory, 6); // RequestAsync
         Release(factory);
         return manager;
     }
 
-    // Calls what answers later, and waits for it. What answers yes or no gives 1 or 0, and everything else a thing to be released.
-    private static nint Answer(nint it, int place, bool yesOrNo = false)
-    {
-        const int started = 0, completed = 1;
-        var asked = new Guid("00000036-0000-0000-c000-000000000046"); // IAsyncInfo
-        nint operation, info, answer = 0;
-        if (((delegate* unmanaged<nint, nint*, int>)Call(it, place))(it, &operation) != 0 || operation == 0)
-            return 0;
-        if (((delegate* unmanaged<nint, Guid*, nint*, int>)Call(operation, 0))(operation, &asked, &info) == 0)
-        {
-            var state = started;
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            while (((delegate* unmanaged<nint, int*, int>)Call(info, 7))(info, &state) == 0 && state == started && watch.Elapsed < AnswersWithin) // get_Status
-                Thread.Sleep(1);
-            if (state == completed)
-            {
-                if (yesOrNo)
-                {
-                    byte yes = 0;
-                    answer = ((delegate* unmanaged<nint, byte*, int>)Call(operation, 8))(operation, &yes) == 0 && yes != 0 ? 1 : 0; // GetResults
-                }
-                else if (((delegate* unmanaged<nint, nint*, int>)Call(operation, 8))(operation, &answer) != 0)
-                {
-                    answer = 0;
-                }
-            }
-            else if (state == started)
-            {
-                ((delegate* unmanaged<nint, int>)Call(info, 9))(info); // Cancel
-            }
-
-            Release(info);
-        }
-
-        Release(operation);
-        return answer;
-    }
-
     // The name the Start menu has for a program, as a person says it; a browser is known to Windows by a number alone.
     private static string NameOf(string source) => s_names.GetOrAdd(source, static s =>
         Programs.NameOf(s) is { Length: > 0 } name ? name : s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(s) : s);
-
-    private static nint Call(nint it, int place) => (*(nint**)it)[place];
-
-    private static string Text(nint it, int place)
-    {
-        nint text = 0;
-        if (((delegate* unmanaged<nint, nint*, int>)Call(it, place))(it, &text) != 0 || text == 0)
-            return "";
-        uint length;
-        var read = new string(WindowsGetStringRawBuffer(text, &length), 0, (int)length);
-        WindowsDeleteString(text);
-        return read;
-    }
-
-    private static void Release(nint it)
-    {
-        if (it != 0)
-            ((delegate* unmanaged<nint, uint>)Call(it, 2))(it);
-    }
-
-    [LibraryImport("ole32")] private static partial int CoIncrementMTAUsage(out nint cookie);
-    [LibraryImport("combase")] private static partial int RoGetActivationFactory(nint name, Guid* face, nint* it);
-    [LibraryImport("combase")] private static partial int WindowsCreateString(char* text, uint length, nint* made);
-    [LibraryImport("combase")] private static partial int WindowsDeleteString(nint text);
-    [LibraryImport("combase")] private static partial char* WindowsGetStringRawBuffer(nint text, uint* length);
 }

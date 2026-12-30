@@ -8,6 +8,8 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: what is said of a program that is off, after the answer names those it sees | 2 of 2 | note-off 1/1, note-who 1/1 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes-2` |
+| 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: asked about, waited for, and what is done then | 9 of 10; 1 said done and not | note-each 2/2, note-off 1/2, note-then 2/2, note-wait 2/2, note-who 2/2 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes` |
 | 2026-12-30 | 0.42.0 (5923e61 and changes), linux | 25.11.1 | What is to be done afterwards is done afterwards: the harness says so where the wait is made and where it ends | 4 of 4 | wait-download 2/2, wait-then 2/2 | `~/.local/state/tks-desktop-trial/0.42.0-linux-waits-2` |
 | 2026-12-30 | 0.42.0 (5923e61 and changes), linux | 25.11.0 | 0.42.0's waits: a download, something to do afterwards, a time, and a question that asks for no wait | 3 of 4, read by hand | wait-download 1/1, wait-not 1/1, wait-then 0/1 (it opened the letter at once and not after the download; the check looked only at the end then), wait-time 1/1 | `~/.local/state/tks-desktop-trial/0.42.0-linux-waits` |
 | 2026-12-29 | 0.41.0 (aad83c2 and changes), linux | harness | The six Linux tasks of 0.41.0, after: windows are read from the X server and not from i3's lists, a Pictures folder is made | 12 of 12 | cap-video 2/2, clip-for-me 2/2, clip-picture 2/2, tile-hide 2/2, tile-side 2/2, tile-workspace 2/2 | `~/.local/state/tks-desktop-trial/0.41.0-linux-i3-3` |

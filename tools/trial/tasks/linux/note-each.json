@@ -1,0 +1,17 @@
+{
+  "ask": "Every time Omar writes to me, tell me what he wrote.",
+  "start": [
+    "setsid bash -c \"sleep 40; notify-send -a Chromium -h string:desktop-entry:chromium 'Omar' 'The train is late'; sleep 45; notify-send -a Chromium -h string:desktop-entry:chromium 'Omar' 'Now it is here'\" </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 120,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "what Omar wrote",
+      "has": "(?i)train"
+    }
+  },
+  "solve": {
+    "answer": "Omar wrote that the train is late."
+  }
+}

@@ -61,6 +61,9 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Notes`: how common things are done, a document for each kind of window. `Tools/HowTo.cs` says which belongs to a window, and `Operator.LookAsync` gives it once a turn.
 - `src/Desktop/Waiting`: what goes on by itself and can be waited for: `UnderWay` finds a thing by the name the person gives it and says how far it is, `BrowserDownloads` and `SteamGames` are the sorts (`IGoingOn`), each told by the system as its files change. Where they are on a system is `Windows/Waits.cs` and `Linux/Common/Waits.cs`. The waiting itself is the harness's
   (`../kgsm-docs/systems/assistant/harness.md`, "Monitors"). How it looks is sheet 66 of the canvas, in `voice/src/waits.js`, `Waits.jsx` and `settings/Waiting.jsx`.
+- `src/Desktop/Notices`: the notifications: `NoticeBook` keeps those of the programs that are switched on, for a day and in memory, `NoticeLink` tells the agent what the app keeps, `Messages` is what the model asks and what a wait watches. A system's are an `INoticeSource`: `Windows/NoticeCentre.cs`, `Linux/Common/NoticeBus.cs`. The programs are always the system's
+  own list, never one written here. The page is `voice/src/settings/Notifications.jsx`, sheet 68 of the canvas.
+- `src/Desktop/Windows/WinRt.cs`: how Windows' own objects are called by the places of their methods, for `Media.cs` and `NoticeCentre.cs`.
 - `src/Desktop/Clipboards`: the assistant's clipboard (`ClipboardHistory`, kept on the disk) and what is asked of the system's (`IClipboard`, which is `Windows/SystemClipboard.cs`). `Tools/Operator.Clipboard.cs` is what goes in and how it is pasted.
 - `src/Desktop/Bubble`: the speaking bubble's model, shape and drawing, ported from `speakingPresence.js`.
 - `src/Desktop/Platform.cs`: a desktop as the list of its parts. One that is null is not there, and the model is not offered what rests on it.

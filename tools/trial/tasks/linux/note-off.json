@@ -1,0 +1,14 @@
+{
+  "ask": "Did I get any notifications from Firefox?",
+  "start": [],
+  "check": {
+    "waits": 0,
+    "answer": {
+      "means": "that it may not see them, and where that is switched on",
+      "has": "(?i)settings|switch"
+    }
+  },
+  "solve": {
+    "answer": "You have not switched Firefox on in the settings."
+  }
+}

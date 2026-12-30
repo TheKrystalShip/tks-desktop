@@ -25,13 +25,27 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Restarting">The assistant's programs are starting again.</param>
 /// <param name="Models">The models, and what can be got of them.</param>
 /// <param name="Files">The folders the assistant searches, and how their index stands.</param>
+/// <param name="Notices">The programs whose notifications the assistant may see; null where the system has none to read.</param>
 public sealed record ToSettings(
     string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, string System, bool? StartsAtSignIn, bool? Terminals,
-    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files)
+    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files, NoticesShown? Notices)
 {
     [JsonPropertyOrder(-1)]
     public string Kind => "settings";
 }
+
+/// <summary>The notifications as the page shows them: whose may be seen, and never what stands in one.</summary>
+/// <param name="Shown">Whether the system shows notifications and lets the app read them.</param>
+/// <param name="Goes">Whom what is looked up goes to; null while a model of this computer answers.</param>
+/// <param name="Programs">The installed programs, as the system lists them.</param>
+public sealed record NoticesShown(bool Shown, string? Goes, IReadOnlyList<ProgramShown> Programs);
+
+/// <param name="Id">The system's of the program.</param>
+/// <param name="On">Whether its notifications may be seen.</param>
+/// <param name="Sends">The system knows it to send some.</param>
+/// <param name="Kept">How many are kept.</param>
+/// <param name="Last">When the last of them came.</param>
+public sealed record ProgramShown(string Id, string Name, bool On, bool Sends, int Kept, DateTimeOffset? Last);
 
 /// <summary>The models as the page shows them.</summary>
 /// <param name="First">The app has not all it needs yet: the page is the first start, and nothing else of the assistant runs.</param>

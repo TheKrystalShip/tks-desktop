@@ -1080,6 +1080,14 @@ public sealed partial class Operator(
             }
         }, new Vain($"open {program}", " It has shown no window yet: wait for it before opening it again."));
 
+    /// <summary>Has the app show the person its own settings, which nothing but the person works.</summary>
+    internal Task<ToolOutcome> ShowSettingsAsync(CallMeta call, Notices.Messages messages, CancellationToken cancellationToken) =>
+        RunAsync(call, cancellationToken, async (pass, token) =>
+        {
+            pass.Check();
+            return await messages.OpenSettingsAsync(token);
+        });
+
     // The menu's programs the agent may open, as many as a small model reads without losing its place.
     private string Installed()
     {

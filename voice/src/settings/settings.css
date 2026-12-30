@@ -42,6 +42,13 @@ body { margin: 0; }
 
 .settings__quiet { color: var(--fg-3); }
 
+/* What finds a row in a long list, beside what is done with all of them. */
+.settings__find {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
 /* The first start: what there is to choose, and under it, always in sight, the one thing to press. */
 .first {
   display: flex;

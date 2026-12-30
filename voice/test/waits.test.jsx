@@ -122,3 +122,15 @@ it("ends what an earlier conversation still waited for", async () => {
   await act(async () => waits.begin());
   expect(client.stopMonitor.mock.calls).toEqual([["old"]]);
 });
+
+it("waits for a message as for a download, says how often one came, and opens the program that sent it", () => {
+  const alex = zip({ id: "m_alex", prompt: "Tell me what Alex wrote.", progress: far({ name: "Alex writes", kind: "message", detail: "Discord · Nothing yet" }) });
+  expect(rowOf(alex)).toMatchObject({ icon: "message-circle", name: "Alex writes", how: "Discord · Nothing yet", then: "", state: "" });
+  expect(rowOf({ ...alex, once: false }).how).toBe("Each time · Nothing yet");
+  expect(rowOf({ ...alex, once: false, runs: [{ outcome: "woke" }, { outcome: "failed" }, { outcome: "woke" }] }).how).toBe("Each time · 2 so far");
+  expect(rowOf({ ...alex, endedAt: "2026-12-30T14:32:00Z", endedBecause: "woke", progress: far({ name: "Alex wrote", kind: "message", detail: "Discord · On my way", state: "over", place: "program:discord" }) }))
+    .toMatchObject({ icon: "check", name: "Alex wrote", state: "over", act: { kind: "open", label: "Open", place: "program:discord" } });
+  stand(alex);
+  point("card", 0);
+  expect(rows()[0]).toBe("Alex writesStop waiting");
+});

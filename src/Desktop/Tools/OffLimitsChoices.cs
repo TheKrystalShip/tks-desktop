@@ -9,7 +9,7 @@ namespace TheKrystalShip.Desktop.Tools;
 public sealed record ChosenProgram(string Name, string Program);
 
 /// <summary>
-/// What the person chose in the app's settings of what is off limits. It stands beside <see cref="OffLimitsFile"/> and not in it, so that the list
+/// What the person chose in the app's settings of what is off limits, and of whom the assistant may see the notifications. It stands beside <see cref="OffLimitsFile"/> and not in it, so that the list
 /// that comes with the program goes on being updated with it. The app writes it and the agent, a process of its own, reads it.
 /// </summary>
 public sealed record OffLimitsChoices
@@ -24,6 +24,9 @@ public sealed record OffLimitsChoices
     public bool Terminals { get; init; } = true;
 
     public IReadOnlyList<ChosenProgram> Programs { get; init; } = [];
+
+    /// <summary>The programs whose notifications the assistant may see, by the system's own id of each. None is until the person switches it on.</summary>
+    public IReadOnlyList<ChosenProgram> Notifications { get; init; } = [];
 
     /// <param name="settings">The folder the person's programs keep their settings in.</param>
     public static string PathIn(string settings) => Path.Combine(settings, "tks-desktop", FileName);

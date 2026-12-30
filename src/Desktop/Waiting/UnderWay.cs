@@ -2,6 +2,7 @@ using System.Globalization;
 
 using TheKrystalShip.Agent.Contracts;
 using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop.Notices;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Waiting;
@@ -40,7 +41,8 @@ public interface IGoingOn
 /// What goes on by itself on the computer and how far it is, for the assistant that waits for it. The model names a thing as the person did, and which one
 /// that is, is found here; from then on it is known by its id.
 /// </summary>
-public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock)
+/// <param name="messages">The notifications, which are waited for in the same way.</param>
+public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, Messages? messages = null)
 {
     /// <summary>How long something may stand still before that is told.</summary>
     public static readonly TimeSpan Still = TimeSpan.FromMinutes(10);
@@ -48,7 +50,8 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock)
     // Between two ids in the name of several things. No file's name holds it.
     private const char Between = '\n';
 
-    private const string Sees = "Only the downloads of a browser and the games Steam downloads can be watched.";
+    // What it says where it finds nothing.
+    private string Sees => "Only the downloads of a browser and the games Steam downloads can be watched here." + (messages is { There: true } ? " For messages and notifications call it with what set to message." : "");
 
     // What a person says of a thing beside its name.
     private static readonly HashSet<string> Filler = new(StringComparer.OrdinalIgnoreCase)
@@ -58,16 +61,35 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock)
     private readonly Dictionary<string, (long Done, DateTimeOffset At)> _moved = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _called = new(StringComparer.Ordinal);
 
+    /// <summary>The notifications, where this system has them.</summary>
+    public Messages? Messages => messages;
+
     /// <summary>Raised when something that was told may be over.</summary>
     public event Action? Stirred
     {
-        add { foreach (var sort in sorts) sort.Stirred += value; }
-        remove { foreach (var sort in sorts) sort.Stirred -= value; }
+        add
+        {
+            foreach (var sort in sorts)
+                sort.Stirred += value;
+            if (messages is not null)
+                messages.Stirred += value;
+        }
+
+        remove
+        {
+            foreach (var sort in sorts)
+                sort.Stirred -= value;
+            if (messages is not null)
+                messages.Stirred -= value;
+        }
     }
 
     /// <summary>How the thing of a name is, or everything there is for none.</summary>
-    public ToolOutcome Look(string? name)
+    /// <param name="what">What sort of thing, as the model names it; null for what is loaded.</param>
+    public ToolOutcome Look(string? name, string? what = null)
     {
+        if (messages is not null && (Messages.Is(name) || what?.Trim().StartsWith(Messages.Kind, StringComparison.OrdinalIgnoreCase) == true || what?.Contains("notification", StringComparison.OrdinalIgnoreCase) == true))
+            return messages.Look(name);
         lock (_gate)
         {
             if (name is not null && Known(name) is { } known)

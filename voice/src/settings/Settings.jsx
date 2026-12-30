@@ -9,6 +9,7 @@ import { First } from "./First.jsx";
 import { Answers } from "./Answers.jsx";
 import { Waiting } from "./Waiting.jsx";
 import { Files } from "./Files.jsx";
+import { Notifications } from "./Notifications.jsx";
 import { SpeechModels } from "./Models.jsx";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
 import "./settings.css";
@@ -189,6 +190,7 @@ function Programs({ app, told }) {
           </SettingsRow>
         ))}
       </SettingsSection>
+      {told.notices && <Notifications app={app} notices={told.notices} system={told.system} />}
     </div>
   );
 }
@@ -234,7 +236,7 @@ export function Settings({ app, client }) {
         <Tab value="about" icon="info">About</Tab>
       </TabList>
       <TabPanel value="general"><General app={app} told={told} /></TabPanel>
-      <TabPanel value="model"><Answers app={app} models={told.models} files={told.files.folders.length > 0} /></TabPanel>
+      <TabPanel value="model"><Answers app={app} models={told.models} files={told.files.folders.length > 0} notices={!!told.notices?.programs.some((p) => p.on)} /></TabPanel>
       <TabPanel value="speech"><Speech app={app} told={told} client={client} /></TabPanel>
       <TabPanel value="theme"><ThemePicker /></TabPanel>
       <TabPanel value="programs"><Programs app={app} told={told} /></TabPanel>

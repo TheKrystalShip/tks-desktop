@@ -36,6 +36,7 @@ internal static class X11App
                     return XIdle.Of(eyes.Display);
             }),
             Machine = new Machine(),
+            Notices = session is null ? null : new NoticeBus(session),
             Secrets = new Secrets(),
             Tether = () => new Tether(),
             Beside = Ear.Program is { } ear ? [ear] : [],

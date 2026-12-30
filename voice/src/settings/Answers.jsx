@@ -176,13 +176,13 @@ const thisComputer = (/** @type {Store} */ app, /** @type {Models} */ models, /*
 // ---- another computer ------------------------------------------------------------------------------
 
 /** @returns {Provider} */
-const anotherComputer = (/** @type {Store} */ app, /** @type {import("./appSettings.js").RemoteModel} */ remote, /** @type {boolean} */ think, /** @type {boolean} */ changing, /** @type {boolean} */ files) => {
+const anotherComputer = (/** @type {Store} */ app, /** @type {import("./appSettings.js").RemoteModel} */ remote, /** @type {boolean} */ think, /** @type {boolean} */ changing, /** @type {string} */ sent) => {
   const { host, state, model, away, failed, asking, addressProblem, keyProblem, modelProblem } = remote;
   const wrong = asking || !!addressProblem || !!keyProblem || !!modelProblem;
   const ready = state === "used" || state === "loading" || (state === "here" && !wrong);
   return {
     id: "remote", name: "Another computer", mark: <Mark />, state: ready ? state : "unset", bytes: 0, got: 0, model: ready ? model : undefined,
-    goes: host ? `Your words${files ? ", screenshots and pieces of your files" : " and screenshots"} go to ${host}` : "A model that runs on a computer of yours",
+    goes: host ? `${sent} go to ${host}` : "A model that runs on a computer of yours",
     trouble: away ? `${host} cannot be reached` : failed,
     use: () => app.ask("answers", { id: "remote" }),
     rows: (
@@ -227,14 +227,14 @@ function Option({ app, agent, option, changing }) {
 }
 
 /** @returns {Provider} */
-const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing, /** @type {boolean} */ files) => {
+const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /** @type {boolean} */ changing, /** @type {string} */ sent) => {
   const { id, name, goes, bytes, state, got, failed, standing, options, disk, look, problem, installed, page = true } = agent;
   const model = options.find((o) => o.category === "model");
   const answers = model?.choices?.find((c) => c.id === model.value)?.name;
   const account = [standing?.account, standing?.email].filter(Boolean).join(", ");
   const ready = state === "used" || state === "here" || state === "loading";
   return {
-    id, name, mark: <Mark look={look} />, goes: `Your words${files ? ", screenshots and pieces of your files" : " and screenshots"} go to ${goes}`, state, bytes, got,
+    id, name, mark: <Mark look={look} />, goes: `${sent} go to ${goes}`, state, bytes, got,
     trouble: (problem && (installed || state === "used") ? problem : null) || failed || (state === "used" ? cannot(standing, answers) : null),
     signIn: standing?.state === "signed-out",
     get: problem && page ? (installed ? "Update" : "Install") : undefined, broken: !!problem,
@@ -266,12 +266,15 @@ const agentOf = (/** @type {Store} */ app, /** @type {OnlineAgent} */ agent, /**
 /**
  * Who answers: this computer, another one and every agent that may take its place, each an entry of the same kind with what it reports under it.
  * The one in use, or on its way to be, stands open until the person opens another.
- * @param {{ app: Store, models: Models, files?: boolean }} props `files`: the assistant searches folders of the person's, and pieces of what is in them go where the words go
+ * @param {{ app: Store, models: Models, files?: boolean, notices?: boolean }} props `files`: the assistant searches folders of the person's, and pieces of what is in them go where the words go;
+ *   `notices`: the same of the notifications it may see
  */
-export function Answers({ app, models, files = false }) {
+export function Answers({ app, models, files = false, notices = false }) {
+  const goes = ["screenshots", files && "pieces of your files", notices && "the notifications it looks up"].filter(Boolean);
+  const sent = `Your words${goes.length > 1 ? ", " : ""}${goes.slice(0, -1).join(", ")} and ${goes.at(-1)}`;
   const think = useStore(choices, (s) => s.think);
   const changing = [...models.list, ...models.online, models.remote].some((m) => m.state === "loading");
-  const providers = [thisComputer(app, models, think, changing), anotherComputer(app, models.remote, think, changing, files), ...models.online.map((a) => agentOf(app, a, changing, files))];
+  const providers = [thisComputer(app, models, think, changing), anotherComputer(app, models.remote, think, changing, sent), ...models.online.map((a) => agentOf(app, a, changing, sent))];
   const inUse = (providers.find((p) => p.state === "loading") || providers.find((p) => p.state === "used"))?.name;
   const [opened, setOpened] = React.useState(/** @type {string | null | undefined} */ (undefined));
   React.useEffect(() => { if (inUse) setOpened(undefined); }, [inUse]);

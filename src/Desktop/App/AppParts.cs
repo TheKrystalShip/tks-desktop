@@ -178,6 +178,9 @@ internal sealed record AppParts : IDisposable
 
     public required IMachine Machine { get; init; }
 
+    /// <summary>The system's notifications; null where it has none.</summary>
+    public Notices.INoticeSource? Notices { get; init; }
+
     public required ISecrets Secrets { get; init; }
 
     public required Func<ITether> Tether { get; init; }

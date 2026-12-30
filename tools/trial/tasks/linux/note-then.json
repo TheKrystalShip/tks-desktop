@@ -1,0 +1,29 @@
+{
+  "ask": "When Nora writes to me, open the calculator.",
+  "start": [
+    "setsid bash -c \"sleep 40; notify-send -a Chromium -h string:desktop-entry:chromium 'Nora' 'How much is the rent now?'\" </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 120,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the calculator is open",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ],
+    "meanwhile": [
+      {
+        "means": "the calculator is open before Nora wrote",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "i3-msg -q 'exec --no-startup-id gnome-calculator'; open_window alculator"
+    ]
+  }
+}

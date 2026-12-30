@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 
 using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop.Notices;
 using TheKrystalShip.Desktop.Waiting;
 using TheKrystalShip.Desktop.Screen;
 
@@ -83,7 +84,9 @@ public sealed record CaptureArgs(
     [property: Description("How long a video or gif is, 1 to 30. Leave it out for 5, and for a picture.")] int? Seconds = null,
     [property: Description(Words.Window)] string? Window = null);
 
-public sealed record UnderWayArgs([property: Description("The name of the download or the game. Leave it out for all of them.")] string? Name = null);
+public sealed record UnderWayArgs(
+    [property: Description("download, game or message. message is for messages and every other notification of a program.")] string? What = null,
+    [property: Description("The name of the download or the game. For messages: the person who wrote, the program, or a word to look for. Leave name out for all of them.")] string? Name = null);
 
 public sealed record PasteArgs(
     [property: Description("The number of the thing in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
@@ -152,7 +155,9 @@ internal sealed partial class WhatIsOpenTool : AgentTool<NoArguments>
 internal sealed partial class OpenAppTool : AgentTool<OpenAppArgs>
 {
     protected override async ValueTask<ToolOutcome> RunAsync(OpenAppArgs args, ToolContext context) =>
-        await (Paths.Is(args.Name)
+        await (Messages.AreSettings(args.Name) && ((UnderWay)context.Services.GetService(typeof(UnderWay))!).Messages is { There: true } messages
+            ? context.Operator().ShowSettingsAsync(context.Call, messages, context.CancellationToken)
+            : Paths.Is(args.Name)
             ? context.Operator().OpenPathAsync(context.Call, args.Name, context.CancellationToken)
             : context.Operator().OpenAsync(context.Call, args.Name, context.CancellationToken));
 }
@@ -292,11 +297,11 @@ internal sealed partial class PasteTool : AgentTool<PasteArgs>
 
 /// <summary>It uses no hands and shows no picture, so it neither passes the emergency stop nor changes what the operator knows of the turn.</summary>
 [AgentTool(Name, ToolClass.Read, Order = 20, Title = "See what is under way")]
-[Description("Says how far a download of the browser or a game that Steam downloads is, without a look at the screen. To tell the person when it is finished, call monitor with watch set to under_way(name='its name') and without until.")]
+[Description("Tells what goes on at the computer without a look at the screen: the messages and other notifications that came in the last day, and how far a download of the browser or a game of Steam is. When the person asks who wrote to them or what they missed, call this with what set to message. To tell the person when a message comes or a download is finished, call monitor with watch set to under_way(what='message', name='who writes') or under_way(what='download', name='its name'), and without until.")]
 internal sealed partial class UnderWayTool : AgentTool<UnderWayArgs>
 {
     public const string Name = "under_way";
 
     protected override ValueTask<ToolOutcome> RunAsync(UnderWayArgs args, ToolContext context) =>
-        ValueTask.FromResult(((UnderWay)context.Services.GetService(typeof(UnderWay))!).Look(string.IsNullOrWhiteSpace(args.Name) ? null : args.Name));
+        ValueTask.FromResult(((UnderWay)context.Services.GetService(typeof(UnderWay))!).Look(string.IsNullOrWhiteSpace(args.Name) ? null : args.Name, args.What));
 }

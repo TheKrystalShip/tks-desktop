@@ -10,6 +10,7 @@ using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Harness;
 using TheKrystalShip.Desktop.Linux;
+using TheKrystalShip.Desktop.Notices;
 using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
@@ -74,7 +75,9 @@ if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Na
     return 1;
 }
 
-var underWay = new UnderWay(platform.GoingOn, clock);
+// Where the app shows the bubble it keeps the notifications too, since this program starts anew with each model.
+using var notices = platform.Notices is not { } hears ? null : drawn is null ? (INotices)new LinkedNotices() : OwnNotices.Of(hears(), clock);
+var underWay = new UnderWay(platform.GoingOn, clock, new Messages(notices, clock));
 var services = new ToolServices(host, hands, underWay);
 var options = new McpServerOptions
 {
@@ -88,7 +91,7 @@ var options = new McpServerOptions
         && (platform.Media is not null || t.ProtocolTool.Name != MediaTool.Name)
         && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
         && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name)
-        && (platform.GoingOn.Count > 0 || t.ProtocolTool.Name != UnderWayTool.Name))],
+        && (platform.GoingOn.Count > 0 || notices is not null || t.ProtocolTool.Name != UnderWayTool.Name))],
 };
 // What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
 const int learnsAfter = 3;

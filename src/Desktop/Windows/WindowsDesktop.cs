@@ -35,6 +35,7 @@ internal static class WindowsDesktop
             Outline = new OutlineWindows(),
             Bin = new Bin(names),
             GoingOn = Waits.Of(windows),
+            Notices = () => new NoticeCentre(),
             Holds = [windows, clipboard, names],
         };
     }

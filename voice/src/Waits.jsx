@@ -9,7 +9,7 @@ import "./waits.css";
 function Row({ row, hot, onStop, onAgain, onOpen }) {
   const { state, act } = row;
   const goes = state === "" || (state === "odd" && row.percent !== undefined);
-  const stops = row.own ? "Stop the download" : row.icon === "clock" || row.icon === "repeat" ? "Stop waiting" : "Stop waiting. The download goes on.";
+  const stops = row.own ? "Stop the download" : ["download", "gamepad-2"].includes(row.icon) || row.state === "odd" ? "Stop waiting. The download goes on." : "Stop waiting";
   return (
     <div className={"wait" + (state ? " wait--" + state : "")}>
       <span className="wait__mark"><Icon name={row.icon} size={16} /></span>

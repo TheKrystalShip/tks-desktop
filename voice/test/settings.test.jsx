@@ -30,7 +30,7 @@ const FILES = {
 };
 const TOLD = {
   kind: "settings", version: "1.2.3", model: "gemma", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1,
-  system: "Windows", startsAtSignIn: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS, files: { folders: [], near: ["Documents", "Downloads"], index: null },
+  system: "Windows", startsAtSignIn: false, terminals: true, programs: [{ name: "KeePass", program: "keepass" }], open: [{ name: "Notepad", program: "notepad" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false, models: MODELS, files: { folders: [], near: ["Documents", "Downloads"], index: null }, notices: null,
 };
 let asked;
 let tell;
@@ -509,4 +509,36 @@ it("says of another company's agent that pieces of the files go to it, once ther
   screen.getByText(/Your words and screenshots go to Anthropic/);
   await tell({ ...TOLD, files: FILES });
   screen.getByText(/Your words, screenshots and pieces of your files go to Anthropic/);
+});
+
+const program = (id, name, more = {}) => ({ id, name, on: false, sends: false, kept: 0, last: null, ...more });
+const NOTICES = { shown: true, goes: null, programs: [program("a", "Archiver"), program("d", "Discord", { sends: true }), program("m", "Mail", { on: true, sends: true, kept: 3, last: "2026-12-30T14:05:00Z" }), program("s", "Steam")] };
+const named = () => screen.getAllByRole("switch", { name: /notifications of/ }).map((s) => s.getAttribute("aria-label").replace("The assistant may see the notifications of ", ""));
+
+it("lists whose notifications may be seen: those that are on, those that send some, the rest folded, and any by its name", async () => {
+  await shown({ ...TOLD, notices: NOTICES });
+  tab("Programs");
+  expect(named()).toEqual(["Mail", "Discord"]);
+  screen.getByText(/^3 today, the last at/);
+  fireEvent.click(screen.getByRole("switch", { name: /notifications of Discord/ }));
+  expect(asked).toContainEqual({ kind: "notices", id: "d", on: true });
+  fireEvent.click(screen.getByRole("button", { name: "Erase 3" }));
+  expect(asked).toContainEqual({ kind: "forgetNotices" });
+
+  screen.getByText("2 more programs");
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a program" }), { target: { value: "ste" } });
+  expect(named()).toEqual(["Steam"]);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a program" }), { target: { value: "zzz" } });
+  screen.getByText("No program of that name");
+});
+
+it("says where the notifications go, and when the system shows none", async () => {
+  await shown({ ...TOLD, notices: { ...NOTICES, shown: false, goes: "Anthropic" } });
+  tab("Programs");
+  screen.getByText("What it looks up goes to Anthropic");
+  screen.getByText("Switched off in Windows");
+  fireEvent.click(screen.getByRole("button", { name: "Open Windows settings" }));
+  expect(asked).toContainEqual({ kind: "openNotices" });
+  tab("Model");
+  screen.getByText(/Your words, screenshots and the notifications it looks up go to Anthropic/);
 });

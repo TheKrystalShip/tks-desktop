@@ -3,7 +3,7 @@ import { createStore } from "@thekrystalship/krystal";
 // appSettings.js — what the app holds of its settings, and what the page may ask of it (`src/Desktop/App/SettingsMessages.cs` declares both on the app's
 // side). The app answers each with the whole of what holds now, so the page shows what is and never what was asked for.
 //
-//   app → page   { kind: "settings", version, model, monitors, monitor, system, startsAtSignIn, terminals, programs, open, speech, restarting, models, files }
+//   app → page   { kind: "settings", version, model, monitors, monitor, system, startsAtSignIn, terminals, programs, open, speech, restarting, models, files, notices }
 //   page → app   { kind: "open" }                          the page is there
 //                { kind: "dark", on }                      the palette is a dark one: the title bar's
 //                { kind: "monitor", number }               the monitor the bubble stands on
@@ -31,6 +31,8 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "finding", id } | { kind: "ownFinding" }   the model that finds files; what was indexed with another is indexed again
 //                { kind: "filesMatch", number }            how near a file has to come to be used unasked, in percent
 //                { kind: "showFile" | "playGame", value }  what came of something that was waited for: a file's path, or Steam's address of a game
+//                { kind: "notices", id, on }               whether the notifications of a program may be seen
+//                { kind: "forgetNotices" | "openNotices" }   erases all that are kept; opens the system's own settings for them
 //                { kind: "openLogs" | "openMicrophone" | "restart" }
 
 /** @typedef {{ name: string, program: string }} Program */
@@ -158,6 +160,22 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {boolean} restarting
  * @property {Models} models
  * @property {Files} files
+ * @property {Notices | null} notices null where the system has none to read
+ */
+/**
+ * @typedef {object} Notices whose notifications the assistant may see
+ * @property {boolean} shown whether the system shows notifications and lets the app read them
+ * @property {string | null} goes whom what is looked up goes to; null while a model of this computer answers
+ * @property {NoticeProgram[]} programs the installed programs, as the system lists them
+ */
+/**
+ * @typedef {object} NoticeProgram
+ * @property {string} id the system's of the program
+ * @property {string} name
+ * @property {boolean} on
+ * @property {boolean} sends the system knows it to send some
+ * @property {number} kept how many are kept
+ * @property {string | null} last when the last of them came
  */
 
 /** @param {ReturnType<typeof import("../appLink.js").appLink>} app */

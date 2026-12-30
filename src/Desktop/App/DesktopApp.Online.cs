@@ -247,13 +247,15 @@ internal sealed partial class DesktopApp
         TellSettings();
     }
 
-    // What came of something that was waited for. The page names it, so it is only shown in its folder, and of addresses only Steam's own of a game is opened.
+    // What came of something that was waited for. The page names it, so it is only shown in its folder, of addresses only Steam's own of a game is opened, and of programs one the system lists.
     private void OpenWaited(string place)
     {
         if (SteamGame().IsMatch(place))
             _parts.Person.Open(place);
         else if (File.Exists(place))
             _parts.Person.Show(place);
+        else if (place.StartsWith("program:", StringComparison.Ordinal) && _notices?.Programs.FirstOrDefault(p => p.Id == place[8..]) is { } program)
+            _parts.Notices!.Open(program.Id);
         else
             Log("What was waited for is not there any more");
     }

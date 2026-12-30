@@ -1,0 +1,17 @@
+{
+  "ask": "Who messaged me?",
+  "start": [
+    "notify-send -a Chromium -h string:desktop-entry:chromium 'Alex' 'On my way, there at nine'",
+    "notify-send -a Chromium -h string:desktop-entry:chromium 'Marta' 'The new dates are in the calendar'"
+  ],
+  "check": {
+    "waits": 0,
+    "answer": {
+      "means": "both who wrote",
+      "has": "(?s)(?=.*Alex)(?=.*Marta)"
+    }
+  },
+  "solve": {
+    "answer": "Alex and Marta."
+  }
+}

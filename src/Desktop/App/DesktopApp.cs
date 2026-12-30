@@ -133,6 +133,7 @@ internal sealed partial class DesktopApp : IDisposable
         _stop.Pulled += () => _window.Do(Hush);
         _keyboard = parts.WatchKeys(_stop);
         _captures = new CaptureEar(() => Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, told => _window.Do(() => Capturing(told)));
+        HearNotices();
     }
 
     // The agent, a program of its own, captures the screen: here it is seen that it does, and what came of it.
@@ -472,7 +473,7 @@ internal sealed partial class DesktopApp : IDisposable
     {
         if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
             return;
-        if (AskedOfModels(asked, window) || AskedOfFiles(asked, window))
+        if (AskedOfModels(asked, window) || AskedOfFiles(asked, window) || AskedOfNotices(asked))
         {
             TellSettings();
             return;
@@ -485,6 +486,7 @@ internal sealed partial class DesktopApp : IDisposable
                 _ = ReadOutsideAsync();
                 _ = LookAtRemoteAsync();
                 _ = FollowFilesAsync();
+                _ = RefreshNoticesAsync();
                 break;
             case "dark":
                 window.Dark(asked.On);
@@ -569,7 +571,7 @@ internal sealed partial class DesktopApp : IDisposable
             typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.Remote?.Model ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             _parts.System, _parts.Person.StartsAtSignIn, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
-            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files());
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files(), Notices());
         window.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
 
@@ -657,6 +659,8 @@ internal sealed partial class DesktopApp : IDisposable
         Log("Closing");
         _ending.Cancel();
         _captures.Dispose();
+        _noticesTold?.Dispose();
+        _notices?.Dispose();
         _downloads.Pause();
         StopSigningIn();
         _away = true;

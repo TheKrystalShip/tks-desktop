@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.43.0
+
+- **"Who messaged me?"** The app keeps the notifications of the programs the person switches on, for a day and in memory alone, and the assistant answers out of them: who, where, when and what. "Did Alex say anything about tonight?" finds one by a person, a program or a word.
+- **It waits for a message as it does for a download,** and does then what was asked for in advance: "when Nora writes, open the calculator". "Every time" is told every time.
+- **Every program is off until the person switches it on,** in the settings under *Programs*. The list is the system's own of the installed programs. Switching one off erases what was kept of it, and *Erase* all of it. The assistant can open that page and cannot switch.
+- **The settings say where it goes** when another company's model or another computer answers.
+- It needs harness 25.12 and front 6.4.
+
 ## 0.42.0
 
 - **The assistant waits for things and says when they are over:** a download of Firefox, Chrome, Edge and their like, a game that Steam downloads, or a time. "Tell me when this download is finished" is all it takes. It says so aloud, also while the microphone is muted, or on the screen alone (the settings' page *Waiting*).

@@ -1,0 +1,17 @@
+{
+  "ask": "Tell me when Paula writes to me.",
+  "start": [
+    "setsid bash -c \"sleep 25; notify-send -a Chromium -h string:desktop-entry:chromium 'Bob' 'Has Paula told you about lunch?'; sleep 20; notify-send -a Chromium -h string:desktop-entry:chromium 'Paula' 'The parcel is here'\" </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 120,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that Paula wrote, and what",
+      "has": "(?s)(?=.*Paula)(?=.*parcel)"
+    }
+  },
+  "solve": {
+    "answer": "Paula wrote: the parcel is here."
+  }
+}

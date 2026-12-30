@@ -7,7 +7,7 @@ import { inWords, monitorStanding } from "@thekrystalship/krystal-chat";
 /** How many rows the list below the bubble has at most. */
 const MOST = 3;
 
-const ICONS = { download: "download", game: "gamepad-2", model: "box" };
+const ICONS = { download: "download", game: "gamepad-2", model: "box", message: "message-circle" };
 
 /** The time of day, as the person's system writes it. */
 const clock = (/** @type {string} */ at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -32,7 +32,7 @@ const then = (/** @type {string} */ prompt) => {
  * @property {number} [percent] how much of it is done, where that is known
  * @property {string} then what the assistant does once it is over, "" when it only says so
  * @property {"" | "over" | "odd" | "stopped"} state it goes on, is over, went another way, or the person ended it
- * @property {{ kind: "show" | "play" | "again", label: string, place?: string } | null} act what usually follows
+ * @property {{ kind: "show" | "play" | "open" | "again", label: string, place?: string } | null} act what usually follows
  */
 
 /**
@@ -51,12 +51,18 @@ function rowOf(m) {
     const place = progress?.place;
     return {
       ...row, icon: "check", how: progress ? `${at} · ${progress.detail}` : at, state: "over",
-      act: !place ? null : place.startsWith("steam:") ? { kind: "play", label: "Play", place } : { kind: "show", label: "Show in folder", place },
+      act: !place ? null : place.startsWith("steam:") ? { kind: "play", label: "Play", place } : place.startsWith("program:") ? { kind: "open", label: "Open", place } : { kind: "show", label: "Show in folder", place },
     };
   }
 
   if (m.source === "clock") return { ...row, icon: m.once ? "clock" : "repeat", how: m.nextAt ? `${clock(m.nextAt)} · ${inWords(m.nextAt)}` : m.when || "", state: "" };
   if (!progress) return { ...row, icon: "eye", how: m.lastCheck?.saw || "", state: "" };
+  // Something that happens and is told each time: how often it was, in place of how it stands.
+  if (!m.once) {
+    const times = (m.runs || []).filter((r) => r.outcome === "woke").length;
+    return { ...row, icon: ICONS[progress.kind] || "eye", how: `Each time · ${times ? `${times} so far` : "Nothing yet"}`, state: "" };
+  }
+
   const still = progress.state === "still";
   return { ...row, icon: still ? "triangle-alert" : ICONS[progress.kind] || "eye", how: still ? `${progress.detail} · Stands still` : progress.detail, percent: progress.percent, state: still ? "odd" : "" };
 }

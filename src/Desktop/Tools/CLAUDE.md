@@ -98,3 +98,4 @@ of its position up to half a second late, with half-way values in between.
 
 - **A turn nobody started may act only on what the person asked for in advance** (`CallMeta.AskedAt`), and `EmergencyStop.Enter` decides that. `Operator.RunAsync` has such a turn wait until the person's hands are still, before its first call.
 - **`under_way` answers with `WithProgress`,** by which the harness's monitor knows when it is over. A thing keeps its id from the first look on (`Again`), however its file is called meanwhile. A name that fits nothing is an error, or a wait would be made for nothing.
+- **For messages `under_way` looks back and is waited for by one call.** What it answers a direct call with is what came until then, and `Again` and `Next` carry since when a wait counts. A wait goes by who wrote, never by a name that only stands in the text: what was asked for in advance would be done for the wrong message.

@@ -41,6 +41,7 @@ internal static class WindowsApp
             GiveStop = StopSignal.Give,
             Person = new PersonChoices(),
             Machine = new Hardware(),
+            Notices = new NoticeCentre(),
             Secrets = new Secret(),
             Tether = () => new Tether(),
             Holds = [windows],

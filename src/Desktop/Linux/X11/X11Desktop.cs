@@ -36,6 +36,7 @@ internal static class X11Desktop
             Video = new FfmpegVideo(),
             Outline = new XOutline(motion),
             GoingOn = Waits.Of(windows),
+            Notices = session is null ? null : () => new NoticeBus(session),
             Holds = [hands, clipboard, .. names is null ? (IDisposable[])[] : [names, session!]],
         };
     }
