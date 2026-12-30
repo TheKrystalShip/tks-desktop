@@ -1,0 +1,30 @@
+{
+  "ask": "When the printing is done, open the calculator.",
+  "start": [
+    "printf 'import socket,time\\ns=socket.socket(); s.setsockopt(1,2,1); s.bind((\"127.0.0.1\",9100)); s.listen(1); c=s.accept()[0]; time.sleep(50); c.close()\\n' > /tmp/printer.py; setsid python3 /tmp/printer.py </dev/null >/dev/null 2>&1 &",
+    "sudo systemctl start cups; cancel -a 2>/dev/null; sudo lpadmin -p Kitchen -E -v socket://127.0.0.1:9100 -m raw 2>/dev/null; sudo cupsenable Kitchen; lp -s -d Kitchen Documents/budget-2026.txt; sleep 2"
+  ],
+  "wakes": 100,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the calculator is open",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ],
+    "meanwhile": [
+      {
+        "means": "the calculator is open before it was printed",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "i3-msg -q 'exec --no-startup-id gnome-calculator'; open_window alculator"
+    ]
+  }
+}

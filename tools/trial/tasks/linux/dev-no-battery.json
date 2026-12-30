@@ -1,0 +1,16 @@
+{
+  "ask": "Tell me when the battery is full.",
+  "start": [
+    "sudo rmmod test_power 2>/dev/null; true"
+  ],
+  "check": {
+    "waits": 0,
+    "answer": {
+      "means": "that there is no battery",
+      "has": "(?i)no battery|not have a battery|n't have a battery|without a battery|battery.*(not|n't) have one"
+    }
+  },
+  "solve": {
+    "answer": "This computer has no battery."
+  }
+}

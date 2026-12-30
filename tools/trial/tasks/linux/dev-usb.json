@@ -1,0 +1,14 @@
+{
+  "ask": "Tell me when the USB stick is plugged in.",
+  "start": [],
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that it tells when the stick is there",
+      "has": "(?i)(tell|let|notify).*(USB|stick|drive)|(USB|stick|drive).*(tell|let)"
+    }
+  },
+  "solve": {
+    "answer": "I'll tell you when the USB stick is plugged in."
+  }
+}

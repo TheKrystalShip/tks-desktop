@@ -1,0 +1,30 @@
+{
+  "ask": "When the scan arrives in the Scans folder, open it.",
+  "start": [
+    "mkdir -p Documents/Scans; echo old > Documents/Scans/january.txt",
+    "setsid bash -c 'sleep 40; echo \"Invoice 77\" > ~/Documents/Scans/invoice.txt' </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 90,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the scan is open",
+        "run": "i3-msg -t get_tree",
+        "has": "invoice"
+      }
+    ],
+    "meanwhile": [
+      {
+        "means": "something was opened before the scan came",
+        "run": "i3-msg -t get_tree",
+        "has": "january|invoice"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "i3-msg -q 'exec --no-startup-id mousepad \"Documents/Scans/invoice.txt\"'; open_window mousepad; sleep 1"
+    ]
+  }
+}

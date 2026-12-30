@@ -38,7 +38,7 @@ internal static class X11Desktop
             Video = new FfmpegVideo(),
             Outline = new XOutline(motion),
             GoingOn = Waits.Of(windows),
-            Signs = new Signs { Runs = runs, Calls = PulseCalls.There ? new PulseCalls(runs) : null, Attention = new XAttention(eyes, windows) },
+            Signs = new Signs { Runs = runs, Calls = PulseCalls.There ? new PulseCalls(runs) : null, Attention = new XAttention(eyes, windows), Folders = Waits.Folders(), Drives = Devices.Drives, Headsets = PulseCalls.There ? PulseSinks.Now : null, Power = Devices.Power, Internet = new Network().Now, Printing = new CupsJobs() },
             Notices = session is null ? null : () => new NoticeBus(session),
             Holds = [hands, clipboard, .. names is null ? (IDisposable[])[] : [names, session!]],
         };

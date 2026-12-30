@@ -89,6 +89,25 @@ internal static class WindowsChecks
         await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
         await HappeningChecks.PersonAsync(b);
 
+        await DeviceChecks.RunAsync(b, browsers, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"), new Hands(
+            // A program of the person's that writes for eight seconds, with a rest that is longer than a file has to stand still.
+            file =>
+            {
+                var script = Path.Combine(Path.GetTempPath(), "slow-file.ps1");
+                File.WriteAllText(script, $"$f=[IO.File]::Open('{file}','Create','Write','Read'); $f.WriteByte(1); $f.Flush(); Start-Sleep 5; $f.WriteByte(2); $f.Flush(); Start-Sleep 3; $f.Close()");
+                Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File {script}") { CreateNoWindow = true })!.Dispose();
+            },
+            // The printer "Office" is the machine's own, and writes a file.
+            () => PowerShell("Get-PrintJob Office | Remove-PrintJob"),
+            stop => PowerShell(stop ? "for($i=0;$i -lt 40 -and !($j=Get-PrintJob Office);$i++){Start-Sleep -m 50}; $j | Suspend-PrintJob" : "Get-PrintJob Office | Resume-PrintJob"),
+            () => PowerShell("1..12000 | Out-Printer Office"),
+            () => PowerShell("Get-PrintJob Office | Remove-PrintJob")) { StopsAfter = true });
+        await b.Check("battery", () =>
+        {
+            b.Say(b.Desktop.Signs.Power!() is null, "a computer without a battery has none");
+            return Task.CompletedTask;
+        });
+
         // As from a prompt that a person opened.
         static void Command()
         {

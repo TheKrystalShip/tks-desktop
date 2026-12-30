@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.45.0
+
+- **It waits for what comes to the computer:** a new file in a folder, a USB stick or a memory card, a headset, the battery at a level the person names, the charger, the internet that is back, and the end of printing. It does then what was asked for in advance: "when the scan arrives in the Scans folder, open it".
+- **A file counts once it is there whole.** One that a program is still writing, and a download of a browser, is waited for to its end. Several that come together are told as one.
+- **A printer that stands still says why,** such as that it is out of paper, and is waited for on. A document that was cancelled is told as that, and what was to follow is not done.
+- **What comes is a click away:** *Show in folder* for a file, *Open* for a drive.
+- **Whatever stands still can be ended with its cross,** also where nobody knows how far it is.
+
 ## 0.44.0
 
 - **It waits for what happens on the computer:** a program or a command in a terminal ends, a window opens or closes, a program wants attention, a song or a video ends, a call begins or ends, the person comes back. It tells of it aloud and does then what was asked for in advance, each time where that is asked for.

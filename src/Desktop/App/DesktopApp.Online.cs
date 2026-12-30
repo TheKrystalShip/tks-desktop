@@ -254,6 +254,8 @@ internal sealed partial class DesktopApp
             _parts.Person.Open(place);
         else if (File.Exists(place))
             _parts.Person.Show(place);
+        else if (Path.IsPathFullyQualified(place) && Directory.Exists(place))
+            _parts.Person.Open(place);
         else if (place.StartsWith("program:", StringComparison.Ordinal) && _notices?.Programs.FirstOrDefault(p => p.Id == place[8..]) is { } program)
             _parts.Notices!.Open(program.Id);
         else

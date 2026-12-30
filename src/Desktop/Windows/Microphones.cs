@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Waiting;
@@ -12,34 +11,12 @@ namespace TheKrystalShip.Desktop.Windows;
 /// listen when they do not, once one of them ended badly.
 /// </summary>
 [SupportedOSPlatform("windows10.0.19041")]
-internal sealed unsafe partial class Microphones(RunningPrograms runs) : ICalls
+internal sealed unsafe class Microphones(RunningPrograms runs) : ICalls
 {
     public IReadOnlyList<Caller> Now()
     {
-        const int active = 1;
-        CoIncrementMTAUsage(out _);
         var found = new HashSet<int>();
-        nint enumerator = 0, devices = 0;
-        var (kind, face) = (new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"), new Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"));
-        if (CoCreateInstance(&kind, 0, 1, &face, &enumerator) != 0)
-            return [];
-        if (((delegate* unmanaged<nint, int, int, nint*, int>)Call(enumerator, 3))(enumerator, 1, active, &devices) == 0) // EnumAudioEndpoints, of those that record
-        {
-            uint count = 0;
-            ((delegate* unmanaged<nint, uint*, int>)Call(devices, 3))(devices, &count); // GetCount
-            for (var i = 0u; i < count; i++)
-            {
-                nint device = 0;
-                if (((delegate* unmanaged<nint, uint, nint*, int>)Call(devices, 4))(devices, i, &device) != 0) // Item
-                    continue;
-                Of(device, found);
-                Release(device);
-            }
-
-            Release(devices);
-        }
-
-        Release(enumerator);
+        SoundDevices.Each(SoundDevices.Records, device => Of(device, found));
         if (found.Count == 0)
             return [];
         // Without this program's own and the app's, which listen all day.
@@ -81,6 +58,4 @@ internal sealed unsafe partial class Microphones(RunningPrograms runs) : ICalls
 
         Release(manager);
     }
-
-    [LibraryImport("ole32")] private static partial int CoCreateInstance(Guid* kind, nint outer, int where, Guid* face, nint* made);
 }

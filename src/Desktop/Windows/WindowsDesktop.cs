@@ -37,7 +37,7 @@ internal static class WindowsDesktop
             Outline = new OutlineWindows(),
             Bin = new Bin(names),
             GoingOn = Waits.Of(windows),
-            Signs = new Signs { Runs = runs, Calls = new Microphones(runs), Attention = new Flashing() },
+            Signs = new Signs { Runs = runs, Calls = new Microphones(runs), Attention = new Flashing(), Folders = Waits.Folders(), Drives = PluggedDrives.Now, Headsets = SoundDevices.Headsets, Power = Waits.Power, Internet = Waits.Internet, Printing = new PrintQueues() },
             Notices = () => new NoticeCentre(),
             Holds = [windows, clipboard, names],
         };

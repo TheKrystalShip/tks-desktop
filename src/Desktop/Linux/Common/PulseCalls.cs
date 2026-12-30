@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 using TheKrystalShip.Desktop.Waiting;
 
@@ -13,7 +14,7 @@ internal sealed class PulseCalls(IRuns runs) : ICalls
 {
     public IReadOnlyList<Caller> Now()
     {
-        var all = Read();
+        var all = Ask("source-outputs", PulseJson.Default.RecordingArray);
         if (all.Count == 0)
             return [];
         // Without this program's own and the app's, which listen all day.
@@ -27,11 +28,12 @@ internal sealed class PulseCalls(IRuns runs) : ICalls
         [.. all.Where(r => !r.Corked).Select(r => (Number: r.Properties.GetValueOrDefault("application.process.id") ?? "", Name: r.Properties.GetValueOrDefault("application.name") ?? r.Properties.GetValueOrDefault("application.process.binary") ?? "a program"))
             .Where(r => int.TryParse(r.Number, CultureInfo.InvariantCulture, out _)).Select(r => new Caller(int.Parse(r.Number, CultureInfo.InvariantCulture), r.Name)).DistinctBy(c => c.Process)];
 
-    private static IReadOnlyList<Recording> Read()
+    /// <summary>One of the lists of the sound server; empty where nobody answers.</summary>
+    public static IReadOnlyList<T> Ask<T>(string list, JsonTypeInfo<T[]> shape)
     {
         try
         {
-            using var asked = Process.Start(new ProcessStartInfo("pactl") { RedirectStandardOutput = true, RedirectStandardError = true, ArgumentList = { "-f", "json", "list", "source-outputs" } })!;
+            using var asked = Process.Start(new ProcessStartInfo("pactl") { RedirectStandardOutput = true, RedirectStandardError = true, ArgumentList = { "-f", "json", "list", list } })!;
             var said = asked.StandardOutput.ReadToEndAsync();
             if (!said.Wait(TimeSpan.FromSeconds(2)))
             {
@@ -39,7 +41,7 @@ internal sealed class PulseCalls(IRuns runs) : ICalls
                 return [];
             }
 
-            return JsonSerializer.Deserialize(said.Result, PulseJson.Default.RecordingArray) ?? [];
+            return JsonSerializer.Deserialize(said.Result, shape) ?? [];
         }
         catch (Exception ex) when (ex is Win32Exception or JsonException or InvalidOperationException)
         {
@@ -58,4 +60,5 @@ internal sealed record Recording(bool Corked, Dictionary<string, string> Propert
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Recording[]))]
+[JsonSerializable(typeof(Sink[]))]
 internal sealed partial class PulseJson : JsonSerializerContext;

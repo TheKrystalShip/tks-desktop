@@ -85,8 +85,8 @@ public sealed record CaptureArgs(
     [property: Description(Words.Window)] string? Window = null);
 
 public sealed record UnderWayArgs(
-    [property: Description("One of: download, game, message, program_ends, window_opens, window_closes, wants_attention, playing_ends, call_begins, call_ends, person_back. message is for messages and every other notification. program_ends is for a program and for a command in a terminal. playing_ends is for music and videos. person_back is for the person themselves.")] string? What = null,
-    [property: Description("The name of the download, the game, the program, the window or what plays, as the person said it. For messages: the person who wrote, the program, or a word to look for. Leave name out when the person named nothing.")] string? Name = null);
+    [property: Description("One of: download, game, message, program_ends, window_opens, window_closes, wants_attention, playing_ends, call_begins, call_ends, person_back, new_file, drive_connected, headset_connected, battery_reaches, internet_back, printing_ends. message is for messages and every other notification. program_ends is for a program and for a command in a terminal. playing_ends is for music and videos. person_back is for the person themselves. new_file is for a file that comes into a folder. drive_connected is for a USB stick, a disk or a memory card. battery_reaches is for the battery and the charger.")] string? What = null,
+    [property: Description("The name of the download, the game, the program, the window or what plays, as the person said it. For messages: the person who wrote, the program, or a word to look for. For new_file: the name of the folder as the person said it, such as Downloads. For battery_reaches: how full, such as 80%, or charger plugged in, or charger unplugged. Leave name out when the person named nothing.")] string? Name = null);
 
 public sealed record PasteArgs(
     [property: Description("The number of the thing in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,

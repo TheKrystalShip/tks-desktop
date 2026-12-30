@@ -16,7 +16,7 @@ internal sealed record Doings(Action Terminal, string Work, Action Window, Actio
 
 internal static class HappeningChecks
 {
-    private const string Site = "http://127.0.0.1:18779/";
+    internal const string Site = "http://127.0.0.1:18779/";
 
     public static async Task RunAsync(Bench b, IEnumerable<Browser> browsers, Doings does)
     {
@@ -67,9 +67,9 @@ internal static class HappeningChecks
         await UntilAsync(b, way, "the person is back", made, p => p.State == ProgressStates.Over, 20);
     });
 
-    private static UnderWay Way(Bench b) => new([], TimeProvider.System, null, new Happenings(b.Desktop.Windows, b.Desktop.Media, b.Desktop.Signs, b.Desktop.Hands.Still, () => b.Stop.Acted, TimeProvider.System));
+    internal static UnderWay Way(Bench b) => new([], TimeProvider.System, null, new Happenings(b.Desktop.Windows, b.Desktop.Media, b.Desktop.Signs, b.Desktop.Hands.Still, () => b.Stop.Acted, TimeProvider.System));
 
-    private static async Task EndsAsync(Bench b, UnderWay way, string what, string kind, string? name, Func<WatchedProgress, bool> good, int seconds = 20)
+    internal static async Task EndsAsync(Bench b, UnderWay way, string what, string kind, string? name, Func<WatchedProgress, bool> good, int seconds = 20)
     {
         var found = way.Look(name, kind);
         for (var i = 0; i < 60 && found.IsError; i++)
@@ -84,13 +84,13 @@ internal static class HappeningChecks
     }
 
     // As the harness does: it is asked when the system has said something, and every few seconds.
-    private static async Task UntilAsync(Bench b, UnderWay way, string what, WatchedProgress made, Func<WatchedProgress, bool> good, int seconds = 20)
+    internal static async Task UntilAsync(Bench b, UnderWay way, string what, WatchedProgress made, Func<WatchedProgress, bool> good, int seconds = 20)
     {
         using var told = new SemaphoreSlim(0);
         void Heard() => told.Release();
         way.Stirred += Heard;
         var (watch, now, before) = (Stopwatch.StartNew(), made, "");
-        while (watch.Elapsed.TotalSeconds < seconds)
+        while (watch.Elapsed.TotalSeconds < seconds && !ProgressStates.Ends(now.State))
         {
             now = way.Look(made.Again!["name"]).Progress!;
             if (now.Detail != before)
@@ -104,7 +104,7 @@ internal static class HappeningChecks
         b.Say(good(now), $"{what}: {now.Name} ({now.State}, {now.Detail}) after {watch.Elapsed.TotalSeconds:0.0} s");
     }
 
-    private static void Open(Browser browser, string page) =>
+    internal static void Open(Browser browser, string page) =>
         Apart(browser.Program, [.. browser.Fox ? (string[])[] : ["--no-first-run", "--no-default-browser-check", "--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream"], Site + page]);
 
     /// <summary>Starts a program that is not this one's: what the assistant started itself is left out of all this.</summary>
@@ -116,7 +116,7 @@ internal static class HappeningChecks
         one.WaitForExit();
     }
 
-    private static void End(Browser browser)
+    internal static void End(Browser browser)
     {
         foreach (var one in Process.GetProcessesByName(browser.Process))
             using (one)
@@ -130,7 +130,7 @@ internal static class HappeningChecks
                 }
     }
 
-    private static async Task ServeAsync(HttpListener site)
+    internal static async Task ServeAsync(HttpListener site)
     {
         const string tone = """<title>Episode 4</title><video id=v src=/sound autoplay controls></video><script>navigator.mediaSession.metadata=new MediaMetadata({title:"Episode 4"});v.play().catch(e=>document.title=e.name)</script>""";
         const string call = """<title>Weekly</title><script>navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{document.title="in call";const c=new AudioContext();c.createMediaStreamSource(s).connect(c.createMediaStreamDestination());setTimeout(()=>{s.getTracks().forEach(t=>t.stop());document.title="over"},9000)}).catch(e=>document.title=e.name)</script>""";
@@ -146,6 +146,12 @@ internal static class HappeningChecks
                 return;
             }
 
+            if (asked.Request.RawUrl == "/letter")
+            {
+                await LetterAsync(asked.Response);
+                continue;
+            }
+
             var sound = asked.Request.RawUrl == "/sound";
             asked.Response.ContentType = sound ? "audio/wav" : "text/html";
             var bytes = sound ? Sound(12) : Encoding.UTF8.GetBytes(asked.Request.RawUrl == "/tone" ? tone : asked.Request.RawUrl == "/call" ? call : "");
@@ -159,6 +165,29 @@ internal static class HappeningChecks
             {
                 // The browser asks for a part of it anew.
             }
+        }
+    }
+
+    // A download that takes eight seconds.
+    private static async Task LetterAsync(HttpListenerResponse to)
+    {
+        to.ContentType = "application/octet-stream";
+        to.AddHeader("Content-Disposition", "attachment; filename=\"letter.dat\"");
+        to.ContentLength64 = 8 * 65536;
+        try
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                await to.OutputStream.WriteAsync(new byte[65536]);
+                await to.OutputStream.FlushAsync();
+                await Task.Delay(1000);
+            }
+
+            to.Close();
+        }
+        catch (HttpListenerException)
+        {
+            // The browser asks for it anew.
         }
     }
 

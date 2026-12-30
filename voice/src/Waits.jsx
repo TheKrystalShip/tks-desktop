@@ -8,8 +8,8 @@ import "./waits.css";
  */
 function Row({ row, hot, onStop, onAgain, onOpen }) {
   const { state, act } = row;
-  const goes = state === "" || (state === "odd" && row.percent !== undefined);
-  const stops = row.own ? "Stop the download" : ["download", "gamepad-2"].includes(row.icon) || row.state === "odd" ? "Stop waiting. The download goes on." : "Stop waiting";
+  const { goes } = row;
+  const stops = row.own ? "Stop the download" : row.loads ? "Stop waiting. The download goes on." : "Stop waiting";
   return (
     <div className={"wait" + (state ? " wait--" + state : "")}>
       <span className="wait__mark"><Icon name={row.icon} size={16} /></span>
@@ -38,7 +38,7 @@ export function Waits({ rows, hot, waits, onAll }) {
   // The app tells which cross the mouse is on by its place among them.
   let cross = 0;
   const list = (/** @type {import("./waits.js").Wait[]} */ all) => all.map((row) => {
-    const at = row.state === "" || (row.state === "odd" && row.percent !== undefined) ? cross++ : -1;
+    const at = row.goes ? cross++ : -1;
     return <Row key={row.id} row={row} hot={at >= 0 && at === hot} onStop={() => waits.stop(row)} onAgain={() => waits.again(row.id)} onOpen={() => waits.open(row)} />;
   });
   return (

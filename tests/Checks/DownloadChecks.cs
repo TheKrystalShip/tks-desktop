@@ -110,7 +110,7 @@ internal static class DownloadChecks
         }
     }
 
-    private static void Close(Browser browser)
+    internal static void Close(Browser browser)
     {
         // Asked to, a browser ends in order.
         if (!OperatingSystem.IsWindows())
@@ -135,7 +135,7 @@ internal static class DownloadChecks
     }
 
     // As the person's choice in the browser's own settings leaves it.
-    private static bool Choose(Browser browser, string folder)
+    internal static bool Choose(Browser browser, string folder)
     {
         var file = Directory.Exists(browser.Settings) ? Directory.GetDirectories(browser.Settings).Select(p => Path.Combine(p, browser.Fox ? "prefs.js" : "Preferences")).Where(File.Exists).MaxBy(File.GetLastWriteTimeUtc) : null;
         if (file is null)

@@ -8,18 +8,19 @@ namespace TheKrystalShip.Desktop.Waiting;
 
 /// <summary>
 /// What happens on the computer by itself and is over in a moment: a program ends, a window opens or closes, one asks for attention, a video or a call ends, the person comes
-/// back. The first call finds which thing is meant, and from then on it is known by an id that holds all that is needed to find it again.
+/// back, a file or a device comes, the battery is full. The first call finds which thing is meant, and from then on it is known by an id that holds all that is needed to find it again.
 /// </summary>
 /// <remarks>It looks once a second while something is waited for, and at once where the system tells of it. With nothing to wait for it does nothing.</remarks>
 /// <param name="still">How long nobody has used the mouse or the keyboard, the assistant among them.</param>
 /// <param name="acted">When the assistant last did.</param>
-public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Func<TimeSpan> still, Func<DateTimeOffset> acted, TimeProvider clock) : IDisposable
+public sealed partial class Happenings(IWindows windows, IMedia? media, Signs signs, Func<TimeSpan> still, Func<DateTimeOffset> acted, TimeProvider clock) : IDisposable
 {
     public const string ProgramEnds = "program_ends", WindowOpens = "window_opens", WindowCloses = "window_closes", WantsAttention = "wants_attention", PlayingEnds = "playing_ends",
-        CallBegins = "call_begins", CallEnds = "call_ends", PersonBack = "person_back";
+        CallBegins = "call_begins", CallEnds = "call_ends", PersonBack = "person_back",
+        NewFile = "new_file", DriveConnected = "drive_connected", HeadsetConnected = "headset_connected", BatteryReaches = "battery_reaches", InternetBack = "internet_back", PrintingEnds = "printing_ends";
 
     /// <summary>Everything there is to wait for here, by the word the model has for it.</summary>
-    public static readonly IReadOnlyList<string> Kinds = [ProgramEnds, WindowOpens, WindowCloses, WantsAttention, PlayingEnds, CallBegins, CallEnds, PersonBack];
+    public static readonly IReadOnlyList<string> Kinds = [ProgramEnds, WindowOpens, WindowCloses, WantsAttention, PlayingEnds, CallBegins, CallEnds, PersonBack, NewFile, DriveConnected, HeadsetConnected, BatteryReaches, InternetBack, PrintingEnds];
 
     private const char Between = '|';
 
@@ -94,9 +95,19 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
         public Dictionary<int, DateTimeOffset> Quiet { get; } = [];
         public bool Begun { get; set; }
         public DateTimeOffset? Left { get; set; }
+        public Coming? Files { get; set; }
+        public Arrivals? Arrivals { get; set; }
+        public Dictionary<string, Printout> Prints { get; } = [];
 
         public string Detail { get; set; } = "Nothing yet";
         public int? Percent { get; set; }
+
+        /// <summary>It does not go on by itself, as a printer without paper.</summary>
+        public bool Stuck { get; set; }
+
+        /// <summary>Where what came is, and what only the assistant is told of it.</summary>
+        public string? Place { get; set; }
+        public string More { get; set; } = "";
 
         /// <summary>What came of it, once it has happened.</summary>
         public (string Name, string Detail, string State)? Came { get; set; }
@@ -133,6 +144,10 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
                 WindowCloses => FindWindow(wait) is { } window ? (window.Id.ToString(CultureInfo.InvariantCulture), null) : ("", NoWindow(said)),
                 PlayingEnds => FindItem(wait) is { } item ? (Of(item), null) : ("", $"Nothing{(wait.Words.Count > 0 ? " of that name" : "")} plays on this computer now, so there is no end to wait for. {Playing.Told(media!.Now())}"),
                 CallEnds => Now(wait).Count > 0 ? ("now", null) : ("", "No program listens to the microphone now, so there is no call whose end could be waited for. For the beginning of the next call use call_begins."),
+                NewFile => signs.Folders!.Find(said) is { } folder ? (folder, null) : ("", NoFolder(said)),
+                BatteryReaches => signs.Power!() is { } power ? (Goal(said, power), null) : ("", "This computer has no battery."),
+                InternetBack => (signs.Internet!() == Reach.Internet ? "" : Out, null),
+                PrintingEnds => FindPrints(wait) is { Count: > 0 } prints ? (string.Join(',', prints.Select(p => p.Id)), null) : ("", NoPrint(said)),
                 _ => ("", (string?)null),
             };
             if (missing is not null)
@@ -163,6 +178,12 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
         WantsAttention when signs.Attention is null => "Which window asks for attention cannot be told on this computer.",
         PlayingEnds when media is null => "What plays cannot be told on this computer.",
         CallBegins or CallEnds when signs.Calls is null => "Calls cannot be told on this computer.",
+        NewFile when signs.Folders is null => "New files cannot be told on this computer.",
+        DriveConnected when signs.Drives is null => "Drives cannot be told on this computer.",
+        HeadsetConnected when signs.Headsets is null => "Headsets cannot be told on this computer.",
+        BatteryReaches when signs.Power is null => "The battery cannot be told on this computer.",
+        InternetBack when signs.Internet is null => "The internet connection cannot be told on this computer.",
+        PrintingEnds when signs.Printing is null => "Printing cannot be told on this computer.",
         _ => null,
     };
 
@@ -205,6 +226,7 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
             foreach (var old in _waits.Values.Where(w => now - w.Asked > Forgotten).ToList())
             {
                 old.End?.Dispose();
+                old.Files?.Dispose();
                 _waits.Remove(old.Id);
             }
 
@@ -218,8 +240,9 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
 
             foreach (var wait in _waits.Values.Where(w => w.Came is null).ToList())
             {
+                var stuck = wait.Stuck;
                 Check(wait);
-                came |= wait.Came is not null;
+                came |= wait.Came is not null || (wait.Stuck && !stuck);
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
@@ -241,17 +264,17 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
         wait.Asked = clock.GetUtcNow();
         if (wait.Came is null)
             Check(wait);
-        var next = new Dictionary<string, string> { ["name"] = Named(wait.What, clock.GetUtcNow(), "", wait.Said) };
+        var next = new Dictionary<string, string> { ["name"] = Named(wait.What, clock.GetUtcNow(), Following(wait), wait.Said) };
         var kind = wait.What switch
         {
             ProgramEnds => wait.Run?.InTerminal == true ? "command" : "program", WindowOpens or WindowCloses => "window", WantsAttention => "attention", PlayingEnds => "playing",
-            PersonBack => "person", _ => "call",
+            PersonBack => "person", NewFile => "file", DriveConnected => "drive", HeadsetConnected => "headset", BatteryReaches => "battery", InternetBack => "internet", PrintingEnds => "printing", _ => "call",
         };
         return wait.Came is { } came
-            ? ToolOutcome.Text($"{came.Name}{(came.Detail.Length > 0 ? $". {came.Detail}" : "")}.").WithProgress(new WatchedProgress { Name = came.Name, Kind = kind, Detail = came.Detail, State = came.State, Next = next })
+            ? ToolOutcome.Text($"{came.Name}{(came.Detail.Length > 0 ? $". {came.Detail}" : "")}.{wait.More}").WithProgress(new WatchedProgress { Name = came.Name, Kind = kind, Detail = came.Detail, State = came.State, Place = wait.Place, Next = next })
             : ToolOutcome.Text($"{Waits(wait)}: this has not happened yet. {wait.Detail}.").WithProgress(new WatchedProgress
             {
-                Name = Waits(wait), Kind = kind, Detail = wait.Detail, Percent = wait.Percent, Again = new() { ["name"] = wait.Id }, Next = next,
+                Name = Waits(wait), Kind = kind, Detail = wait.Detail, Percent = wait.Percent, State = wait.Stuck ? ProgressStates.Still : ProgressStates.Going, Again = new() { ["name"] = wait.Id }, Next = next,
             });
     }
 
@@ -265,6 +288,12 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
         PlayingEnds => $"{Name(wait, "What plays")} ends",
         CallBegins => wait.Words.Count == 0 ? "A call begins" : $"A call begins in {Name(wait, "")}",
         CallEnds => "The call ends",
+        NewFile => $"New files in {FolderName(wait)}",
+        DriveConnected => "A USB drive",
+        HeadsetConnected => "A headset",
+        BatteryReaches => GoalName(wait.Target),
+        InternetBack => "The internet is back",
+        PrintingEnds => "Printing ends",
         _ => "You are back",
     };
 
@@ -289,6 +318,12 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
             case CallBegins: CheckCallBegins(wait); break;
             case CallEnds: CheckCallEnds(wait); break;
             case PersonBack: CheckPerson(wait); break;
+            case NewFile: CheckFiles(wait); break;
+            case DriveConnected: CheckDrive(wait); break;
+            case HeadsetConnected: CheckHeadset(wait); break;
+            case BatteryReaches: CheckBattery(wait); break;
+            case InternetBack: CheckInternet(wait); break;
+            case PrintingEnds: CheckPrinting(wait); break;
         }
     }
 
@@ -616,7 +651,11 @@ public sealed class Happenings(IWindows windows, IMedia? media, Signs signs, Fun
             _timer?.Dispose();
             _timer = null;
             foreach (var wait in _waits.Values)
+            {
                 wait.End?.Dispose();
+                wait.Files?.Dispose();
+            }
+
             _waits.Clear();
             if (_listens && windows.Signals is { } signals)
                 signals.Told -= Signalled;

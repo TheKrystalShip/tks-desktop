@@ -36,6 +36,13 @@ for _ in $(seq 1 "${CHECKS_TRIES:-300}"); do
     if [[ "$files" == *bubble.txt* && "$seen" != *bubble* ]]; then seen+=bubble; "$vm/screen.sh" "$out/bubble.png"; fi
     if [[ "$files" == *press.txt* && "$seen" != *press* ]]; then seen+=press; monitor 'sendkey esc 40'; sleep 0.12; monitor 'sendkey esc 40'; fi
     for screen in $(grep -oE 'screen-[a-z]+' <<<"$files" || true); do [[ "$seen" == *"$screen"* ]] || { seen+=" $screen"; "$vm/screen.sh" "$out/$screen.png"; }; done
+    # What is done to the machine itself, as a hand does it: a check writes QEMU's own commands, with "sleep" between them.
+    for hand in $(grep -oE 'machine-[a-z-]+' <<<"$files" || true); do
+        [[ "$seen" == *"$hand."* ]] && continue
+        seen+=" $hand."
+        orders="$(on "$([[ "$system" == windows ]] && echo "type C:\\checks\\out\\$hand.txt" || echo "cat ~/checks/out/$hand.txt")" | tr -d '\r')"
+        (while read -r order; do if [[ "$order" == sleep\ * ]]; then sleep "${order#sleep }"; elif [[ -n "$order" ]]; then monitor "$order"; fi; done <<<"$orders") &
+    done
     [[ "$files" == *done.txt* ]] && break
     sleep 1
 done

@@ -8,6 +8,50 @@ public sealed record Signs
     public ICalls? Calls { get; init; }
 
     public IAttention? Attention { get; init; }
+
+    public Folders? Folders { get; init; }
+
+    /// <summary>The drives a person plugged in: sticks, disks and cards.</summary>
+    public Func<IReadOnlyList<Plugged>>? Drives { get; init; }
+
+    /// <summary>What sound can be heard from, without the speakers of the computer itself and of its screens where the system tells them apart.</summary>
+    public Func<IReadOnlyList<Plugged>>? Headsets { get; init; }
+
+    /// <summary>The battery; null from it on a computer without one.</summary>
+    public Func<Power?>? Power { get; init; }
+
+    public Func<Reach>? Internet { get; init; }
+
+    public IPrinting? Printing { get; init; }
+}
+
+/// <summary>Something that was plugged in or connected.</summary>
+/// <param name="Id">What tells it from the others for as long as it is there.</param>
+/// <param name="Name">What people call it.</param>
+/// <param name="Place">The folder of a drive; null while the system has not opened it.</param>
+/// <param name="Certain">It is surely what it is taken for: a headset and not a speaker, a drive and not an empty reader of cards.</param>
+public sealed record Plugged(string Id, string Name, string? Place = null, bool Certain = true);
+
+/// <summary>How the computer is fed.</summary>
+/// <param name="Percent">How full the battery is.</param>
+/// <param name="Outlet">The charger is plugged in.</param>
+/// <param name="Full">The system calls it full, which may be short of the whole.</param>
+public sealed record Power(int Percent, bool Outlet, bool Charging, bool Full);
+
+/// <summary>How far the network goes.</summary>
+public enum Reach { None, Local, Internet }
+
+/// <summary>A document of the person's that is printed or waits for it.</summary>
+/// <param name="Trouble">Why it does not go on, as a sentence for the person; null while it does.</param>
+public sealed record Printout(string Id, string Document, string Printer, string? Trouble = null);
+
+public interface IPrinting
+{
+    /// <summary>What is not printed yet.</summary>
+    IReadOnlyList<Printout> Now();
+
+    /// <summary>Whether one that is not there any more was cancelled or failed, where the system remembers it.</summary>
+    bool Failed(string id);
 }
 
 /// <summary>A program that runs.</summary>

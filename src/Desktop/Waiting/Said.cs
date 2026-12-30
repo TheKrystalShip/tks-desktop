@@ -11,7 +11,7 @@ internal static partial class Said
     /// <summary>What was said to happen to a thing, at the end of its name: "the budget is closed" is the budget. Null when nothing was.</summary>
     public static string? WithoutWhatHappens(string name) => Happens().Match(name.Trim()) is { Success: true } said && said.Groups["name"].Value.Trim() is { Length: > 0 } rest ? rest : null;
 
-    [GeneratedRegex(@"^(?<name>.+?)\s+((is|are|has|have|was|gets?)\s+)?(closed?s?|open(s|ed)?|end(s|ed)?|finish(es|ed)?|done|over|complete(s|d)?|stop(s|ped)?|ready|begin(s)?|start(s|ed)?)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<name>.+?)\s+((is|are|has|have|was|gets?)\s+)?(closed?s?|open(s|ed)?|end(s|ed)?|finish(es|ed)?|done|over|complete(s|d)?|stop(s|ped)?|ready|begin(s)?|print(s|ed)?|start(s|ed)?)$", RegexOptions.IgnoreCase)]
     private static partial Regex Happens();
 
     /// <summary>The words of a text.</summary>

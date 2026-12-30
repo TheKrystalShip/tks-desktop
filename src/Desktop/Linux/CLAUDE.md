@@ -16,6 +16,9 @@ A desktop with the app too has a second one (`X11/X11App.cs`), and `App` in its 
 - **Firefox tells nothing of what is behind a modal dialog of a page,** and gives no place for the page itself: it fills what it stands in.
 - **AT-SPI knows no parts that scroll,** so `Scrolling` is empty and the picture says how far a page went.
 
+- **CUPS says what holds up a document only of its printer,** so `CupsJobs` asks both. A document that is over is remembered with how it ended.
+- **A drive need not be opened by anybody:** where no program does it, as with a plain i3, it is told without a folder.
+
 - **i3 is spoken to over its socket** (`I3`, <https://i3wm.org/docs/ipc.html>), by the X number of a window. A manager that lays windows out itself is an `ITiles`, and one that lets them be put anywhere an `IArranger`: a desktop has one of the two, and the model gets `move_window` or `arrange_window`. An order i3 refuses comes back with its words.
 - **`xdg-open` gives a folder to whatever is registered for it,** which on some computers is a terminal. `MenuPrograms` opens folders itself.
 

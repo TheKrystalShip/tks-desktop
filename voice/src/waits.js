@@ -9,7 +9,7 @@ const MOST = 3;
 
 const ICONS = {
   download: "download", game: "gamepad-2", model: "box", message: "message-circle", command: "terminal", program: "app-window", window: "app-window", attention: "bell-ring", playing: "circle-play", call: "phone",
-  person: "user",
+  person: "user", file: "folder", drive: "usb", headset: "headphones", battery: "battery-charging", internet: "wifi", printing: "printer",
 };
 
 /** The time of day, as the person's system writes it. */
@@ -30,6 +30,8 @@ const then = (/** @type {string} */ prompt) => {
  * @property {string} id the monitor's, or the part the app gets
  * @property {boolean} own it is the app's own work, which ends with the row
  * @property {string} icon
+ * @property {boolean} [goes] it is waited for still
+ * @property {boolean} [loads] it goes on by itself, and ending the wait does not end it
  * @property {string} name
  * @property {string} how how it stands, in a few words
  * @property {number} [percent] how much of it is done, where that is known
@@ -45,7 +47,7 @@ const then = (/** @type {string} */ prompt) => {
  */
 function rowOf(m) {
   const { progress } = m;
-  const row = { id: m.id, own: false, name: progress?.name || m.description, then: then(m.prompt), act: null };
+  const row = { id: m.id, own: false, goes: false, name: progress?.name || m.description, then: then(m.prompt), loads: ["download", "game"].includes(progress?.kind), act: null };
   if (m.endedAt) {
     const at = clock(m.endedAt);
     if ((m.endedBecause || "").startsWith("stopped")) return { ...row, icon: "circle-stop", how: `${at} · Stopped by ${m.endedBecause === "stopped by the person" ? "you" : "the assistant"}`, state: "stopped" };
@@ -54,10 +56,11 @@ function rowOf(m) {
     const place = progress?.place;
     return {
       ...row, icon: "check", how: progress?.detail ? `${at} · ${progress.detail}` : at, state: "over",
-      act: !place ? null : place.startsWith("steam:") ? { kind: "play", label: "Play", place } : place.startsWith("program:") ? { kind: "open", label: "Open", place } : { kind: "show", label: "Show in folder", place },
+      act: !place ? null : place.startsWith("steam:") ? { kind: "play", label: "Play", place } : place.startsWith("program:") || progress.kind === "drive" ? { kind: "open", label: "Open", place } : { kind: "show", label: "Show in folder", place },
     };
   }
 
+  row.goes = true;
   if (m.source === "clock") return { ...row, icon: m.once ? "clock" : "repeat", how: m.nextAt ? `${clock(m.nextAt)} · ${inWords(m.nextAt)}` : m.when || "", state: "" };
   if (!progress) return { ...row, icon: "eye", how: m.lastCheck?.saw || "", state: "" };
   // Something that happens and is told each time: how often it was, in place of how it stands.
@@ -72,7 +75,7 @@ function rowOf(m) {
 
 /** Something the app gets itself, as a row. */
 const rowOfOwn = (/** @type {{ id: string, name: string, how: string, percent: number }} */ g) =>
-  ({ id: g.id, own: true, icon: ICONS.model, name: g.name, how: g.how, percent: g.percent, then: "", state: /** @type {const} */ (""), act: null });
+  ({ id: g.id, own: true, goes: true, icon: ICONS.model, name: g.name, how: g.how, percent: g.percent, then: "", state: /** @type {const} */ (""), act: null });
 
 /** The soonest first: a time by when it comes, and what is on its way by how much of it is done. */
 const byWhen = (a, b) => (a.source === "clock" ? Date.parse(a.nextAt) : Infinity) - (b.source === "clock" ? Date.parse(b.nextAt) : Infinity)

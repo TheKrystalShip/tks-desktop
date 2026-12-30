@@ -6,6 +6,8 @@
   a whole run and fails by itself.
 - **A check that needs something done from outside** (a picture of the machine's display, a key on its real keyboard) writes a
   file with `Bench.Signal`, and `run.sh` watches for that file. Add both halves.
+- **What is done to the machine itself is a file `machine-<name>.txt`** (`Bench.Machine`): QEMU's own commands, with `sleep <seconds>` between them. So a stick is plugged in (`usb.img` in the machine's folder, a disk with one FAT partition called PHOTOS), a headset, and the cable pulled out. ssh goes over that cable: put it back in the same file.
+- **The check `printing` needs a printer called `Office`** in the Windows machine, which writes a file (`Microsoft Print To PDF` on a port that is a file's path). On Linux the check makes its own.
 - **The emergency stop is tried with the machine's own keyboard,** through QEMU. On Linux the agent passes over what `xdotool`
   presses.
 - **The build here is not the native one,** and nothing here starts the app (`src/Desktop/Windows/App`). A clean run says nothing of

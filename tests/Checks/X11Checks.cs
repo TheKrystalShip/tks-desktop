@@ -1,3 +1,4 @@
+using TheKrystalShip.Agent.Contracts;
 using System.Diagnostics;
 
 using TheKrystalShip.Agent.Mcp;
@@ -76,6 +77,26 @@ internal static class X11Checks
         await NoticeChecks.RunAsync(b, browsers);
         await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
         await HappeningChecks.PersonAsync(b);
+
+        await DeviceChecks.RunAsync(b, browsers, Path.Combine(home, "Downloads"), new Hands(
+            // A program of the person's that writes for eight seconds, with a rest that is longer than a file has to stand still.
+            file => HappeningChecks.Apart("bash", "-c", $"exec >'{file}'; echo a; sleep 5; echo b; sleep 3; echo c"),
+            () => Bench.RunAsync("bash", "-c", "sudo systemctl start cups; cancel -a; lpstat -v Office >/dev/null 2>&1 || sudo lpadmin -p Office -E -v file:/dev/null -m raw; sudo cupsenable Office; seq 200 > '/tmp/Letter to Ana.txt'"),
+            stop => Bench.RunAsync("bash", "-c", stop ? "sudo cupsdisable Office" : "sudo cupsenable Office"),
+            () => Bench.RunAsync("lp", "-s", "-d", "Office", "/tmp/Letter to Ana.txt"),
+            () => Bench.RunAsync("bash", "-c", "cancel -a -u $USER")));
+        await b.Check("battery", async () =>
+        {
+            const string set = "/sys/module/test_power/parameters/";
+            static Task Now(int percent, bool fed) => Bench.RunAsync("sudo", "bash", "-c", $"echo {percent} > {set}battery_capacity; echo {(fed ? "on" : "off")} > {set}ac_online; echo {(fed ? "off" : "off")} > {set}usb_online; echo {(fed ? "charging" : "discharging")} > {set}battery_status");
+            b.Say(b.Desktop.Signs.Power!() is null, "a computer without a battery has none");
+            await Bench.RunAsync("sudo", "modprobe", "test_power");
+            await Now(78, true);
+            await DeviceChecks.OneAsync(b, "the battery is charged so far", "battery_reaches", "80%", () => Now(80, true), p => p.Name == "The battery is at 80%" && p.Detail == "Charging");
+            await DeviceChecks.OneAsync(b, "the charger is pulled out", "battery_reaches", "charger unplugged", () => Now(80, false), p => p.State == ProgressStates.Over);
+            await DeviceChecks.OneAsync(b, "the battery is low", "battery_reaches", "20%", () => Now(19, false), p => p.Name == "The battery is at 19%");
+            await Bench.RunAsync("sudo", "rmmod", "test_power");
+        });
 
         // Bash gives each command the terminal, as it does for a person, when it is told that one is there.
         void Command()

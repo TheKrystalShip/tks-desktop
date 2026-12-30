@@ -22,6 +22,34 @@ internal static unsafe partial class Waits
         return [new BrowserDownloads(folders.All, () => Sorts.Chromes(windows.All()), TimeProvider.System), new SteamGames([.. Steam().Where(Directory.Exists)], Taken)];
     }
 
+    /// <summary>The person's folders, wherever they moved them to, and all else in their home.</summary>
+    public static Folders Folders() => new(
+        () => [("Downloads", UserFolders.Of("DOWNLOAD", "Downloads")), ("Desktop", UserFolders.Of("DESKTOP", "Desktop")), ("Documents", UserFolders.Of("DOCUMENTS", "Documents")), ("Pictures", UserFolders.Of("PICTURES", "Pictures")), ("Videos", UserFolders.Of("VIDEOS", "Videos")), ("Music", UserFolders.Of("MUSIC", "Music"))],
+        () => [UserFolders.Home],
+        Written);
+
+    // The kernel shows which files each of the person's programs has open, and for what.
+    private static IReadOnlyCollection<string> Written(IReadOnlyList<string> files)
+    {
+        var (asked, found) = (files.ToHashSet(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        foreach (var program in Directory.EnumerateDirectories("/proc").Where(p => char.IsAsciiDigit(p[6])))
+            try
+            {
+                foreach (var open in new DirectoryInfo(program + "/fd").EnumerateFileSystemInfos())
+                    if (open.LinkTarget is { } file && asked.Contains(file) && !found.Contains(file) && ForWriting($"{program}/fdinfo/{open.Name}"))
+                        found.Add(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // It is somebody else's, or it ended meanwhile.
+            }
+
+        return found;
+
+        static bool ForWriting(string info) =>
+            File.ReadLines(info).FirstOrDefault(l => l.StartsWith("flags:", StringComparison.Ordinal)) is { } line && (Convert.ToInt64(line[6..].Trim(), 8) & 3) != 0;
+    }
+
     // As its own package puts it, and as Flatpak and Snap do.
     private static IEnumerable<string> Steam() =>
         new[] { ".local/share/Steam", ".steam/steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam", "snap/steam/common/.local/share/Steam" }.Select(p => Path.Combine(UserFolders.Home, p));

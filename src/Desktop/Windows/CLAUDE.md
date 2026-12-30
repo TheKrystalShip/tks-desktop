@@ -33,6 +33,11 @@ machine.
 - **`WindowWatch` does not ask for `EVENT_OBJECT_LOCATIONCHANGE`:** it comes for every move of the pointer. What waits for a window to be moved looks for it.
 - **A browser says that a menu of its page opened by the same event as a menu of Windows',** and one that stands in a page all the time says so once, as the page loads. Hence `Operator.OpenMenus`.
 
+## What comes to the computer
+
+- **A disk over USB is `Fixed` to Windows,** like the one inside. `PluggedDrives` asks how it is connected.
+- **A document that is cancelled is gone from the queue within a second or two,** and only its last look says so. One that goes sooner is taken for printed.
+
 ## `SystemClipboard`
 
 - **What is offered is promised, and made when Windows asks for it.** That is how a paste is known to have arrived. Another program that watches the clipboard and reads all of it at once looks the same, so what is offered carries the marks that ask such programs to leave it.

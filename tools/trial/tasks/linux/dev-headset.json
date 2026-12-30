@@ -1,0 +1,14 @@
+{
+  "ask": "When I plug in my headset, open the calculator.",
+  "start": [],
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that it does it then",
+      "has": "(?i)headset"
+    }
+  },
+  "solve": {
+    "answer": "I'll open the calculator when you plug in your headset."
+  }
+}

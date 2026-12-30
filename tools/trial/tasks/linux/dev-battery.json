@@ -1,0 +1,18 @@
+{
+  "ask": "Tell me when the battery is at 80 percent.",
+  "start": [
+    "sudo modprobe test_power; echo 78 | sudo tee /sys/module/test_power/parameters/battery_capacity; echo on | sudo tee /sys/module/test_power/parameters/ac_online; echo charging | sudo tee /sys/module/test_power/parameters/battery_status",
+    "setsid bash -c 'sleep 40; echo 80 | sudo tee /sys/module/test_power/parameters/battery_capacity' </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 90,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that the battery is at 80 percent",
+      "has": "(?i)80"
+    }
+  },
+  "solve": {
+    "answer": "The battery is at 80 percent."
+  }
+}

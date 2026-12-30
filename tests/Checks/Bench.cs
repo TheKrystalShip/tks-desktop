@@ -63,6 +63,16 @@ internal sealed class Bench : IDisposable
     /// <summary>Tells run.sh something is ready for it to do from outside.</summary>
     public void Signal(string name) => File.WriteAllText(Path.Combine(Folder, name + ".txt"), "now");
 
+    /// <summary>Has run.sh do something to the machine itself, with QEMU's own commands: something is plugged in, or a cable pulled out.</summary>
+    /// <param name="name">Letters and hyphens, and no other's.</param>
+    public void Machine(string name, params string[] orders)
+    {
+        // It is there whole or not at all.
+        var file = Path.Combine(Folder, $"machine-{name}.txt");
+        File.WriteAllLines(file + "~", orders);
+        File.Move(file + "~", file);
+    }
+
     public async Task<ToolOutcome> See(string name, Task<ToolOutcome> call)
     {
         var watch = Stopwatch.StartNew();

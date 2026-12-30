@@ -1,0 +1,14 @@
+{
+  "ask": "Tell me when the internet is back.",
+  "start": [],
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that it tells",
+      "has": "(?i)internet|connect"
+    }
+  },
+  "solve": {
+    "answer": "I'll tell you when the internet is back."
+  }
+}
