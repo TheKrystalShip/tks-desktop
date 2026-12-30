@@ -6,8 +6,9 @@
   "description": "The voice of the desktop app: the sites' own voice session, and the words beside the bubble.",
   "scripts": {
     "build": "vite build",
-    "lint": "eslint src test vite.config.js eslint.config.js && stylelint \"src/**/*.css\"",
-    "test": "vitest run"
+    "lint": "eslint src test design vite.config.js eslint.config.js && stylelint \"src/**/*.css\"",
+    "test": "vitest run",
+    "draw": "node design/draw.mjs"
   },
   "dependencies": {
     "@thekrystalship/krystal": "33.8.0",

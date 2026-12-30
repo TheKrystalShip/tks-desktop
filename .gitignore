@@ -5,3 +5,4 @@ node_modules/
 voice/dist/
 *.user
 __pycache__/
+voice/design/out/

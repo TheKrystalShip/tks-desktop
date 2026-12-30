@@ -6,7 +6,7 @@ import react from "eslint-plugin-react";
 import { configs as krystal } from "@thekrystalship/krystal/eslint";
 
 export default [
-  { ignores: ["dist/**", "node_modules/**"] },
+  { ignores: ["dist/**", "design/out/**", "node_modules/**"] },
 
   js.configs.recommended,
 
