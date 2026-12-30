@@ -64,12 +64,23 @@ Point at the bubble to see what it's waiting for. One click ends a wait.
 > "Did Alex say anything about tonight?"
 >
 > "Tell me every time Nora writes."
->
-> "Tell Jake I'll be on after dinner."
 
 It can remember a day of notifications and answer questions about them. Every program is off until you switch it on. They're kept in memory only, and gone when you close the app.
 
-It can write back too. It opens the chat the message came from, checks that it's the right one, sends your words and tells you what it sent. If it can't be sure whose chat is open, it sends nothing and says so.
+### "Tell Jake I'll be on after dinner"
+> **You:** "Who messaged me?"
+>
+> **Assistant:** "Jake asks if you'll be on later tonight."
+>
+> **You:** "Tell Jake I'll be on after dinner."
+>
+> **Assistant:** "I told Jake you'll be on after dinner."
+
+Answer your messages from the couch or the kitchen, with just your headset on. It opens the chat the message came from, types your words, sends them and tells you what it sent. Then it puts your window back in front, so you'll hear about the next message too.
+
+**It goes to the right person, or it isn't sent.** Before it types anything, it checks whose chat is open. If it isn't sure, it sends nothing and says so. If two people fit, it asks which one you mean.
+
+There's nothing to connect and no account to link: it uses the messaging app you already have. Your computer just has to be on and unlocked.
 
 ### "Where was that file?"
 > "When does my car insurance end?"
@@ -167,7 +178,7 @@ It runs on X11 and is built from source. It's made for Arch with i3, and other w
 | Your own computer or another one of yours doing the thinking | yes | yes |
 | Claude Code and the other services | yes | not tried yet |
 | "Tell me when…" and "Who messaged me?" | yes | yes |
-| Writing back | yes | in programs that say what's on their screen |
+| Answering messages | yes | in programs that say what's on their screen |
 | Finding files, capturing, its own clipboard | yes | yes |
 | Placing windows | yes | with i3 |
 | Guard against deleting for good | yes | it's told not to, but nothing stops it |
