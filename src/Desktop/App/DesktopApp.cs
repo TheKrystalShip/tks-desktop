@@ -62,6 +62,13 @@ internal sealed partial class DesktopApp : IDisposable
         using var alone = start.Alone();
         if (alone is null)
             return 0;
+        // What was got before the app was closed is installed before anything of it runs.
+        if (start.Install is { } install && UpdatesIn(null) is var updates && updates.Begin() is not null && updates.Take() is { } setup)
+        {
+            alone.Dispose();
+            install(setup);
+            return 0;
+        }
 
         var code = 0;
         var thread = new Thread(() =>
@@ -72,7 +79,7 @@ internal sealed partial class DesktopApp : IDisposable
                 s_log = new StreamWriter(new FileStream(Path.Combine(Logs, "app.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
                 // What the app shares with the agent reports there, and nobody sees a console here.
                 Console.SetError(new ErrorLog());
-                using var app = new DesktopApp(start.Make(Title, Kept));
+                using var app = new DesktopApp(start.Make(Title, Kept), start.Install);
                 app.Start();
                 app._parts.Window.Run();
             }
@@ -113,7 +120,7 @@ internal sealed partial class DesktopApp : IDisposable
 
     private void Tell(string problem) => _parts.Window.Tell(problem);
 
-    private DesktopApp(AppParts parts)
+    private DesktopApp(AppParts parts, Action<string>? install)
     {
         (_parts, _window, _page) = (parts, parts.Window, parts.Page);
         _card = parts.Machine.Card();
@@ -134,6 +141,12 @@ internal sealed partial class DesktopApp : IDisposable
         _keyboard = parts.WatchKeys(_stop);
         _captures = new CaptureEar(() => Remembered.Colour(_remembered.Accent) ?? new DesktopSettings().Accent, told => _window.Do(() => Capturing(told)));
         HearNotices();
+        if (install is not null)
+        {
+            _install = install;
+            _updates = UpdatesIn(this);
+            _updates.Begin();
+        }
     }
 
     // The agent, a program of its own, captures the screen: here it is seen that it does, and what came of it.
@@ -164,8 +177,19 @@ internal sealed partial class DesktopApp : IDisposable
         Directory.CreateDirectory(Path.Combine(Kept, "run"));
         _key = Key();
         _stack = new Stack(Logs, _parts.Tether());
+        try
+        {
+            // The version before got it for this one.
+            _selection.TakeNext(Version);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Log("What this version was to find here is got again: " + ex.Message);
+        }
+
         _first = !_selection.IsReady;
         Pose();
+        _ = FollowUpdatesAsync(_ending.Token);
         _ = StandAsync(_ending.Token);
         if (_first)
         {
@@ -408,6 +432,8 @@ internal sealed partial class DesktopApp : IDisposable
     // How many things are waited for, as the page tells.
     private int _waits;
 
+    private string Ends => _waits == 0 ? "" : $" (ends {_waits} {(_waits == 1 ? "wait" : "waits")})";
+
     /// <summary>Somebody who has touched nothing for so long is taken to be away from the computer.</summary>
     private static readonly TimeSpan Gone = TimeSpan.FromMinutes(1);
 
@@ -434,10 +460,12 @@ internal sealed partial class DesktopApp : IDisposable
             ("Settings", _up || _first, () => OpenSettings()),
             ("", true, null),
             // A conversation ends with the app, and what it waits for with it.
-            ("Close " + Title + (_waits == 0 ? "" : $" (ends {_waits} {(_waits == 1 ? "wait" : "waits")})"), true, _window.Quit),
+            ("Close " + Title + Ends, true, _window.Quit),
         };
         if (_waits > 0)
             items.InsertRange(0, [($"Waiting for {_waits}", _up, () => OpenSettings("waiting")), ("", true, null)]);
+        if (UpdateItem() is { } update)
+            items.InsertRange(0, [update, ("", true, null)]);
         var chosen = _window.Choose([.. items.Select(i => (i.Text, i.Usable))]);
         _choosing = false;
         if (chosen >= 0)
@@ -473,7 +501,7 @@ internal sealed partial class DesktopApp : IDisposable
     {
         if (_settings is not { } window || JsonSerializer.Deserialize(json, SettingsJson.Default.FromSettings) is not { } asked)
             return;
-        if (AskedOfModels(asked, window) || AskedOfFiles(asked, window) || AskedOfNotices(asked))
+        if (AskedOfModels(asked, window) || AskedOfFiles(asked, window) || AskedOfNotices(asked) || AskedOfUpdates(asked))
         {
             TellSettings();
             return;
@@ -568,10 +596,10 @@ internal sealed partial class DesktopApp : IDisposable
         var chosen = Choices();
         var monitors = _parts.Screen.Monitors();
         var told = new ToSettings(
-            typeof(DesktopApp).Assembly.GetName().Version!.ToString(3), _selection.Agent?.Name ?? _selection.Remote?.Model ?? _selection.ModelName,
+            Version.ToString(), _selection.Agent?.Name ?? _selection.Remote?.Model ?? _selection.ModelName,
             [.. monitors.Select(m => new MonitorChoice(m.Number, m.Bounds.Width, m.Bounds.Height))], _remembered.On(monitors).Number,
             _parts.System, _parts.Person.StartsAtSignIn, HasTerminals() ? chosen.Terminals : null, chosen.Programs,
-            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files(), Notices());
+            [.. OpenPrograms().Where(p => chosen.Programs.All(c => c.Program != p.Program))], Speech, _restarting, Models(), Files(), Notices(), Newer());
         window.Tell(JsonSerializer.Serialize(told, SettingsJson.Default.ToSettings));
     }
 
@@ -671,6 +699,7 @@ internal sealed partial class DesktopApp : IDisposable
         _stack?.Dispose();
         _keyboard.Dispose();
         _bubble.Dispose();
+        _updates?.Stop();
         _http.Dispose();
         _parts.Dispose();
         Log("Closed");

@@ -14,6 +14,8 @@
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
     <Content Include="presence/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The app's settings as a version that people have wrote them. -->
+    <Content Include="kept/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

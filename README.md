@@ -157,7 +157,7 @@ It hears and speaks English for now.
 ### Windows
 1. Download **TKS-Desktop-Setup** from the [releases page](https://github.com/TheKrystalShip/tks-desktop/releases/latest) and run it. You don't need to be an administrator.
 2. The setup isn't signed yet, so Windows will warn you. Choose *More info*, then *Run anyway*. The checksum is on the same page.
-3. Start **TKS Desktop** and pick a folder. It downloads the models and tells you when it's ready.
+3. Start **TKS Desktop** and pick a folder. It downloads the models and tells you when it's ready. New versions are a button in its settings.
 4. Say: *"Open the calculator and work out 12 times 34."*
 
 ### Linux
@@ -175,7 +175,7 @@ It runs on X11 and is built from source. It's made for Arch with i3, and other w
 | Finding files, capturing, its own clipboard | yes | yes |
 | Placing windows | yes | with i3 |
 | Guard against deleting for good | yes | it's told not to, but nothing stops it |
-| Setup program | yes | not yet |
+| Setup program, and updating itself | yes | not yet |
 
 Wayland and macOS aren't supported yet.
 

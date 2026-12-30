@@ -5,7 +5,7 @@ import { Reach } from "./Reach.jsx";
 /** @typedef {import("./Settings.jsx").Store} Store */
 /** @typedef {import("./appSettings.js").Models} Models */
 
-const ICONS = { engine: "server", voice: "volume-2", "smart-turn": "timer" };
+const ICONS = { engine: "server", speech: "audio-lines", "speech-card": "server", voice: "volume-2", "smart-turn": "timer" };
 const iconOf = (/** @type {string} */ id) => ICONS[id] || (id.startsWith("whisper") ? "ear" : "box");
 
 /** @param {{ app: Store, models: Models }} props */

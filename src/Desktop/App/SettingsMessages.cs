@@ -26,13 +26,19 @@ public sealed record MonitorChoice(int Number, int Width, int Height);
 /// <param name="Models">The models, and what can be got of them.</param>
 /// <param name="Files">The folders the assistant searches, and how their index stands.</param>
 /// <param name="Notices">The programs whose notifications the assistant may see; null where the system has none to read.</param>
+/// <param name="Update">How the app stands to its newest version; null where it does not update itself.</param>
 public sealed record ToSettings(
     string Version, string Model, IReadOnlyList<MonitorChoice> Monitors, int Monitor, string System, bool? StartsAtSignIn, bool? Terminals,
-    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files, NoticesShown? Notices)
+    IReadOnlyList<ChosenProgram> Programs, IReadOnlyList<ChosenProgram> Open, SpeechTuning Speech, bool Restarting, ModelsTold Models, FilesTold Files, NoticesShown? Notices, UpdateTold? Update)
 {
     [JsonPropertyOrder(-1)]
     public string Kind => "settings";
 }
+
+/// <summary>The app's newest version as the page shows it (<see cref="UpdateStanding"/>).</summary>
+/// <param name="Waits">What is waited for, which ends with a restart.</param>
+/// <param name="Alone">Whether it is asked for by itself.</param>
+public sealed record UpdateTold(string State, string? Version, long Bytes, long Got, DateTimeOffset? Checked, string? Problem, int Waits, bool Alone);
 
 /// <summary>The notifications as the page shows them: whose may be seen, and never what stands in one.</summary>
 /// <param name="Shown">Whether the system shows notifications and lets the app read them.</param>

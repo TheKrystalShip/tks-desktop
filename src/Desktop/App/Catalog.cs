@@ -101,6 +101,25 @@ public static class Catalog
             : new("", "llama.cpp.tar.gz", Llama + "llama-b12359-bin-ubuntu-x64.tar.gz", 23_311_084, "0bc1f091e8916102b6d8f2cf944233a620e90a0f856c72d0ce41150c65c2e72e") { Take = LlamaFolder },
     ];
 
+    /// <summary>The release of the speech program the app is tried with, which <c>scripts/release-speech.sh</c> writes here with its size and digest.</summary>
+    public const string SpeechRelease = "3.3.0";
+
+    /// <summary>The program that hears and speaks, with what it needs but for a card. None on Linux, where it stands in the app's own folder.</summary>
+    public static IReadOnlyList<RemoteFile> Speech { get; } = OnThis.Windows ?
+    [
+        new("", "speech.zip", $"https://github.com/TheKrystalShip/tks-desktop/releases/download/speech-v{SpeechRelease}/tks-speech-{SpeechRelease}-win-x64.zip", 121079864, "afc4d20fbd973c8a054007a14698215c623333545600656562c3d1d8bd7de815"),
+    ] : [];
+
+    /// <summary>The release of Whisper.net the speech program is built with: its libraries are of the same one.</summary>
+    public const string WhisperRelease = "1.9.6";
+
+    /// <summary>What has whisper hear on an NVIDIA card, from the package it is published in. None on Linux, where it stands beside the program.</summary>
+    public static IReadOnlyList<RemoteFile> SpeechCard { get; } = OnThis.Windows ?
+    [
+        new("", "whisper-cuda.zip", $"https://api.nuget.org/v3-flatcontainer/whisper.net.runtime.cuda.windows/{WhisperRelease}/whisper.net.runtime.cuda.windows.{WhisperRelease}.nupkg",
+            153_525_238, "1d46cd378627820af12b3c702e6f1cf9064cfa83b10ef900fd39e639c1651fe0") { Take = "build/win-x64", To = "runtimes/cuda/win-x64" },
+    ] : [];
+
     // The one folder in its archives for Linux.
     private const string LlamaFolder = "llama-" + EngineRelease;
 

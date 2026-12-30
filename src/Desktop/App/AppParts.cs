@@ -204,4 +204,5 @@ internal sealed record AppParts : IDisposable
 /// <param name="Alone">Takes the app's one place in this session, until it is disposed; null when another has it.</param>
 /// <param name="Make">Makes the parts, on the app's own thread. It is given the folder of what the app keeps.</param>
 /// <param name="Tell">Says why the app cannot begin, where there are no parts yet.</param>
-internal sealed record AppStart(Func<IDisposable?> Alone, Func<string, string, AppParts> Make, Action<string> Tell);
+/// <param name="Install">Starts the setup program of a newer version, which closes the app, takes its place and starts it again; null where something else keeps the app up to date.</param>
+internal sealed record AppStart(Func<IDisposable?> Alone, Func<string, string, AppParts> Make, Action<string> Tell, Action<string>? Install = null);

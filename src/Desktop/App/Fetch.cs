@@ -10,6 +10,9 @@ public sealed class Fetch(HttpClient http)
     /// <summary>The ending of a file, and of a folder, that is not whole yet.</summary>
     public const string Unfinished = ".part";
 
+    /// <summary>How it is said that what came is another file than the one that was meant.</summary>
+    public const string NotMeant = " is not the file that was meant.";
+
     /// <param name="got">Told how much of the file is there, as it comes.</param>
     /// <exception cref="HttpRequestException">It could not be got; what came of it stays.</exception>
     /// <exception cref="InvalidDataException">What came is not the file that was meant; it is gone.</exception>
@@ -66,7 +69,7 @@ public sealed class Fetch(HttpClient http)
         if (digest != file.Sha256)
         {
             File.Delete(part);
-            throw new InvalidDataException($"{file.Name} is not the file that was meant.");
+            throw new InvalidDataException(file.Name + NotMeant);
         }
 
         File.Move(part, to, overwrite: true);

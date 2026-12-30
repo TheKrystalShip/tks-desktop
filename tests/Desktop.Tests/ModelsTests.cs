@@ -52,6 +52,9 @@ public sealed class ModelsTests : IDisposable
 
     private static byte[] Some(int length) => [.. Enumerable.Range(0, length).Select(i => (byte)(i * 31))];
 
+    // On Windows what hears and speaks is got as well.
+    private static readonly string[] Speech = OnThis.Windows ? ["speech", "speech-card"] : [];
+
     private Selection Here => new(_folder, "gemma-4-12b", "whisper-small", "smart-turn");
 
     private Task GetAsync(RemoteFile file) => new Fetch(new HttpClient(_remote)).GetAsync(file, Here.At(file), _ => { }, CancellationToken.None);
@@ -176,11 +179,28 @@ public sealed class ModelsTests : IDisposable
         watched.Downloads.Standing.Problem.Should().BeNull();
         Here.HasEngine.Should().BeTrue();
         Directory.GetFiles(Path.Combine(_folder, "llama.cpp")).Select(Path.GetFileName).Should().BeEquivalentTo(OnThis.Program("llama-server"), "cublas64_13.dll", "tks-release.txt");
-        Here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "gemma-4-12b");
+        Here.Missing().Select(p => p.Id).Should().Equal(["voice", "smart-turn", "whisper-small", .. Speech, "gemma-4-12b"]);
 
         // One the person put there is theirs, whatever release it is.
         File.Delete(Path.Combine(_folder, "llama.cpp", "tks-release.txt"));
         Here.HasEngine.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task What_is_taken_of_a_package_stands_where_it_is_looked_for_and_is_got_anew_with_another_release()
+    {
+        var card = new Part("card", "Card", [Offer("card.zip", Zip("build/win-x64/whisper.dll", "build/x.targets", "readme.md")) with { Take = "build/win-x64", To = "runtimes/cuda/win-x64" }],
+            new("card", "1", "runtimes/cuda/win-x64/whisper.dll"));
+        var watched = new Watched(_remote);
+        Here.Has(card).Should().BeFalse();
+
+        watched.Downloads.Get([card], Here);
+        await watched.Until(s => s is { Running: false, Parts.Count: 1 });
+
+        Here.Has(card).Should().BeTrue();
+        Directory.GetFiles(Path.Combine(_folder, "card"), "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(_folder, f).Replace('\\', '/'))
+            .Should().BeEquivalentTo("card/runtimes/cuda/win-x64/whisper.dll", "card/tks-release.txt");
+        Here.Has(card with { Into = card.Into! with { Release = "2" } }).Should().BeFalse();
     }
 
     private static byte[] Zip(params string[] names)
@@ -300,7 +320,7 @@ public sealed class ModelsTests : IDisposable
     {
         var claude = Catalog.Online[0];
         var here = Here with { Online = claude.Id, Set = new Dictionary<string, string> { ["model"] = "opus", ["effort"] = "high" } };
-        here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine", "claude-code");
+        here.Missing().Select(p => p.Id).Should().Equal(["voice", "smart-turn", "whisper-small", .. Speech, "engine", "claude-code"]);
 
         var watched = new Watched(_remote);
         var (node, script) = (Offer("node.zip", Zip("node-v1/node.exe", "node-v1/npm.cmd")) with { Take = "node-v1/node.exe", To = Adapter.Node },
@@ -337,7 +357,7 @@ public sealed class ModelsTests : IDisposable
         var here = Here with { Online = agent.Id };
 
         here.Has(agent).Should().BeTrue();
-        here.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-small", "engine");
+        here.Missing().Select(p => p.Id).Should().Equal(["voice", "smart-turn", "whisper-small", .. Speech, "engine"]);
         var environment = StackPlan.For("app", "kept", "self", SettingsFile.Defaults, here, "key", "", @"C:\agy.exe").Environment;
         (environment["Harness__Outside__Program"], environment["Harness__Outside__Home"]).Should().Be((@"C:\agy.exe", Path.Combine("kept", "homes", "antigravity")));
         environment.Should().NotContainKey("Harness__Outside__Arguments__0");

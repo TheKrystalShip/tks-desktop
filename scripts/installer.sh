@@ -5,7 +5,7 @@
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"; vm="${DESKTOP_VM:-$HOME/vm/win10-desktop}"
 at="$(cd "${1:?the folder bundle.sh filled}" && pwd)"
-for part in tks-desktop.exe harness front voice voice-page; do [[ -e "$at/app/$part" ]] || { echo "$at/app/$part is missing: bundle.sh $at" >&2; exit 1; }; done
+for part in tks-desktop.exe harness front voice-page; do [[ -e "$at/app/$part" ]] || { echo "$at/app/$part is missing: bundle.sh $at" >&2; exit 1; }; done
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/src/Desktop/tks-desktop.csproj")"
 . "$repo/deploy/windows/tools.env"
 opts=(-i "$vm/key" -o "UserKnownHostsFile=$vm/known_hosts" -o BatchMode=yes -o LogLevel=ERROR)

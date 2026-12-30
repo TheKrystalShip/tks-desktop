@@ -25,6 +25,8 @@ at="$(tr -d '\r' <"$work/there" | sed -n 's/^@ //p')"
 comm -13 "$work/old" "$work/new" | cut -d' ' -f2- >"$work/send"
 # Within the parts that are replaced, what the new version has not goes.
 parts="$(cd "$from" && find . -mindepth 1 -maxdepth 1 -type d -printf '%P|')"
+# Everything is there: a part it has not is none of the app any more.
+[[ -d "$from/harness" && -d "$from/front" && -d "$from/voice-page" ]] && parts="harness|front|voice|voice-page|"
 cut -d' ' -f2- "$work/old" | grep -E "^(${parts%|})/" | sort >"$work/had" || true
 cut -d' ' -f2- "$work/new" | sort | comm -23 "$work/had" - >"$work/gone"
 [[ -s "$work/send" || -s "$work/gone" ]] || { echo "Nothing differs on $host"; exit 0; }

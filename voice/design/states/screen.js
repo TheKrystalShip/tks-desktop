@@ -24,12 +24,14 @@ export const SCREEN = [
   },
   {
     id: "ScreenMenu", page: "screen", title: "On the screen · The menu", lead: "A right click on the bubble, on the icon beside the clock, or on the button of the taskbar.",
-    code: ["src/Desktop/App/DesktopApp.cs"],
+    code: ["src/Desktop/App/DesktopApp.cs", "src/Desktop/App/DesktopApp.Updates.cs"],
     rules: ["The system draws it, so it is drawn here by hand. Its words are the app's.", "Settings cannot be picked while the models are loading."],
-    says: { "src/Desktop/App/DesktopApp.cs": ["Mute microphone", "Unmute microphone", "Settings", "Close ", "Waiting for ", " (ends "] },
+    says: { "src/Desktop/App/DesktopApp.cs": ["Mute microphone", "Unmute microphone", "Settings", "Close ", "Waiting for ", " (ends "], "src/Desktop/App/DesktopApp.Updates.cs": ["Update to ", "Restart to update"] },
     states: [
       { name: "As it is", shows: "menuOf", items: ["Mute microphone", "Settings", "", "Close TKS Desktop"] },
       { name: "Muted, and it waits for things", when: "The first line opens the page Waiting.", shows: "menuOf", items: ["Waiting for 3", "", "Unmute microphone", "Settings", "", "Close TKS Desktop (ends 3 waits)"] },
+      { name: "A newer version is there", when: "The first line opens About.", shows: "menuOf", items: ["Update to 0.49.0", "", "Mute microphone", "Settings", "", "Close TKS Desktop"] },
+      { name: "It is ready", when: "The first line restarts.", shows: "menuOf", items: ["Restart to update", "", "Mute microphone", "Settings", "", "Close TKS Desktop"] },
     ],
   },
 ];

@@ -1,7 +1,7 @@
 ; The setup program of the app, compiled by scripts/installer.sh with Inno Setup:
 ;   ISCC /DVersion=<version> /DFrom=<the folder bundle.sh filled> /DWebView=<Microsoft's MicrosoftEdgeWebview2Setup.exe> [/DUninstaller=<folder>] setup.iss
 ; or by .github/workflows/release.yml. With Uninstaller the first run leaves the uninstaller in that folder to be signed, and the next one takes it from there.
-; It installs for the person who runs it, so Windows asks for no administrator. The models are not in it: the app gets them on its first start.
+; It installs for the person who runs it, so Windows asks for no administrator. The models, llama.cpp and what hears and speaks are not in it: the app gets them on its first start.
 
 #define Name "TKS Desktop"
 ; What the folder, the entry that starts it with Windows and the app's mutex are called on every computer that has it (src/Desktop/Windows/App).
@@ -74,6 +74,8 @@ Type: files; Name: "{autodesktop}\{#Name}.lnk"
 [Run]
 Filename: "{tmp}\webview.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NoWebView
 Filename: "{app}\{#Program}"; Description: "Start {#Name}"; Flags: nowait postinstall skipifsilent
+; The app that updates itself is started again.
+Filename: "{app}\{#Program}"; Flags: nowait; Check: StartsApp
 
 [Code]
 var
@@ -89,6 +91,12 @@ end;
 function IsNew: Boolean;
 begin
   Result := New;
+end;
+
+{ What the app starts a newer setup with (src/Desktop/Windows/App/WindowsApp.cs). }
+function StartsApp: Boolean;
+begin
+  Result := ExpandConstant('{param:startapp|0}') = '1';
 end;
 
 { The last page before anything is done says so. }

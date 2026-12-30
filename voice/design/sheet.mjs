@@ -4,7 +4,7 @@ import { nameOf } from "./bubble.mjs";
 export const WIDTH = 1344;
 /** How wide a frame is, by how many stand side by side. */
 const WIDE = { 2: 612, 3: 400, 5: 230 };
-export const APP = 884;
+export const APP = 904;
 const CANVAS = "https://claude.ai/artifact/DfwrjsMNSAd93KZHtWGyrE";
 
 const plain = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

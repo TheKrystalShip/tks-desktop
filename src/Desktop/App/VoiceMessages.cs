@@ -103,4 +103,5 @@ public sealed record SpeechHealth(bool Hear, bool? Loaded = null);
 [JsonSerializable(typeof(FrontHealth))]
 [JsonSerializable(typeof(SpeechHealth))]
 [JsonSerializable(typeof(OutsideTold))]
+[JsonSerializable(typeof(Release))]
 public sealed partial class AppJson : JsonSerializerContext;

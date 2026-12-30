@@ -2,10 +2,11 @@
 import { FOUND, locals, remote, speech } from "./told.js";
 
 const fresh = { "12b": { state: "used" }, e4b: { state: "absent" } };
-const first = (more = {}) => (s) => s.told({ models: { first: true, list: locals(fresh), needed: 8.6e9, folder: "C:\\Users\\Marta\\TKS Assistant models", free: 212e9, ...speech, ...more } });
-const NO_CARD = { card: null, list: locals({ "12b": { state: "absent" }, e4b: { state: "absent" } }), needed: 0.55e9 };
+const first = (more = {}) => (s) => s.told({ models: { first: true, list: locals(fresh), needed: 8.9e9, folder: "C:\\Users\\Marta\\TKS Assistant models", free: 212e9, ...speech, ...more } });
+const NO_CARD = { card: null, list: locals({ "12b": { state: "absent" }, e4b: { state: "absent" } }), needed: 0.3e9 };
 const parts = (/** @type {number} */ got) => [
-  { id: "engine", name: "Model server", bytes: 606e6, got: 606e6, done: true }, { id: "whisper-small", name: "Whisper small", bytes: 488e6, got: 488e6, done: true }, { id: "smart-turn", name: "Smart Turn 3.2", bytes: 32e6, got: 32e6, done: true },
+  { id: "speech", name: "Speech", bytes: 121e6, got: 121e6, done: true }, { id: "speech-card", name: "NVIDIA support for speech", bytes: 154e6, got: 154e6, done: true },
+  { id: "engine", name: "NVIDIA support", bytes: 606e6, got: 606e6, done: true }, { id: "whisper-small", name: "Whisper small", bytes: 488e6, got: 488e6, done: true }, { id: "smart-turn", name: "Smart Turn 3.2", bytes: 32e6, got: 32e6, done: true },
   { id: "voice", name: "Voice", bytes: 63e6, got: 63e6, done: true }, { id: "12b", name: "Gemma 4 12B", bytes: 7.6e9, got, done: false },
 ];
 
@@ -27,6 +28,7 @@ export const START = [
       { name: "Shortcuts", when: "The first page. An update does not ask.", shows: "setup", setup: { title: "Select Additional Tasks", sub: "Which additional tasks should be performed?", ticks: [["Create a desktop shortcut", true], ["Start with Windows", false]], buttons: ["Install", "Cancel"] } },
       { name: "It copies", shows: "setup", setup: { title: "Installing", sub: "Please wait while Setup installs TKS Desktop on your computer.", part: 62, buttons: ["Cancel"] } },
       { name: "Done", when: "The app starts and shows its first start.", shows: "setup", setup: { title: "Completing the TKS Desktop Setup", sub: "Setup has finished installing TKS Desktop on your computer.", ticks: [["Start TKS Desktop", true]], buttons: ["Finish"] } },
+      { name: "An update the app installs itself", when: "Nothing to press. The app opens when it is done.", shows: "setup", setup: { title: "Installing", sub: "Please wait while Setup installs TKS Desktop on your computer.", part: 62, buttons: [] } },
     ],
   },
   {
@@ -39,7 +41,7 @@ export const START = [
       { name: "It is downloading", shows: "app", play: first({ download: { parts: parts(3.1e9), running: true, problem: null } }) },
       { name: "The connection is lost", shows: PIECE, takes: "tab", play: first({ download: { parts: parts(3.1e9), running: false, problem: "No connection" } }) },
       { name: "The disk is too full", shows: PIECE, takes: "tab", play: first({ free: 4.2e9 }) },
-      { name: "The model is on another computer", shows: PIECE, takes: "tab", play: first({ list: locals({ "12b": { state: "absent" }, e4b: { state: "absent" } }), needed: 0.55e9, remote: remote({ ...FOUND, state: "here", chosen: true }) }) },
+      { name: "The model is on another computer", shows: PIECE, takes: "tab", play: first({ list: locals({ "12b": { state: "absent" }, e4b: { state: "absent" } }), needed: 1.4e9, remote: remote({ ...FOUND, state: "here", chosen: true }) }) },
       { name: "No NVIDIA card", shows: PIECE, takes: "tab", play: first({ ...NO_CARD, remote: remote({ chosen: true }) }) },
     ],
   },

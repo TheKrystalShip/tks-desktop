@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Releases the version this repository is at: release.sh. GitHub then builds it, signs it and puts it on the releases page (docs/releasing.md).
-# It pins the last commits of ../tks-assistant and ../tks-voice, which have to be on GitHub already, tags the version and pushes.
+# Releases the version this repository is at: release.sh. GitHub builds it, and publish-release.sh signs it and puts it on the releases page (docs/releasing.md).
+# It pins the last commit of ../tks-assistant, which has to be on GitHub already, tags the version and pushes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[[ -r "${TKS_RELEASE_KEY:-$HOME/.config/tks-desktop-release/key.pem}" ]] || { echo "The key that signs a release is not on this computer." >&2; exit 1; }
 stop() { echo "$1" >&2; exit 1; }
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Desktop/tks-desktop.csproj)"; tag="v$version"
 [[ "$(git branch --show-current)" == main ]] || stop "A release is made from main."
@@ -17,12 +18,13 @@ commit() {
     git -C "$repo" merge-base --is-ancestor "$head" origin/main || stop "$1's last commit is not on GitHub: push its main first."
     echo "$head"
 }
-assistant="$(commit tks-assistant)"; voice="$(commit tks-voice)"
-sed -i "s/^ASSISTANT=.*/ASSISTANT=$assistant/; s/^VOICE=.*/VOICE=$voice/" deploy/windows/parts.env
+assistant="$(commit tks-assistant)"
+sed -i "s/^ASSISTANT=.*/ASSISTANT=$assistant/" deploy/windows/parts.env
 if [[ -n "$(git status --porcelain)" ]]; then
     git tag -d "$tag" >/dev/null 2>&1 || true
     git commit -qm "Release $version: the parts it is built from" -- deploy/windows/parts.env
 fi
 [[ "$(git rev-parse -q --verify "$tag^{commit}" || true)" == "$(git rev-parse HEAD)" ]] || { git tag -d "$tag" >/dev/null 2>&1 || true; git tag -a "$tag" -m "tks-desktop $tag"; }
 git push -q origin main "$tag"
-echo "$tag is pushed. Its build: gh run watch -R TheKrystalShip/tks-desktop \$(gh run list -R TheKrystalShip/tks-desktop -w release -L 1 --json databaseId -q '.[0].databaseId')"
+echo "$tag is pushed. GitHub builds it, which takes about a quarter of an hour."
+exec scripts/publish-release.sh

@@ -15,7 +15,7 @@ public sealed record StackProgram(string Name, string File, string Arguments = "
     public bool OnlyNamed { get; init; }
 }
 
-/// <summary>Everything the app starts, which is no model server while another company's agent or another computer answers, and the environment they share. The programs stand in the app's own folder, llama.cpp in the one of the <see cref="Selection"/>.</summary>
+/// <summary>Everything the app starts, which is no model server while another company's agent or another computer answers, and the environment they share. The programs stand in the app's own folder, llama.cpp and on Windows what hears and speaks in the one of the <see cref="Selection"/>.</summary>
 public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDictionary<string, string> Environment)
 {
     /// <summary>Where the front answers, which is the voice page's own address.</summary>
@@ -48,6 +48,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
 
     /// <summary>The argument with which the app deletes what it got into the folder of the models, and ends: its uninstaller's, when the person wants them gone.</summary>
     public const string RemoveRole = "remove-models";
+
+    /// <summary>The argument with which the app writes into a file what a release says of itself, of the setup program that is named, and ends: the build's.</summary>
+    public const string ReleaseRole = "release";
 
     /// <summary>Where the model server's key is kept.</summary>
     public static string KeyFile(string kept) => Path.Combine(kept, "model-server.key");
@@ -136,7 +139,7 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
                 .. models.Local ? [new StackProgram(ModelServerName, Path.Combine(engine, OnThis.Program("llama-server")), ModelFlags)] : Array.Empty<StackProgram>(),
                 new(HarnessName, At("harness", OnThis.Program("tks-assistant"))),
                 new(FrontName, At("front", OnThis.Program("tks-assistant-front"))),
-                new(VoiceName, At("voice", OnThis.Program("tks-voice"))),
+                new(VoiceName, Path.Combine(models.SpeechFolder ?? At("voice"), OnThis.Program("tks-voice"))),
                 .. files,
             ],
             environment);

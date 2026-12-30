@@ -35,10 +35,19 @@ The app itself, whichever system it runs on. `dotnet test` covers all but `Deskt
 ## The models
 
 - **A file in `Catalog` is one that was tried:** its address names a revision or a release, and its size and digest are held against what comes. An address without a revision breaks every new installation on the day its publisher changes the file.
+- **A part everybody needs is `Needed`,** and one for a computer with or without a card has `Card`. By these the version before knows what to get for this one (`Selection.Wants`), whose list it reads in the release. Without them a new part is missing after an update, and the app opens as on its first start.
+- **A file that changes gets a new name or a new size.** A model that is there is known by both, and its digest is not read again.
 - **`EngineRelease` is the llama.cpp the app is tried with.** A new one is a new release, two digests and maybe `EngineDriver`, and every installation gets it on its next start. Try it on Windows with a card first. A folder of llama.cpp without
   `tks-release.txt` is the person's own and is never replaced.
 - **`ModelSet.Card` is measured:** the model server's peak with this app's settings and two pictures, with the recogniser (0.84 GB) and Windows beside it. The 12B takes 8.8 GB, the E4B 5.4, the E2B 3.6. A larger context or step moves all of them.
 - **What is missing decides whether it is the first start** (`Selection.Missing`). A new kind of file belongs there, or the app starts without it and waits for four minutes.
+
+## Its own versions
+
+- **`Updates` rests on nothing else of the app,** and is asked before any program is started: a version in which something does not work has to be able to get the next one. What it shares with a release is `Release`: a field may be added there, and none renamed or taken away, since the versions people have read it.
+- **Everything that is started is held against the signature and the digest right before it,** also what waited on the disk.
+- **`tried` is what keeps the app opening:** a setup program that did not do its work is not started by itself again.
+- **A setting an older version wrote is read by every newer one.** `tests/Desktop.Tests/kept` has a file of a version people have. A field that is renamed or means something else needs to read the old one too.
 
 ## Who answers online
 

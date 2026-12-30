@@ -3,7 +3,7 @@ import { createStore } from "@thekrystalship/krystal";
 // appSettings.js — what the app holds of its settings, and what the page may ask of it (`src/Desktop/App/SettingsMessages.cs` declares both on the app's
 // side). The app answers each with the whole of what holds now, so the page shows what is and never what was asked for.
 //
-//   app → page   { kind: "settings", version, model, monitors, monitor, system, startsAtSignIn, terminals, programs, open, speech, restarting, models, files, notices }
+//   app → page   { kind: "settings", version, model, monitors, monitor, system, startsAtSignIn, terminals, programs, open, speech, restarting, models, files, notices, update }
 //   page → app   { kind: "open" }                          the page is there
 //                { kind: "dark", on }                      the palette is a dark one: the title bar's
 //                { kind: "monitor", number }               the monitor the bubble stands on
@@ -34,6 +34,9 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "notices", id, on }               whether the notifications of a program may be seen
 //                { kind: "forgetNotices" | "openNotices" }   erases all that are kept; opens the system's own settings for them
 //                { kind: "openLogs" | "openMicrophone" | "restart" }
+//                { kind: "checkUpdate" | "update" | "stopUpdate" | "restartUpdate" }   asks for a newer version of the app, gets it, stops getting it, and restarts into it
+//                { kind: "whatsNew" }                      the person's browser opens at that version's page
+//                { kind: "checksUpdates", on }             whether it is asked for by itself
 
 /** @typedef {{ name: string, program: string }} Program */
 /**
@@ -161,6 +164,18 @@ import { createStore } from "@thekrystalship/krystal";
  * @property {Models} models
  * @property {Files} files
  * @property {Notices | null} notices null where the system has none to read
+ * @property {Update | null} update null where the app does not update itself
+ */
+/**
+ * @typedef {object} Update how the app stands to its newest version
+ * @property {"current" | "checking" | "available" | "getting" | "ready"} state
+ * @property {string | null} version the newer one
+ * @property {number} bytes all that is to be got for it
+ * @property {number} got
+ * @property {string | null} checked when it was asked for last and there was an answer
+ * @property {string | null} problem what went wrong with what the person asked for
+ * @property {number} waits what is waited for, which ends with a restart
+ * @property {boolean} alone it is asked for by itself
  */
 /**
  * @typedef {object} Notices whose notifications the assistant may see

@@ -40,10 +40,13 @@ public sealed class Downloads(Fetch fetch, Action changed)
     }
 
     /// <summary>Adds parts to what is got, and goes on.</summary>
-    public void Get(IReadOnlyList<Part> parts, Selection into)
+    public void Get(IReadOnlyList<Part> parts, Selection into) => Get([.. parts.Select(p => (p, into))]);
+
+    /// <summary>The same for parts that go into folders of their own.</summary>
+    public void Get(IReadOnlyList<(Part Part, Selection Into)> parts)
     {
         lock (_gate)
-            foreach (var part in parts.Where(p => _wanted.All(w => w.Part.Id != p.Id || w.Done)))
+            foreach (var (part, into) in parts.Where(p => _wanted.All(w => w.Part.Id != p.Part.Id || w.Done)))
             {
                 _wanted.RemoveAll(w => w.Part.Id == part.Id);
                 var wanted = new Wanted(part, into);
@@ -134,8 +137,8 @@ public sealed class Downloads(Fetch fetch, Action changed)
                     Got(wanted, at, file.Bytes);
                 }
 
-                if (wanted.Part.Into is { } unpacked)
-                    Unpack(wanted.Part, unpacked, wanted.Into);
+                if (wanted.Part.Into is not null)
+                    Unpack(wanted.Part, wanted.Into);
                 lock (_gate)
                     wanted.Done = true;
                 changed();
@@ -192,9 +195,10 @@ public sealed class Downloads(Fetch fetch, Action changed)
     private static long Held(string file) =>
         new FileInfo(file) is { Exists: true } whole ? whole.Length : new FileInfo(file + Fetch.Unfinished) is { Exists: true } part ? part.Length : 0;
 
-    // It stands in its folder whole or not at all: a program without its libraries ends as it starts.
-    private static void Unpack(Part part, Unpacked unpacked, Selection into)
+    /// <summary>Unpacks a part whose archives are there. It stands in its folder whole or not at all: a program without its libraries ends as it starts.</summary>
+    public static void Unpack(Part part, Selection into)
     {
+        var unpacked = part.Into!;
         var whole = Path.Combine(into.Folder, unpacked.Folder);
         var half = whole + Fetch.Unfinished;
         if (Directory.Exists(half))

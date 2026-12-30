@@ -124,7 +124,7 @@ public sealed class OtherComputerTests
         {
             var first = Selection.Of(new Remembered(), none, "models");
             (first.Online, first.Hearing, first.IsReady).Should().Be((OtherComputer.Id, "whisper-base", false));
-            first.Missing().Select(p => p.Id).Should().Equal("voice", "smart-turn", "whisper-base");
+            first.Missing().Select(p => p.Id).Should().Equal(OnThis.Windows ? ["voice", "smart-turn", "whisper-base", "speech"] : ["voice", "smart-turn", "whisper-base"], "what is for a card is not");
             StackPlan.For("app", "kept", "self", SettingsFile.Defaults, first, "own", "").Environment["Speech__UseGpu"].Should().Be("false");
         }
 

@@ -1,5 +1,5 @@
 // settings.js — the settings window, a sheet for each tab.
-import { FOUND, ROUTED, SOME_ON, antigravity, claude, codex, codexReady, locals, notices, opencode, openrouter, remote, routed, speech } from "./told.js";
+import { FOUND, ROUTED, SOME_ON, antigravity, claude, codex, codexReady, locals, notices, opencode, openrouter, remote, routed, speech, update } from "./told.js";
 
 const on = (tab, more = {}, then = async (_s) => {}) => async (s) => { await s.told(more); await s.press(tab); await then(s); };
 const model = (models, then) => on("Model", { models }, then);
@@ -177,8 +177,28 @@ export const SETTINGS = [
     ],
   },
   {
-    id: "SetAbout", page: "settings", stage: "settings", title: "Settings · About", lead: "The version, the logs, and the way to start all of it again.",
-    code: ["voice/src/settings/Settings.jsx"],
-    states: [{ name: "About", shows: "app", play: on("About") }, { name: "It is starting again", shows: PIECE, takes: "tab", play: on("About", { restarting: true }) }],
+    id: "SetAbout", page: "settings", stage: "settings", title: "Settings · About, and updates", lead: "A newer version with one button: Check for updates, then Update, then Restart. Below it the version, the logs, and the way to start all of it again.",
+    code: ["voice/src/settings/Settings.jsx", "src/Desktop/App/Updates.cs", "src/Desktop/App/DesktopApp.Updates.cs"],
+    facts: [{ what: "It checks", from: "src/Desktop/App/DesktopApp.Updates.cs", find: "CheckEvery = TimeSpan.FromHours\\((\\d+)\\), CheckAgain = TimeSpan.FromMinutes\\((\\d+)\\)", is: "as the app opens, then every $1 h, and after $2 min where nobody answered" }],
+    rules: [
+      "Nothing is downloaded before Update is pressed.",
+      "The app never restarts by itself. When it is closed instead, the update is installed as it opens the next time.",
+      "Everything the new version needs is there before Restart is offered. Settings, memory and models stay.",
+      "Only a version signed with our own key is taken.",
+      "Nothing is said aloud and no window opens. The 1 beside About and the first line of the menu are the only signs.",
+      "On Linux the part Updates is not there.",
+    ],
+    says: { "src/Desktop/App/Updates.cs": ["No connection", "The download was not genuine and was deleted", "It could not be installed"] },
+    states: [
+      { name: "Up to date", shows: "app", play: on("About") },
+      { name: "A newer version is there", when: "What's new opens its page in the browser.", shows: "app", play: on("About", { update: update({ state: "available" }) }) },
+      { name: "It checks", shows: PIECE, takes: "part 1", play: on("About", { update: update({ state: "checking" }) }) },
+      { name: "It downloads", when: "What came stays when it is stopped.", shows: PIECE, takes: "part 1", play: on("About", { update: update({ state: "getting", got: 17e6 }) }) },
+      { name: "Ready, and it waits for things", when: "They end with the app. Restart the assistant is not shown meanwhile.", shows: PIECE, takes: "tab", play: on("About", { update: update({ state: "ready", waits: 2 }) }) },
+      { name: "It is starting again", shows: PIECE, takes: "tab", play: on("About", { restarting: true }) },
+      { name: "No connection", when: "Only after a press.", shows: PIECE, takes: "part 1", play: on("About", { update: update({ problem: "No connection" }) }) },
+      { name: "The download is not ours", when: "Nothing of it is run.", shows: PIECE, takes: "part 1", play: on("About", { update: update({ state: "available", problem: "The download was not genuine and was deleted" }) }) },
+      { name: "The setup did not finish", when: "It is not tried again by itself.", shows: PIECE, takes: "part 1", play: on("About", { update: update({ state: "ready", problem: "It could not be installed" }) }) },
+    ],
   },
 ];

@@ -54,8 +54,8 @@ It is seen as the speaking bubble, at the top of the first monitor in the middle
 
 ### Windows
 
-The setup program is on the [releases page](https://github.com/TheKrystalShip/tks-desktop/releases). `TKS-Desktop-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. Windows warns of a program it has not seen often: *More info*, then *Run anyway*.
-On its first start the app gets the rest itself, about 9 GB with the model for a card of 12 GB, into a folder the person picks. A download that is stopped goes on from where it was, also after the app was closed.
+The setup program is on the [releases page](https://github.com/TheKrystalShip/tks-desktop/releases). `TKS-Desktop-Setup-<version>.exe` installs it for the person who runs it, with no administrator, and a newer one installs over an older one. **From then on the app updates itself:** it asks for a newer version as it opens and every hour, and *Settings*, *About* has the button that gets it and then restarts into it. The menu of a right click on the bubble says so as well. It never restarts by itself: when it is closed instead, the update is installed as it opens the next time. The settings, the memory and the models stay. Windows warns of a program it has not seen often: *More info*, then *Run anyway*.
+On its first start the app gets the rest itself, what hears and speaks among it, about 9 GB with the model for a card of 12 GB, into a folder the person picks. A download that is stopped goes on from where it was, also after the app was closed.
 
 ### Linux
 
@@ -118,9 +118,9 @@ The person gives the assistant folders to search, in the settings under *Files*:
 
 | Folder | What |
 |---|---|
-| `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, tks-voice's `voice\`, and `voice-page\` |
-| the one picked on the first start | `llama.cpp\`, `models\`, `voice-models\`, and `outside\` with what answers online. One that has them already is used as it is |
-| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `clipboard\` with the last things it selected, copied or captured, `homes\` with the sign-in of Codex and Antigravity, the settings OpenCode runs with here and the key of OpenRouter, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
+| `%LOCALAPPDATA%\Programs\TKS Assistant` | the program: `tks-desktop.exe` (the app and the agent), `off-limits.json`, tks-assistant's `harness\` and `front\`, and `voice-page\` |
+| the one picked on the first start | `llama.cpp\`, `speech\` with tks-voice, `speech-card\` with Whisper's library for an NVIDIA card, `models\`, `voice-models\`, and `outside\` with what answers online. While an update is being got, `tks-next\` has what it needs. One that has them already is used as it is |
+| `%LOCALAPPDATA%\tks-assistant` | what the app and the harness keep: `app.json`, the pages' profile, the assistant's memory, `clipboard\` with the last things it selected, copied or captured, `homes\` with the sign-in of Codex and Antigravity, the settings OpenCode runs with here and the key of OpenRouter, `avatars\<id>.txt` where the person put one who sits in the bubble while that agent answers (`Avatar.cs` says how it is written), `update\` with an update until it is installed, and `logs\` (`app.log` and each program's output, the run before as `.log.1`) |
 
 A `settings.env` in that last folder, with a `KEY=VALUE` on each line, gives every program the app starts another setting than its own (`SettingsFile.Defaults`), such as `LLAMA_ARG_CTX_SIZE`. It is read as the app starts. The models
 are the settings window's to choose.

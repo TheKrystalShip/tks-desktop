@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.App;
@@ -8,7 +9,11 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal static class WindowsApp
 {
-    public static AppStart Start { get; } = new(Alone, Make, problem => AppWindow.Say(Product.Name, problem));
+    public static AppStart Start { get; } = new(Alone, Make, problem => AppWindow.Say(Product.Name, problem), Install);
+
+    // It shows how far it is and has nothing to press. By the last argument it starts the app when it is done (deploy/windows/setup.iss).
+    private static void Install(string setup) =>
+        Process.Start(new ProcessStartInfo(setup, "/SILENT /SUPPRESSMSGBOXES /NORESTART /STARTAPP=1") { WorkingDirectory = Path.GetDirectoryName(setup) })?.Dispose();
 
     // By this name the installer knows that the app runs.
     private static Mutex? Alone()

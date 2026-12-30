@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the notices of everything the app carries that others made: notices.py <file> <page's folder> <project>...
+"""Writes the notices of everything the app carries that others made: notices.py <file> <page's folder, or nothing> <project>...
 
 A project is a .csproj that has been restored. Its packages are read from what restore wrote (obj/project.assets.json) and from the packages themselves,
 and the page's from its node_modules. A package that names no licence stops it, so that none goes out unnoticed.
@@ -60,7 +60,7 @@ def modules(page):
 
 
 to, page, *projects = map(pathlib.Path, sys.argv[1:])
-found = {(n, u): (l, c, t) for n, u, l, c, t in [*((n, u, l, c, []) for n, u, l, c in OTHERS), *(p for project in projects for p in packages(project)), *modules(page)]}
+found = {(n, u): (l, c, t) for n, u, l, c, t in [*((n, u, l, c, []) for n, u, l, c in OTHERS), *(p for project in projects for p in packages(project)), *(modules(page) if page.name else [])]}
 nameless = sorted(n for (n, _), (licence, _, inside) in found.items() if not licence and not inside)
 if nameless:
     sys.exit("These name no licence: " + ", ".join(nameless))

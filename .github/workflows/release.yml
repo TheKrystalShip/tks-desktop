@@ -1,6 +1,6 @@
 # Builds the app and its setup program on GitHub's own machine, tries them, and publishes them. docs/releasing.md says how a release is made.
 #
-# A tag v<version> publishes. Started by hand it does everything but publish, and leaves the setup program with the run.
+# A tag v<version> leaves a draft of the release, which scripts/release.sh signs for the apps that update themselves and publishes. Started by hand it does everything but that, and leaves the setup program with the run.
 # The signing steps run once SignPath's settings are there (docs/releasing.md, "Signing"). Without them the build is the same and what it makes is not signed.
 name: release
 
@@ -50,12 +50,10 @@ jobs:
           version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Desktop/tks-desktop.csproj)"
           if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then echo "::error::The tag is $GITHUB_REF_NAME and the program is $version"; exit 1; fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
-          sed -n 's/^ASSISTANT=/assistant=/p; s/^VOICE=/voice=/p' deploy/windows/parts.env >>"$GITHUB_OUTPUT"
+          sed -n 's/^ASSISTANT=/assistant=/p' deploy/windows/parts.env >>"$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
         with: { repository: TheKrystalShip/tks-assistant, ref: '${{ steps.version.outputs.assistant }}', path: tks-assistant }
-      - uses: actions/checkout@v7
-        with: { repository: TheKrystalShip/tks-voice, ref: '${{ steps.version.outputs.voice }}', path: tks-voice }
 
       - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 10.0.x }
@@ -103,7 +101,7 @@ jobs:
           $made = @(Get-ChildItem uninstaller -File)
           if ($made.Count -ne 1) { throw "Inno Setup left $($made.Count) uninstallers" }
           Copy-Item $made[0].FullName unsigned\uninstaller.exe
-          Copy-Item out\app\tks-desktop.exe, out\app\harness\tks-assistant.exe, out\app\front\tks-assistant-front.exe, out\app\voice\tks-voice.exe unsigned
+          Copy-Item out\app\tks-desktop.exe, out\app\harness\tks-assistant.exe, out\app\front\tks-assistant-front.exe unsigned
           exit 0
       - uses: actions/upload-artifact@v7
         if: env.SIGNED == 'true'
@@ -130,7 +128,6 @@ jobs:
           Copy-Item signed\tks-desktop.exe out\app
           Copy-Item signed\tks-assistant.exe out\app\harness
           Copy-Item signed\tks-assistant-front.exe out\app\front
-          Copy-Item signed\tks-voice.exe out\app\voice
           Copy-Item signed\uninstaller.exe (Get-ChildItem uninstaller -File).FullName
 
       # ── The setup program ─────────────────────────────────────────────────────────────────────────────────
@@ -161,6 +158,18 @@ jobs:
         if: env.SIGNED == 'true'
         with: { name: setup, path: setup-signed, compression-level: 0, retention-days: 7 }
 
+      # What the app is told of this version: the setup program as it is going to be published, and everything the version gets by itself.
+      - name: Say what it is
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem ($env:SIGNED -eq 'true' ? 'setup-signed' : 'setup') -Filter *.exe).FullName
+          New-Item -ItemType Directory told | Out-Null
+          $done = Start-Process out\app\tks-desktop.exe -Wait -PassThru -ArgumentList 'release', "`"$setup`"", "`"$pwd\told\update.json`""
+          if ($done.ExitCode) { throw "It ended with $($done.ExitCode)" }
+          if ((Get-Content -Raw told\update.json | ConvertFrom-Json).version -ne '${{ steps.version.outputs.version }}') { throw 'The program is of another version' }
+      - uses: actions/upload-artifact@v7
+        with: { name: told, path: told, retention-days: 7 }
+
       # Installed, run and removed on the machine that built it: a setup program that does not work goes nowhere.
       - name: Try it
         shell: pwsh
@@ -170,7 +179,7 @@ jobs:
           $done = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER'
           if ($done.ExitCode) { throw "The setup ended with $($done.ExitCode)" }
           $at = "$env:LOCALAPPDATA\Programs\TKS Assistant"
-          powershell -NoProfile -ExecutionPolicy Bypass -File tks-desktop\scripts\try-installed.ps1 '${{ steps.version.outputs.version }}'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tks-desktop\scripts\try-installed.ps1 '${{ steps.version.outputs.version }}' "$pwd\told\update.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Start-Process "$at\unins000.exe" -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
           foreach ($i in 1..30) { if (Test-Path "$at\tks-desktop.exe") { Start-Sleep 1 } }
@@ -189,7 +198,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: setup, path: setup }
-      - name: Publish the release
+      - uses: actions/download-artifact@v8
+        with: { name: told, path: told }
+      - name: Leave the release as a draft
         run: |
           cd setup && sha256sum *.exe | tee SHA256SUMS.txt && cd ..
           {
@@ -197,4 +208,4 @@ jobs:
             if [[ '${{ needs.build.outputs.signed }}' != true ]]; then echo; echo 'This version is not signed, so Windows warns of it: *More info*, then *Run anyway*.'; fi
             echo; echo '[Signature and privacy](https://github.com/TheKrystalShip/tks-desktop/blob/main/docs/code-signing.md)'
           } >notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Desktop $VERSION" --notes-file notes.md --verify-tag setup/*.exe setup/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TKS Desktop $VERSION" --notes-file notes.md --verify-tag --draft setup/*.exe setup/SHA256SUMS.txt told/update.json

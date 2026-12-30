@@ -68,8 +68,11 @@ export const notices = (/** @type {Record<string, any>} */ on = {}, more = {}) =
 export const SOME_ON = { Discord: { on: true, kept: 9, last: "2026-12-30T13:32:00Z" }, Mail: { on: true, kept: 3, last: "2026-12-30T13:05:00Z" } };
 
 /** All of it. */
+/** How the app stands to its newest version. */
+export const update = (more = {}) => ({ state: "current", version: "0.49.0", bytes: 40e6, got: 0, checked: "2026-12-30T14:05:00Z", problem: null, waits: 0, alone: true, ...more });
+
 export const settings = (/** @type {any} */ more = {}) => ({
   kind: "settings", version: "VERSION", model: "Gemma 4 12B", monitors: [{ number: 1, width: 3840, height: 2160 }, { number: 2, width: 1920, height: 1080 }], monitor: 1, system: "Windows", startsAtSignIn: true, terminals: true,
   programs: [{ name: "KeePassXC", program: "keepassxc" }], open: [{ name: "Blender", program: "blender" }, { name: "Discord", program: "discord" }], speech: { keepMemory: false, threads: 2, rate: 115 }, restarting: false,
-  files: { folders: [], near: ["Documents", "Downloads", "Desktop", "Pictures"], index: null }, notices: notices(), ...more, models: models(more.models),
+  files: { folders: [], near: ["Documents", "Downloads", "Desktop", "Pictures"], index: null }, notices: notices(), update: update(), ...more, models: models(more.models),
 });

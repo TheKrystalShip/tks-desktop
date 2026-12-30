@@ -10,7 +10,7 @@ import { Answers } from "./Answers.jsx";
 import { Waiting } from "./Waiting.jsx";
 import { Files } from "./Files.jsx";
 import { Notifications } from "./Notifications.jsx";
-import { SpeechModels } from "./Models.jsx";
+import { Got, SpeechModels, size } from "./Models.jsx";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
 import "./settings.css";
 
@@ -195,16 +195,48 @@ function Programs({ app, told }) {
   );
 }
 
+const timeOf = (/** @type {string} */ time) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** A newer version of the app: looked for, got, and taken with a restart. @param {{ app: Store, update: import("./appSettings.js").Update }} props */
+function Updates({ app, update }) {
+  const { state, version, bytes, got, checked, problem, waits, alone } = update;
+  const asks = state === "current" || state === "checking";
+  const ends = waits > 0 && `A restart ends ${waits} ${waits === 1 ? "wait" : "waits"}`;
+  const sub = {
+    current: checked && `Checked at ${timeOf(checked)}`, checking: "Checking", available: size(bytes), getting: <Got got={got} bytes={bytes} />, ready: ends ? `Ready. ${ends}` : "Ready",
+  }[state];
+  const icon = problem ? "triangle-alert" : state === "current" ? "circle-check" : state === "checking" ? "refresh-cw" : "package";
+  return (
+    <SettingsSection icon="download" title="Updates">
+      <SettingsRow icon={icon} title={!asks ? `Version ${version}` : problem || state === "checking" || !checked ? "Updates" : "Up to date"} tone={problem ? "danger" : undefined}
+        sub={problem ? `${problem}${state === "ready" && ends ? `. ${ends}` : ""}` : sub || undefined}>
+        {!asks && <Button variant="ghost" size="sm" icon="external-link" onClick={() => app.ask("whatsNew")}>What's new</Button>}
+        {asks && <Button variant="secondary" size="sm" icon="refresh-cw" busy={state === "checking"} onClick={() => app.ask("checkUpdate")}>{problem ? "Try again" : "Check for updates"}</Button>}
+        {state === "available" && <Button variant="primary" size="sm" icon="download" onClick={() => app.ask("update")}>{problem ? "Try again" : "Update"}</Button>}
+        {state === "getting" && <IconButton icon="x" size="sm" label="Stop the update" onClick={() => app.ask("stopUpdate")} />}
+        {state === "ready" && <Button variant="primary" size="sm" icon="rotate-cw" onClick={() => app.ask("restartUpdate")}>Restart</Button>}
+      </SettingsRow>
+      <SettingsRow icon="clock" title="Check by itself">
+        <Toggle on={alone} label="Check by itself" onChange={(on) => app.ask("checksUpdates", { on })} />
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
 function About({ app, told }) {
   return (
     <div className="settings__column">
+      {told.update && <Updates app={app} update={told.update} />}
       <SettingsSection icon="info" title="TKS Desktop">
         <SettingsRow icon="package" title="Version" value={told.version} mono />
         <SettingsRow icon="cpu" title="Model" value={told.model} mono />
         <SettingsRow icon="scroll-text" title="Logs"><Button variant="secondary" size="sm" icon="folder-open" onClick={() => app.ask("openLogs")}>Open folder</Button></SettingsRow>
-        <SettingsRow icon="rotate-cw" title="Restart the assistant">
-          <Button variant="secondary" size="sm" icon="rotate-cw" busy={told.restarting} onClick={() => app.ask("restart")}>{told.restarting ? "Restarting" : "Restart"}</Button>
-        </SettingsRow>
+        {/* One Restart at a time: the update's starts all of it again too. */}
+        {told.update?.state !== "ready" && (
+          <SettingsRow icon="rotate-cw" title="Restart the assistant">
+            <Button variant="secondary" size="sm" icon="rotate-cw" busy={told.restarting} onClick={() => app.ask("restart")}>{told.restarting ? "Restarting" : "Restart"}</Button>
+          </SettingsRow>
+        )}
       </SettingsSection>
     </div>
   );
@@ -233,7 +265,7 @@ export function Settings({ app, client }) {
         <Tab value="files" icon="folder">Files</Tab>
         <Tab value="waiting" icon="hourglass">Waiting</Tab>
         <Tab value="memory" icon="brain">Memory</Tab>
-        <Tab value="about" icon="info">About</Tab>
+        <Tab value="about" icon="info" count={["available", "ready"].includes(told.update?.state || "") ? 1 : 0} countTone="accent">About</Tab>
       </TabList>
       <TabPanel value="general"><General app={app} told={told} /></TabPanel>
       <TabPanel value="model"><Answers app={app} models={told.models} files={told.files.folders.length > 0} notices={!!told.notices?.programs.some((p) => p.on)} /></TabPanel>

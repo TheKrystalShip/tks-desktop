@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -20,6 +22,11 @@ using TheKrystalShip.Desktop.Windows.App;
 
 if (args is [StackPlan.RemoveRole])
     return DesktopApp.RemoveModels();
+if (args is [StackPlan.ReleaseRole, var setup, var says])
+{
+    File.WriteAllText(says, JsonSerializer.Serialize(Release.Of(DesktopApp.Version.ToString(), setup), AppJson.Default.Release));
+    return 0;
+}
 
 // The harness starts this program as the agent. Started by a person it is the app, which runs everything.
 if (args is not [StackPlan.AgentRole])

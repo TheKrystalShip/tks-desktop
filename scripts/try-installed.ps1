@@ -1,7 +1,7 @@
-# Whether the app that was just installed here is whole: its version, its files, and its speech daemon, harness and front together, which load
+# Whether the app that was just installed here is whole: its version, its files, and its harness and front with the speech program it gets, which load
 # the speech models and say that they hear and speak. GitHub's build runs it before anything is published. It needs no graphics card.
-#   try-installed.ps1 <version>
-param([Parameter(Mandatory)][string]$Version)
+#   try-installed.ps1 <version> <the update.json of this version>
+param([Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Told)
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $at = "$env:LOCALAPPDATA\Programs\TKS Assistant"
 $has = (Get-Item "$at\tks-desktop.exe").VersionInfo.ProductVersion.Split('+')[0]
@@ -15,7 +15,12 @@ $files = @{
     'turn.onnx'   = "$face/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-gpu.onnx"
     'voice.onnx'  = "$face/mesmertech/mesm-tts/resolve/40a3b2aa25ac9f1eea64b7ecb1da39891590820e/onnx/heart/v2g.onnx"
 }
+# The program that hears and speaks is the one this version gets by itself, taken and held against its digest as the app does.
+$speech = ((Get-Content -Raw $Told | ConvertFrom-Json).parts | Where-Object { $_.id -eq 'speech' }).files[0]
+$files['speech.zip'] = $speech.address
 foreach ($file in $files.GetEnumerator()) { curl.exe -fsSL --retry 3 -o "$work\$($file.Key)" $file.Value; if ($LASTEXITCODE) { throw "$($file.Key) could not be downloaded" } }
+if ((Get-FileHash "$work\speech.zip").Hash -ne $speech.sha256) { throw 'The speech program is not the one that was meant' }
+Expand-Archive "$work\speech.zip" "$work\speech"
 
 $settings = @{
     LOCALAPPDATA = "$work"; Speech__SocketPath = "$work\voice.sock"; Speech__GpuSocketPath = ''; Speech__UseGpu = 'false'; Speech__IdleMinutes = '0'
@@ -25,9 +30,9 @@ $settings = @{
     Front__PageDirectory = "$at\voice-page"; Front__Agents__desktop__Origin = 'http://127.0.0.1:8083'
 }
 foreach ($one in $settings.GetEnumerator()) { Set-Item "env:$($one.Key)" $one.Value }
-$running = foreach ($program in 'voice\tks-voice', 'harness\tks-assistant', 'front\tks-assistant-front') {
+$running = foreach ($program in "$work\speech\tks-voice", "$at\harness\tks-assistant", "$at\front\tks-assistant-front") {
     $name = Split-Path $program -Leaf
-    Start-Process "$at\$program.exe" -WorkingDirectory (Split-Path "$at\$program.exe") -PassThru -NoNewWindow -RedirectStandardOutput "$work\$name.log" -RedirectStandardError "$work\$name.err"
+    Start-Process "$program.exe" -WorkingDirectory (Split-Path "$program.exe") -PassThru -NoNewWindow -RedirectStandardOutput "$work\$name.log" -RedirectStandardError "$work\$name.err"
 }
 try {
     $said = ''

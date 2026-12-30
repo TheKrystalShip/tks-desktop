@@ -67,6 +67,38 @@ it("offers each microphone once, with the one of Windows first, and keeps what i
   expect(JSON.parse(window.localStorage.getItem("tks-desktop:choices"))).toMatchObject({ microphone: "b" });
 });
 
+it("gets a newer version of the app with one button after another, and says what a restart ends", async () => {
+  const update = { state: "current", version: null, bytes: 0, got: 0, checked: "2026-12-30T14:05:00Z", problem: null, waits: 0, alone: true };
+  const now = (more) => tell({ ...TOLD, update: { ...update, ...more } });
+  await shown();
+  tab("About");
+  expect(screen.queryByText("Updates")).toBeNull();
+
+  await now({});
+  screen.getByText("Up to date");
+  fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+  await now({ problem: "No connection" });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await now({ state: "available", version: "1.3.0", bytes: 4.2e7 });
+  screen.getByRole("tab", { name: /About\s*1/ });
+  screen.getByText("42 MB");
+  fireEvent.click(screen.getByRole("button", { name: "What's new" }));
+  fireEvent.click(screen.getByRole("button", { name: "Update" }));
+  await now({ state: "getting", version: "1.3.0", bytes: 4.2e7, got: 1e7 });
+  fireEvent.click(screen.getByRole("button", { name: "Stop the update" }));
+  await now({ state: "ready", version: "1.3.0", waits: 2 });
+  screen.getByText("Ready. A restart ends 2 waits");
+  expect(screen.queryByText("Restart the assistant")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Check by itself" }));
+  await now({ state: "ready", version: "1.3.0", problem: "It could not be installed", alone: false });
+  screen.getByText("It could not be installed");
+
+  expect(asked.slice(-7)).toEqual([
+    { kind: "checkUpdate" }, { kind: "checkUpdate" }, { kind: "whatsNew" }, { kind: "update" }, { kind: "stopUpdate" }, { kind: "restartUpdate" }, { kind: "checksUpdates", on: false },
+  ]);
+});
+
 it("leads to Windows' own page when the microphone is blocked", async () => {
   refused = Object.assign(new Error("no"), { name: "NotAllowedError" });
   await shown();

@@ -63,6 +63,7 @@ export const FEATURES = [
   { name: "Pictures and films of the screen", now: ["ScreenOutline", "BubbleSays", "CardLast", "WordsIts"], then: [64], plan: "desktop-agent-improvements.md, phase 30" },
   { name: "What it never uses, and what it remembers", now: ["SetPrograms", "SetMemory"], then: [54] },
   { name: "Palettes", now: ["WordsPalettes", "SetTheme"], then: [52, 53] },
+  { name: "Updates", now: ["SetAbout", "ScreenMenu", "StartSetup"], then: [70], plan: "desktop-updates.md" },
   { name: "Installing and the first start", now: ["StartSetup", "StartFirst"], then: [55, 56], plan: "desktop-distribution.md" },
 ];
 

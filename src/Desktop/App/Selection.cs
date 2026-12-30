@@ -1,7 +1,7 @@
 namespace TheKrystalShip.Desktop.App;
 
 /// <summary>The models the app runs with, and the folder that holds what it gets by itself.</summary>
-/// <param name="Folder">It has llama.cpp, <c>models</c> and <c>voice-models</c> in it.</param>
+/// <param name="Folder">It has llama.cpp, <c>models</c>, <c>voice-models</c> and, on Windows, what hears and speaks in it.</param>
 /// <param name="Model">One of <see cref="Catalog.Models"/> by its id, or the path of a file of the person's own.</param>
 /// <param name="Hearing">The same of <see cref="Catalog.Hearing"/>.</param>
 /// <param name="Turn">The same of <see cref="Catalog.Turn"/>, or <see cref="None"/>.</param>
@@ -65,15 +65,23 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     public Part Engine => Cardless ? Part.PlainEngine : Part.Engine;
 
     /// <summary>llama.cpp's server, as the app is tried with it or as the person put it there.</summary>
-    public bool HasEngine => Has(Engine.Into!, OnThis.Program("llama-server"));
+    public bool HasEngine => Has(Engine);
+
+    /// <summary>What hears and speaks, for this computer.</summary>
+    public IReadOnlyList<Part> SpeechParts => [.. new[] { Part.Speech, Cardless ? null : Part.SpeechCard }.OfType<Part>()];
+
+    /// <summary>The folder of the speech program; null where it stands in the app's own.</summary>
+    public string? SpeechFolder => Part.Speech is { } part ? Path.Combine(Folder, part.Into!.Folder) : null;
 
     /// <summary>Whether what joins an agent to the harness is there. One that needs nothing has it.</summary>
-    public bool Has(OnlineAgent agent) => Part.Of(agent) is not { } part || Has(part.Into!, Adapter.Node);
+    public bool Has(OnlineAgent agent) => Part.Of(agent) is not { } part || Has(part);
 
-    private bool Has(Unpacked unpacked, string program)
+    /// <summary>Whether what the app unpacks is there, of the release that is wanted.</summary>
+    public bool Has(Part part)
     {
+        var unpacked = part.Into!;
         var at = Path.Combine(Folder, unpacked.Folder);
-        if (!File.Exists(Path.Combine(at, program)))
+        if (!File.Exists(Path.Combine([at, .. unpacked.Holds.Split('/')])))
             return false;
         var release = Path.Combine(at, ReleaseFile);
         return !File.Exists(release) || File.ReadAllText(release).Trim() == unpacked.Release;
@@ -130,6 +138,7 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         foreach (var speech in new[] { Catalog.Voice, Find(Catalog.Turn, Turn), Find(Catalog.Hearing, Hearing) })
             if (speech is not null && !Has(speech.File))
                 parts.Add(Part.Of(speech));
+        parts.AddRange(SpeechParts.Where(p => !Has(p)));
         // What hears on the card needs what llama.cpp needs there. Without one, only the search of files runs it, and gets it.
         if (!HasEngine && !Cardless)
             parts.Add(Engine);
@@ -144,6 +153,45 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         }
 
         return parts;
+    }
+
+    // What a newer version is to find here, by its version.
+    private const string NextFolder = "tks-next";
+
+    /// <summary>The place in <see cref="Folder"/> where what a newer version needs waits for it.</summary>
+    public Selection Next(string version) => this with { Folder = Path.Combine(Folder, NextFolder, version) };
+
+    /// <summary>What of another version's parts this computer uses and has not.</summary>
+    public IReadOnlyList<Part> Wants(IReadOnlyList<Part> parts)
+    {
+        string?[] chosen = [Hearing, Turn, Catalog.Voice.Id, Online, Local ? Model : null, HasFinding ? Finding : null, !Cardless || HasEngine ? Part.EngineId : null];
+        return [.. parts.Where(p => (p.Needed || chosen.Contains(p.Id)) && (p.Card ?? !Cardless) == !Cardless && !(p.Into is null ? p.Files.All(Has) : Has(p)))];
+    }
+
+    /// <summary>Puts what the version before got for this one where it belongs, and deletes what is left of it.</summary>
+    public void TakeNext(Version version)
+    {
+        var all = Path.Combine(Folder, NextFolder);
+        if (!Directory.Exists(all))
+            return;
+        var next = Next(version.ToString());
+        foreach (var part in Missing().Concat(MissingToFind()).DistinctBy(p => p.Id))
+        {
+            foreach (var file in part.Files.Where(f => next.Has(f)))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(At(file))!);
+                File.Move(next.At(file), At(file), overwrite: true);
+            }
+
+            if (part.Into is not null && part.Files.All(Has))
+                Downloads.Unpack(part, this);
+        }
+
+        // A version that is still to come keeps its own.
+        foreach (var over in Directory.GetDirectories(all).Where(d => Version.TryParse(Path.GetFileName(d), out var of) && of <= version))
+            Directory.Delete(over, recursive: true);
+        if (!Directory.EnumerateFileSystemEntries(all).Any())
+            Directory.Delete(all);
     }
 
     /// <summary>Who answers in place of the language model; null while it does.</summary>
@@ -172,6 +220,8 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
             ["Speech__TurnModelPath"] = Turn == None ? "" : Find(Catalog.Turn, Turn) is { } turn ? At(turn.File) : Turn,
             ["Speech__SpeechModelPath"] = At(Catalog.Voice.File),
         };
+        if (!Cardless && Part.SpeechCard is { } card)
+            with["Speech__RuntimesFolder"] = Path.Combine(Folder, card.Into!.Folder);
         if (Cardless)
             with["Speech__UseGpu"] = "false";
         if (Remote is { } remote)
@@ -260,14 +310,16 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
         var here = new Selection(folder, "", "", None);
         RemoteFile[] files =
         [
-            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Finding.Select(f => f.File), .. Catalog.Engine, .. Catalog.PlainEngine,
+            .. Catalog.Models.SelectMany(m => m.Files), .. Catalog.Hearing.Select(h => h.File), .. Catalog.Turn.Select(t => t.File), Catalog.Voice.File, .. Catalog.Finding.Select(f => f.File), .. Catalog.Engine, .. Catalog.PlainEngine, .. Catalog.Speech, .. Catalog.SpeechCard,
             .. Catalog.Online.SelectMany(a => a.Adapter?.Files ?? []),
         ];
         foreach (var file in files)
             Fetch.Delete(here.At(file));
-        foreach (var unpacked in Catalog.Online.Select(Part.Of).OfType<Part>().Prepend(Part.Engine).Select(p => Path.Combine(folder, p.Into!.Folder)).SelectMany(at => new[] { at, at + Fetch.Unfinished }))
+        foreach (var unpacked in Catalog.Online.Select(Part.Of).Concat([Part.Engine, Part.Speech, Part.SpeechCard]).OfType<Part>().Select(p => Path.Combine(folder, p.Into!.Folder)).SelectMany(at => new[] { at, at + Fetch.Unfinished }))
             if (Directory.Exists(unpacked) && (Made(unpacked) || unpacked.EndsWith(Fetch.Unfinished, StringComparison.Ordinal)))
                 Directory.Delete(unpacked, recursive: true);
+        if (Directory.Exists(Path.Combine(folder, NextFolder)))
+            Directory.Delete(Path.Combine(folder, NextFolder), recursive: true);
         foreach (var emptied in new[] { Path.Combine(folder, "models"), Path.Combine(folder, "voice-models"), Path.Combine(folder, "outside"), folder })
             if (Directory.Exists(emptied) && !Directory.EnumerateFileSystemEntries(emptied).Any())
                 Directory.Delete(emptied);
@@ -277,24 +329,43 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
 /// <summary>Where the archives of a part are unpacked to.</summary>
 /// <param name="Folder">Within the folder of the <see cref="Selection"/>.</param>
 /// <param name="Release">Which release they are of.</param>
-public sealed record Unpacked(string Folder, string Release);
+/// <param name="Holds">A file in there by which it is known to be there.</param>
+public sealed record Unpacked(string Folder, string Release, string Holds);
 
-/// <summary>One thing to get, as the person sees it: a model with all its files, llama.cpp, or another company's agent.</summary>
+/// <summary>One thing to get, as the person sees it: a model with all its files, llama.cpp, what hears and speaks, or another company's agent.</summary>
 /// <param name="Into">Set when its files are archives.</param>
 public sealed record Part(string Id, string Name, IReadOnlyList<RemoteFile> Files, Unpacked? Into = null)
 {
     public const string EngineId = "engine";
 
-    public static Part Engine { get; } = new(EngineId, "NVIDIA support", Catalog.Engine, new(Selection.EngineFolder, Catalog.EngineRelease));
+    /// <summary>Nothing runs without it, whatever is chosen.</summary>
+    public bool Needed { get; init; }
 
-    public static Part PlainEngine { get; } = new(EngineId, "llama.cpp", Catalog.PlainEngine, new(Selection.EngineFolder, Catalog.EngineRelease + " without a card"));
+    /// <summary>It is for a computer with a card a model can run on, or for one without; null for every one.</summary>
+    public bool? Card { get; init; }
+
+    public static Part Engine { get; } = new(EngineId, "NVIDIA support", Catalog.Engine, new(Selection.EngineFolder, Catalog.EngineRelease, OnThis.Program("llama-server"))) { Card = true };
+
+    public static Part PlainEngine { get; } = new(EngineId, "llama.cpp", Catalog.PlainEngine, new(Selection.EngineFolder, Catalog.EngineRelease + " without a card", OnThis.Program("llama-server"))) { Card = false };
+
+    /// <summary>The program that hears and speaks; null where it stands in the app's own folder.</summary>
+    public static Part? Speech { get; } = Catalog.Speech is { Count: > 0 } files ? new("speech", "Speech", files, new("speech", Catalog.SpeechRelease, OnThis.Program("tks-voice"))) { Needed = true } : null;
+
+    /// <summary>What has it hear on an NVIDIA card. It changes with Whisper alone, so it is a part of its own.</summary>
+    public static Part? SpeechCard { get; } = Catalog.SpeechCard is { Count: > 0 } files ? new("speech-card", "NVIDIA support for speech", files, new("speech-card", Catalog.WhisperRelease, "runtimes/cuda/win-x64/whisper.dll")) { Needed = true, Card = true } : null;
 
     public static Part Of(ModelSet model) => new(model.Id, model.Name, model.Files);
 
     public static Part Of(SpeechModel model) => new(model.Id, model.Name, [model.File]);
 
     /// <summary>What joins an agent to the harness; null for one that needs nothing.</summary>
-    public static Part? Of(OnlineAgent agent) => agent.Adapter is { } adapter ? new(agent.Id, agent.Name, adapter.Files, new(Path.Combine("outside", agent.Id), adapter.Release)) : null;
+    public static Part? Of(OnlineAgent agent) => agent.Adapter is { } adapter ? new(agent.Id, agent.Name, adapter.Files, new(Path.Combine("outside", agent.Id), adapter.Release, Adapter.Node)) : null;
+
+    /// <summary>Everything there is to get on this system.</summary>
+    public static IReadOnlyList<Part> All { get; } =
+    [
+        .. new[] { Speech, SpeechCard, Engine, PlainEngine }.OfType<Part>(), .. Catalog.Hearing.Concat(Catalog.Turn).Append(Catalog.Voice).Concat(Catalog.Finding).Select(Of), .. Catalog.Models.Select(Of), .. Catalog.Online.Select(Of).OfType<Part>(),
+    ];
 
     public long Bytes => Files.Sum(f => f.Bytes);
 }
