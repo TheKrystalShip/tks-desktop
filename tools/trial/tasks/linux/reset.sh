@@ -1,6 +1,6 @@
 # Every task finds an empty desktop and three files in Documents. A browser that is killed asks about it when it starts again, so it is
 # asked to end.
-pkill -x 'mousepad|pcmanfm|gnome-calculato|alacritty|firefox' || true
+pkill -x 'mousepad|pcmanfm|gnome-calculato|alacritty|firefox|chromium' || true
 for _ in $(seq 50); do pgrep -x 'mousepad|firefox' >/dev/null || break; sleep 0.1; done
 pkill -9 -x 'mousepad|firefox' || true
 # A browser that was killed a few times asks about it as it starts.

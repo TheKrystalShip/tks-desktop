@@ -16,6 +16,9 @@ internal sealed class WindowsNames : INames, IDisposable
     /// <summary>What stands in a window alone, without its menus.</summary>
     public IReadOnlyList<ControlInfo> Within(WindowInfo window) => _automation.Read([window.Id], OpenWindows.BoundsOf);
 
+    // Windows has every text of a page among the names.
+    public IReadOnlyList<ControlInfo> Written(WindowInfo window) => [];
+
     public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => _automation.Shapes(window.Id);
 
     public IReadOnlyList<ScrollPart> Scrolling(WindowInfo window) => _automation.Scrolling([.. OpenWindows.PopupsOf(window), window.Id]);

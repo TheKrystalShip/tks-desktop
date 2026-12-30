@@ -64,6 +64,9 @@ public sealed record Platform : IDisposable
     /// <summary>The notifications of the system, for an agent that runs without the app.</summary>
     public Func<INoticeSource>? Notices { get; init; }
 
+    /// <summary>The keys that open the system's list of notifications, where one that is clicked leads to what it is of; null where there is no such list.</summary>
+    public IReadOnlyList<string>? NoticeKeys { get; init; }
+
     /// <summary>What the parts hold between them, let go of in this order.</summary>
     public IReadOnlyList<IDisposable> Holds { get; init; } = [];
 

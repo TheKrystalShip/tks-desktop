@@ -536,6 +536,7 @@ public sealed partial class Operator(
             (_clicked, _typed) = (null, null);
             if (text.Length == 0)
                 throw new NotDone("There is no text to type.");
+            NotByHand(text);
             if (text.Length > MostText)
                 throw new NotDone($"That is {text.Length} characters, and one call types at most {MostText}. Type it in parts.");
             await HandsOffAsync("nothing was typed", token);
@@ -1335,6 +1336,7 @@ public sealed partial class Operator(
             {
                 Choices();
                 _told.Clear();
+                _unsent = null;
             }
 
             if (_turn != call.TurnId)

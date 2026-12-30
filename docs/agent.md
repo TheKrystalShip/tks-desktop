@@ -6,7 +6,7 @@ Under the app is an agent that sees the screen in pictures and uses the mouse, t
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media`,
-  `capture`, `paste` and `under_way`. Every action answers with
+  `capture`, `paste`, `under_way` and `reply`. Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
   was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
@@ -30,6 +30,7 @@ Under the app is an agent that sees the screen in pictures and uses the mouse, t
 - **It knows what comes to the computer** (`new_file`, `drive_connected`, `headset_connected`, `battery_reaches`, `internet_back`, `printing_ends`), looked at once a second and only while something is waited for. A folder is found by its name among the person's own and up to a few levels below them, and is read when the system says that something changed there; a file is new once it has stood still for two seconds and no program writes it. A drive is told once the system has opened it, or after six seconds without. On Linux the kernel tells of drives and the battery, the sound server of headsets, CUPS of what is printed, and NetworkManager of the internet; without NetworkManager a way out of the local network counts as the internet.
 - **It knows the notifications** (`under_way` with `what='message'`): it answers with the newest first, and a wait of the harness's `monitor` for the same call is over once a newer one has come, each time where that is asked for. On Windows the agent reads Windows' own list of them once a second, on Linux it hears them on the session's bus. Whose
   may be seen stands in `choices.json`. The app keeps them and tells the agent over a pipe; an agent without the app keeps its own.
+- **It answers who wrote** (`reply` with `person` and `text`), out of the notifications it knows. The model says whom and what, and the tool does the rest: it clicks the notification in Windows' own list, knows the chat by the window's title or the field's name and by the message that stands in it, types, presses Enter, and says that it was sent once the field is empty and the text stands in the chat. A chat that no notification led to has to show both the name and the message. While an answer is not sent, `type_text` refuses its words. At the end the window from before is in front again, also after an answer that was not sent, unless the person is at the computer.
 - **It waits for a web page that is loading**, as the browser says it is, for five seconds at most. A page that never ends loading is waited for once.
 - **A dialog comes first.** What stands in a cookie notice or another dialog of a page is named to the model before what is behind it. One that opened since the
   model's picture is shown to it before anything behind it is clicked.

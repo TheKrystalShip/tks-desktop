@@ -173,8 +173,8 @@ internal sealed partial class NoticeBus(Bus session) : INoticeSource
         }
     }
 
-    /// <summary>The text without the few marks it may carry for bold, links and pictures.</summary>
-    internal static string Bare(string text) => WebUtility.HtmlDecode(Marks().Replace(text, " "));
+    /// <summary>The text without the few marks it may carry for bold, links and pictures, and without the site that Chromium puts before what a page says.</summary>
+    internal static string Bare(string text) => WebUtility.HtmlDecode(Marks().Replace(Site().Replace(text, ""), " "));
 
     public void Dispose()
     {
@@ -182,6 +182,9 @@ internal sealed partial class NoticeBus(Bus session) : INoticeSource
         lock (_gate)
             _ear?.Dispose();
     }
+
+    [GeneratedRegex(@"\A<a href=[^>]*>[^<]*</a>\s*\n\s*\n")]
+    private static partial Regex Site();
 
     [GeneratedRegex("</?[a-zA-Z][^>]*>")]
     private static partial Regex Marks();

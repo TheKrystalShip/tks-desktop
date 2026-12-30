@@ -75,6 +75,7 @@ internal static class X11Checks
         ];
         await DownloadChecks.RunAsync(b, browsers, Path.Combine(home, "Downloads"));
         await NoticeChecks.RunAsync(b, browsers);
+        await NoticeChecks.ReplyAsync(b, browsers, "Mousepad");
         await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
         await HappeningChecks.PersonAsync(b);
 

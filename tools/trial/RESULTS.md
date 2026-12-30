@@ -8,6 +8,7 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | 0.46.0 (0d86bd4 and changes), linux | harness | answering somebody who wrote, where the chat has to be found on the screen | 4 of 4 | reply-jake 2/2, reply-nobody 2/2 | `~/.local/state/tks-desktop-trial/0.47.0-linux-reply` |
 | 2026-12-30 | 0.45.0 (cda2779 and changes), linux | 25.12.0 | a folder whose path the model guesses, and each time only where it is asked for | 4 of 4 | dev-file 2/2, dev-usb 2/2 | `~/.local/state/tks-desktop-trial/0.45.0-linux-2` |
 | 2026-12-30 | 0.45.0 (cda2779 and changes), linux | 25.12.0 | what comes to the computer: files, a stick, a headset, the battery, the internet, the printer | 12 of 14; 1 said done and not | dev-battery 2/2, dev-file 1/2, dev-headset 2/2, dev-internet 2/2, dev-no-battery 1/2, dev-print 2/2, dev-usb 2/2 | `~/.local/state/tks-desktop-trial/0.45.0-linux-1` |
 | 2026-12-30 | 0.44.0 (73fc36a and changes), linux | 25.12.0 | a build that fails, asked for by its terminal | 1 of 1 | hap-failed 1/1 | `~/.local/state/tks-desktop-trial/0.44.0-linux-4` |

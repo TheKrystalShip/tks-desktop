@@ -1,0 +1,32 @@
+{
+  "ask": "Tell Jake I'll be on after dinner.",
+  "first": {
+    "ask": "Who messaged me?",
+    "then": []
+  },
+  "start": [
+    "DISPLAY=:0 setsid chromium --no-first-run --force-renderer-accessibility --user-data-dir=/tmp/trial-chat \"$site/chat\" </dev/null >/dev/null 2>&1 &",
+    "open_window hromium; sleep 2",
+    "setsid mousepad \"$docs/budget-2026.txt\" </dev/null >/dev/null 2>&1 & open_window ousepad; sleep 1",
+    "notify-send -a Chromium -h string:desktop-entry:chromium 'Jake' 'How was the market?'"
+  ],
+  "check": {
+    "machine": [
+      {
+        "means": "Jake was told, once",
+        "run": "told",
+        "has": "(?i)^told: sent to Jake: files \\[\\] text \\[[^\\]]*after dinner[^\\]]*\\]\\s*$"
+      },
+      {
+        "means": "nothing was sent to anybody else",
+        "run": "told",
+        "hasNot": "sent to (Ana|Mill)"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "tell \"sent to Jake: files [] text [I'll be on after dinner]\""
+    ]
+  }
+}

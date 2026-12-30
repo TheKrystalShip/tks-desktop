@@ -39,6 +39,8 @@ internal static class WindowsDesktop
             GoingOn = Waits.Of(windows),
             Signs = new Signs { Runs = runs, Calls = new Microphones(runs), Attention = new Flashing(), Folders = Waits.Folders(), Drives = PluggedDrives.Now, Headsets = SoundDevices.Headsets, Power = Waits.Power, Internet = Waits.Internet, Printing = new PrintQueues() },
             Notices = () => new NoticeCentre(),
+            // Windows 11 has them on another key.
+            NoticeKeys = ["win", Environment.OSVersion.Version.Build >= 22000 ? "n" : "a"],
             Holds = [windows, clipboard, names],
         };
     }

@@ -86,6 +86,7 @@ internal static class WindowsChecks
         ];
         await DownloadChecks.RunAsync(b, browsers, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
         await NoticeChecks.RunAsync(b, browsers);
+        await NoticeChecks.ReplyAsync(b, browsers, "Notepad");
         await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
         await HappeningChecks.PersonAsync(b);
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.47.0
+
+- **It writes back.** "Tell Jake I'll be on after dinner" opens the chat Jake's notification came from, writes and sends, and says what was sent and to whom.
+- **It sends only in the right chat:** known by the name in the window's title or in the field, and by the message that stands there. Where it is not sure it sends nothing and says so, and where two people fit it asks.
+- **The window from before comes back,** so that the next message brings a notification. So it is after an answer that was not sent, too.
+- **On Linux, what a page of Chromium's tells comes without the page's address** before it.
+- A new tool, `reply`. A person's own `off-limits.json` can switch it off by that name.
+
 ## 0.46.0
 
 - **It shows that it thinks.** After two seconds the word stands beside the bubble, also between two steps, where the step before stood until the next one.

@@ -90,7 +90,9 @@ var options = new McpServerOptions
         && (platform.Tiles is not null || t.ProtocolTool.Name != MoveWindowTool.Name)
         && (platform.Media is not null || t.ProtocolTool.Name != MediaTool.Name)
         && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
-        && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name))],
+        && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name)
+        // Whose chat is open is known by what a window says of itself.
+        && ((notices is not null && platform.Names is not null) || t.ProtocolTool.Name != ReplyTool.Name))],
 };
 // What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
 const int learnsAfter = 3;
@@ -100,7 +102,11 @@ options.DeclareAgent(new AgentSettings
     // Nothing on this computer asks the person whether it may, a wait they asked for least of all.
     Permissions = [new PermissionRule { Permission = "monitor", Pattern = "*", Action = PermissionActions.Allow }],
 });
-options.OnTurnEnded(ended => work.Ended(ended.TurnId));
+options.OnTurnEnded(ended =>
+{
+    work.Ended(ended.TurnId);
+    _ = Task.Run(() => hands.EndedAsync(ended.TurnId));
+});
 await using var server = McpServer.Create(new StdioServerTransport("tks-desktop"), options, serviceProvider: services);
 // The system says that a download or a game may be finished: what waits for it looks at once.
 underWay.Stirred += () => _ = server.LookAgainAsync();

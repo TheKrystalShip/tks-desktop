@@ -94,6 +94,10 @@ public sealed record PasteArgs(
     [property: Description("To paste on a new line: the words of the line it goes below, or \"the last line\" for the end. Leave below out to paste at the cursor.")] string? Below = null,
     [property: Description(Words.Window)] string? Window = null);
 
+public sealed record ReplyArgs(
+    [property: Description("Who gets the answer: the name of the person who wrote, as the notification has it.")] string Person,
+    [property: Description("The words to send, said to the person who reads them. When the person says \"tell him I'm late\", text is \"I'm late\".")] string Text);
+
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NoArguments))]
 [JsonSerializable(typeof(LookAtMonitorArgs))]
@@ -114,6 +118,7 @@ public sealed record PasteArgs(
 [JsonSerializable(typeof(CaptureArgs))]
 [JsonSerializable(typeof(PasteArgs))]
 [JsonSerializable(typeof(UnderWayArgs))]
+[JsonSerializable(typeof(ReplyArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
 internal static class ToolContextExtensions
@@ -304,4 +309,15 @@ internal sealed partial class UnderWayTool : AgentTool<UnderWayArgs>
 
     protected override ValueTask<ToolOutcome> RunAsync(UnderWayArgs args, ToolContext context) =>
         ValueTask.FromResult(((UnderWay)context.Services.GetService(typeof(UnderWay))!).Look(string.IsNullOrWhiteSpace(args.Name) ? null : args.Name, args.What));
+}
+
+// The way to the chat, the typing and the look whether it was sent.
+[AgentTool(Name, ToolClass.Write, Parallel = false, Replay = false, TimeoutSeconds = 120, Order = 21, Title = "Reply to {person}")]
+[Description("Answers somebody who wrote to the person: opens the chat their notification came from, types the words and sends them. When the person says \"tell Jake I'm on my way\", call this. It needs no look at the screen, and it sends nothing unless the right chat is open.")]
+internal sealed partial class ReplyTool : AgentTool<ReplyArgs>
+{
+    public const string Name = "reply";
+
+    protected override async ValueTask<ToolOutcome> RunAsync(ReplyArgs args, ToolContext context) =>
+        await context.Operator().ReplyAsync(context.Call, ((UnderWay)context.Services.GetService(typeof(UnderWay))!).Messages!, args.Person, args.Text, context.CancellationToken);
 }

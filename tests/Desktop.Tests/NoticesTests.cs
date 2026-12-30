@@ -235,5 +235,10 @@ public sealed class NoticesTests
         NoticeBus.Whose([new AppEntry("Discord", ["discord"], false) { Id = "discord.desktop" }, new AppEntry("Firefox", ["firefox"], false) { Id = "org.mozilla.firefox.desktop" }], app, entry).Should().Be(program);
 
     [Fact]
-    public void On_Linux_the_marks_of_a_text_are_taken_off() => NoticeBus.Bare("<b>On</b> my way &amp; <3").Trim().Should().Be("On  my way & <3");
+    public void On_Linux_the_marks_of_a_text_are_taken_off_and_the_site_before_it()
+    {
+        NoticeBus.Bare("<b>On</b> my way &amp; <3").Trim().Should().Be("On  my way & <3");
+        NoticeBus.Bare("<a href=\"https://chat.example/\">chat.example</a>\n\nOn my way").Should().Be("On my way");
+        NoticeBus.Bare("<a href=\"https://chat.example/\">chat.example</a> is down").Trim().Should().Be("chat.example  is down");
+    }
 }

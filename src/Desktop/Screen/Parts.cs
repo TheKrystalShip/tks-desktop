@@ -193,6 +193,9 @@ public interface INames
     /// <summary>What stands in a window and in the menus it has open, in the program's order. Empty when the program says nothing of it.</summary>
     IReadOnlyList<ControlInfo> Controls(WindowInfo window);
 
+    /// <summary>The words of a page that <see cref="Controls"/> leaves out and where they stand, one text for each part of it; empty where it leaves none out.</summary>
+    IReadOnlyList<ControlInfo> Written(WindowInfo window);
+
     /// <summary>The pictures, the tables and the groups of a window. Empty when its program says nothing of them.</summary>
     IReadOnlyList<ShapeInfo> Shapes(WindowInfo window);
 

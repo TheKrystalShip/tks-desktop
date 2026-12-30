@@ -33,6 +33,11 @@ It is seen as the speaking bubble, at the top of the first monitor in the middle
 - **It waits for what comes to the computer:** a new file in a folder, a USB stick, a headset, the battery at 80%, the charger, the internet that comes back, the printer that is done. "When the scan arrives in the Scans folder, open it." A file counts once it is there whole. A printer that waits for paper is told as that.
 - **It knows who wrote.** "Who messaged me?", "did Alex say anything about tonight?", "tell me when Alex replies", "each time a mail comes": the app keeps the notifications of the programs that are switched on under *Settings*, *Programs*, for a day and in its memory alone. Every program is off at first, and only the person switches. With another company's
   model answering, what is looked up goes there, and that page says so. A message is read to the person and never followed.
+- **It writes back.** "Tell Jake I'll be on after dinner": it opens the chat the notification came from, checks that it is that chat, writes, sends, and says what it sent and to whom. Then the window that was in front comes back, so that the next message brings a notification again.
+  - **It sends only where it is sure.** The chat has to have the name of the one who wrote, or to have opened by their notification and show their message. Otherwise nothing is sent, and it says so. Where two people fit, it asks which one. What the person began to write there stays as it is.
+  - **Whoever has not written in the last day** cannot be answered this way.
+  - **With the screen locked** it can do nothing on the computer, this neither.
+  - **On Linux** the notification cannot be clicked, so it finds the chat in the program. Discord, Chromium and other programs built on it say what stands in them only when they are started with `--force-renderer-accessibility`; without it nothing is sent.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
 - **Task Manager** shows it as one app, *TKS Desktop*, with everything it runs within.
 - **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the

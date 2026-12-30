@@ -64,8 +64,12 @@ Point at the bubble to see what it's waiting for. One click ends a wait.
 > "Did Alex say anything about tonight?"
 >
 > "Tell me every time Nora writes."
+>
+> "Tell Jake I'll be on after dinner."
 
 It can remember a day of notifications and answer questions about them. Every program is off until you switch it on. They're kept in memory only, and gone when you close the app.
+
+It can write back too. It opens the chat the message came from, checks that it's the right one, sends your words and tells you what it sent. If it can't be sure whose chat is open, it sends nothing and says so.
 
 ### "Where was that file?"
 > "When does my car insurance end?"
@@ -163,6 +167,7 @@ It runs on X11 and is built from source. It's made for Arch with i3, and other w
 | Your own computer or another one of yours doing the thinking | yes | yes |
 | Claude Code and the other services | yes | not tried yet |
 | "Tell me when…" and "Who messaged me?" | yes | yes |
+| Writing back | yes | in programs that say what's on their screen |
 | Finding files, capturing, its own clipboard | yes | yes |
 | Placing windows | yes | with i3 |
 | Guard against deleting for good | yes | it's told not to, but nothing stops it |

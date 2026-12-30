@@ -30,6 +30,12 @@ internal sealed record Accessible(Role Role, States States, string Name, Area Ar
     /// <summary>What a field holds; null for what holds nothing, or was not asked.</summary>
     public string? Value { get; set; }
 
+    /// <summary>The words that stand in it itself, where it has no name; empty when nobody asked.</summary>
+    public string Words { get; set; } = "";
+
+    /// <summary>Whether it may hold words of a page without being called by them.</summary>
+    public bool MayHoldWords => Name.Length == 0 && !Is(States.Editable) && Role is Role.Paragraph or Role.Section or Role.Static or Role.Text or Role.ListItem or Role.TableCell;
+
     public List<Accessible> Within { get; } = [];
 
     public bool Is(States state) => (States & state) != 0;
@@ -106,6 +112,10 @@ internal sealed record Accessible(Role Role, States States, string Name, Area Ar
         Role.Label or Role.Static or Role.Heading or Role.Text or Role.Paragraph => ControlKind.Text,
         _ => null,
     };
+
+    /// <summary>The words that show in it.</summary>
+    public IEnumerable<ControlInfo> Written() => Within.Where(t => t.Is(States.Showing)).SelectMany(t =>
+        t.Words.Length > 0 && !t.Area.IsEmpty ? t.Written().Prepend(new ControlInfo(t.Words, ControlKind.Text, t.Area)) : t.Written());
 
     /// <summary>The pictures, tables and groups in it that show.</summary>
     public IEnumerable<ShapeInfo> Shapes()

@@ -79,6 +79,10 @@ internal sealed class AtSpiNames : INames, IDisposable
             return (IReadOnlyList<ControlInfo>)controls;
         }, []);
 
+    // Firefox has the words of a page as the text of what they stand in, which has no name.
+    public IReadOnlyList<ControlInfo> Written(WindowInfo window) =>
+        Within(async bus => (IReadOnlyList<ControlInfo>)[.. (await ReadAsync(bus, window, menus: false, values: false, words: true).ConfigureAwait(false)).SelectMany(p => p.Written())], []);
+
     public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) =>
         Within(async bus => (IReadOnlyList<ShapeInfo>)[.. (await ReadAsync(bus, window, menus: false, values: false).ConfigureAwait(false)).SelectMany(p => p.Shapes())], []);
 
@@ -149,23 +153,23 @@ internal sealed class AtSpiNames : INames, IDisposable
 
     // ---- reading -------------------------------------------------------------------------------
 
-    private static async Task<IReadOnlyList<Accessible>> ReadAsync(Bus bus, WindowInfo window, bool menus, bool values)
+    private static async Task<IReadOnlyList<Accessible>> ReadAsync(Bus bus, WindowInfo window, bool menus, bool values, bool words = false)
     {
         if (await FindAsync(bus, window).ConfigureAwait(false) is not { } found)
             return [];
         // A menu may be a window of its own, whose place its program knows only where it counts from the desktop.
         var from = menus && found.Counted.From == 0 ? [.. found.Others, found.Window] : (Place[])[found.Window];
-        var read = await Task.WhenAll(from.Select(p => TreeAsync(bus, p, found.Counted, values))).ConfigureAwait(false);
+        var read = await Task.WhenAll(from.Select(p => TreeAsync(bus, p, found.Counted, values, words))).ConfigureAwait(false);
         return [.. read.Where((t, i) => t is not null && (from[i] == found.Window || t.Role is Role.Window or Role.PopupMenu or Role.Menu)).Select(t => t!)];
     }
 
     // Goes down level by level, and asks all of a level at once. What does not show has nothing in it that does.
-    private static async Task<Accessible?> TreeAsync(Bus bus, Place top, Counted counted, bool values)
+    private static async Task<Accessible?> TreeAsync(Bus bus, Place top, Counted counted, bool values, bool words)
     {
         if (await OneAsync(bus, top, counted).ConfigureAwait(false) is not { } root)
             return null;
         var level = new List<(Accessible Thing, Place Place)> { (root, top) };
-        var fields = new List<(Accessible Thing, Place Place)>();
+        var (fields, texts) = (new List<(Accessible Thing, Place Place)>(), new List<(Accessible Thing, Place Place)>());
         for (var count = 1; level.Count > 0 && count < Most;)
         {
             var under = await Task.WhenAll(level.Select(t => ChildrenAsync(bus, t.Place))).ConfigureAwait(false);
@@ -182,11 +186,14 @@ internal sealed class AtSpiNames : INames, IDisposable
                 level.Add((thing, next[i].Place));
                 if (thing.Role is Role.Entry or Role.Text or Role.ComboBox or Role.SpinButton or Role.Slider or Role.DocumentText or Role.Paragraph or Role.Section && (thing.Role is not (Role.Paragraph or Role.Section) || thing.Is(States.Editable)))
                     fields.Add(level[^1]);
+                if (words && thing.MayHoldWords)
+                    texts.Add(level[^1]);
             }
 
             count += next.Count;
         }
 
+        await Task.WhenAll(texts.Select(async t => t.Thing.Words = Plain(await TextAsync(bus, t.Place, 0, -1).ConfigureAwait(false))?.Trim() ?? "")).ConfigureAwait(false);
         if (values)
             await Task.WhenAll(fields.Select(async f =>
             {

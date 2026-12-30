@@ -216,6 +216,11 @@ internal sealed class FakeDesktop : IScreen, IWindows, IHands, IPrograms, INames
     /// <summary>The pictures and tables that stand in each window.</summary>
     public Dictionary<nint, List<ShapeInfo>> Shown { get; } = [];
 
+    /// <summary>The words of a page that are no names.</summary>
+    public List<ControlInfo> Unnamed { get; } = [];
+
+    public IReadOnlyList<ControlInfo> Written(WindowInfo window) => [.. Unnamed];
+
     public IReadOnlyList<ShapeInfo> Shapes(WindowInfo window) => Shown.TryGetValue(window.Id, out var shapes) ? [.. shapes] : [];
 
     /// <summary>When each picture of the last video was taken, and how long the video is.</summary>
