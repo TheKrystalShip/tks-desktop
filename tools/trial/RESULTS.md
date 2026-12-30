@@ -8,6 +8,7 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | 0.43.0 (00c40ee), linux | 25.12.0 | messages: the answer to who wrote says what each wrote | 2 of 2 | note-off 1/1, note-who 1/1 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes-5` |
 | 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: what is said of a program that is off, after the answer names those it sees | 2 of 2 | note-off 1/1, note-who 1/1 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes-2` |
 | 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: asked about, waited for, and what is done then | 9 of 10; 1 said done and not | note-each 2/2, note-off 1/2, note-then 2/2, note-wait 2/2, note-who 2/2 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes` |
 | 2026-12-30 | 0.42.0 (5923e61 and changes), linux | 25.11.1 | What is to be done afterwards is done afterwards: the harness says so where the wait is made and where it ends | 4 of 4 | wait-download 2/2, wait-then 2/2 | `~/.local/state/tks-desktop-trial/0.42.0-linux-waits-2` |
