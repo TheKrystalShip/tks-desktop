@@ -4,7 +4,7 @@ using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Captures;
 
-/// <summary>What the person sees of a capture: a dashed line round what is captured, and everything else darker (canvas 9fnzKMUVRt1yTggvpfRXGK, sheet 64). It is in no capture.</summary>
+/// <summary>What the person sees of a capture: a dashed line round what is captured, and everything else darker (canvas DfwrjsMNSAd93KZHtWGyrE, sheet 64). It is in no capture.</summary>
 public interface IOutline : IDisposable
 {
     /// <summary>Opens it round an area, from the upper left corner; done once it has rested long enough to be seen, or when it cannot be shown.</summary>

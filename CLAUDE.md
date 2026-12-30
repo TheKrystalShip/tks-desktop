@@ -42,7 +42,7 @@ Shut them down when they are not in use: their memory is the game servers'.
 - `src/Desktop/Windows/App`: those parts on Windows: the web view (`WebView`) and the two windows that hold one, the see-through one of the words (`PageWindow`) and the settings (`SettingsWindow`), what the settings ask of Windows (`PersonChoices`), the person's mouse at the bubble and the words (`BubbleMouse`).
 - `src/Desktop/Linux/Common/Gtk`, `src/Desktop/Linux/X11`: the same on Linux: GTK and WebKitGTK for every desktop, and the window of the words, the mouse and the bubble on X11.
 - `src/Desktop/App/PersonFolders.cs`, `DesktopApp.Files.cs`: the folders the assistant searches. The harness holds the index and the app asks it (`/knowledge/files`); `FilesTold` is what the page is told, and a run that indexes swaps the server that embeds (`StackPlan.FilesName` on the processor, `FilesCardName` on the card, one address) and stops what is in the way on the card.
-- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is row 16 of the canvas `9fnzKMUVRt1yTggvpfRXGK`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is rows 17 and 18. A change to how a session behaves is
+- `voice/`: the voice page: `krystal-chat`'s session, talk-over and playback, and the words beside the bubble, drawn with Krystal in the person's palette. Their design is sheets 49 to 52, 62 and 69 of the canvas `DfwrjsMNSAd93KZHtWGyrE`. The settings page, which is the first start as well, is in `voice/src/settings`, and its design is on the pages Settings, Installing and Who answers. A change to how a session behaves is
   made in `krystal-chat`, for every site.
 - `src/Desktop/Stop`: the emergency stop (`EmergencyStop`, the gate every input passes) and the two presses (`DoubleEscape`).
 - `src/Desktop/Screen`: the parts a desktop is made of (`Parts.cs`: `IScreen`, `IWindows`, `IHands`, `IPrograms`, `INames`, `IArranger` or `ITiles`, `IMedia`, `IVideo`, `IBin`), and `Frame`, a picture of the screen: compared, scaled, PNG.
@@ -57,7 +57,7 @@ Shut them down when they are not in use: their memory is the game servers'.
   them now. A new source, such as a browser extension, calls `Tell` as `PageSource.Browser` with the window it means, and is believed over the names; who acts on a moment asks it, or listens to `Told`.
 - `src/Desktop/Harness`: the harness's route for the emergency stop, and `Work`, whether the agent has a task: the harness tells it when a turn has ended.
 - `src/Desktop/Captures`: what is captured for the person: which area a box means (`CaptureArea`), the recording's pace (`Clip`), the GIF, the outline's measures and times (`Outline`, drawn by `Windows/OutlineWindows.cs`) and the agent's link to the app (`CaptureLink`), which has the red dot and the still. `Tools/Operator.Capture.cs` is the tool. On Windows `ScreenCopy` takes
-  the pictures from the graphics card and `VideoFile` writes the MP4. How it looks is sheet 64 of the canvas `9fnzKMUVRt1yTggvpfRXGK`.
+  the pictures from the graphics card and `VideoFile` writes the MP4. How it looks is sheet 64 of the canvas `DfwrjsMNSAd93KZHtWGyrE`.
 - `src/Desktop/Notes`: how common things are done, a document for each kind of window. `Tools/HowTo.cs` says which belongs to a window, and `Operator.LookAsync` gives it once a turn.
 - `src/Desktop/Waiting`: what goes on by itself and can be waited for: `UnderWay` finds a thing by the name the person gives it and says how far it is, `BrowserDownloads` and `SteamGames` are the sorts (`IGoingOn`), each told by the system as its files change. Where they are on a system is `Windows/Waits.cs` and `Linux/Common/Waits.cs`. The waiting itself is the harness's
   (`../kgsm-docs/systems/assistant/harness.md`, "Monitors"). How it looks is sheet 66 of the canvas, in `voice/src/waits.js`, `Waits.jsx` and `settings/Waiting.jsx`.
@@ -86,6 +86,8 @@ Shut them down when they are not in use: their memory is the game servers'.
   writes and the agent only reads.
 - **Files go to the recycle bin and never past it** (owner's rule, no setting): every click, key, drag and text passes `Operator.NotForGoodAsync`. What a system
   knows of it is its `IBin`'s: `Windows/RecycleBin.cs` tells Windows' questions by the texts of `shell32.dll`.
+- **What a person sees is drawn first,** on the canvas `DfwrjsMNSAd93KZHtWGyrE` (https://claude.ai/artifact/DfwrjsMNSAd93KZHtWGyrE), and built once the owner has approved it. It has a page for each feature. A new sheet stands on its feature's page and takes the next number of the whole canvas, by which
+  the docs name it. The chat's own canvas, where the bubble itself is drawn, is `9fnzKMUVRt1yTggvpfRXGK`.
 - **The bubble is changed in the reference first** (`krystal-chat`'s `speakingPresence.js`), then here; the parity tests hold it.
 
 ## Rules by folder
