@@ -68,6 +68,8 @@ if [[ "$system" == windows ]]; then
     session=(-W "127.0.0.1:$((agent_port + 1))" tester@127.0.0.1)
 else
     there 'mkdir -p ~/trial ~/Documents'
+    # A desktop has a program that shows notifications, and those of Chromium may be seen (the tasks note-*).
+    there 'pgrep -x dunst >/dev/null || DISPLAY=:0 i3-msg -q "exec --no-startup-id dunst"; mkdir -p ~/.config/tks-desktop; echo "{\"notifications\":[{\"name\":\"Chromium\",\"program\":\"chromium.desktop\"}]}" > ~/.config/tks-desktop/choices.json'
     # The browser shows the page it is asked for and nothing of its own.
     there 'sudo mkdir -p /etc/firefox/policies && echo "{\"policies\": {\"OverrideFirstRunPage\": \"\", \"OverridePostUpdatePage\": \"\", \"DontCheckDefaultBrowser\": true, \"DisableTelemetry\": true, \"SkipTermsOfUse\": true, \"Preferences\": {\"browser.sessionstore.resume_from_crash\": {\"Value\": false, \"Status\": \"locked\"}}}}" | sudo tee /etc/firefox/policies/policies.json >/dev/null'
     dotnet publish "$repo/tests/Checks" "${self[@]}" -o "$root/serve"

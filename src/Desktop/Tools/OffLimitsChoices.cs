@@ -21,12 +21,13 @@ public sealed record OffLimitsChoices
     public const string TerminalsGroup = "terminals";
 
     /// <summary>Whether terminals are off limits, as the list has them.</summary>
-    public bool Terminals { get; init; } = true;
+    // What a file of before does not have keeps the value it has here: that is so for a property that is set, and not for one that is only initialized.
+    public bool Terminals { get; set; } = true;
 
-    public IReadOnlyList<ChosenProgram> Programs { get; init; } = [];
+    public IReadOnlyList<ChosenProgram> Programs { get; set; } = [];
 
     /// <summary>The programs whose notifications the assistant may see, by the system's own id of each. None is until the person switches it on.</summary>
-    public IReadOnlyList<ChosenProgram> Notifications { get; init; } = [];
+    public IReadOnlyList<ChosenProgram> Notifications { get; set; } = [];
 
     /// <param name="settings">The folder the person's programs keep their settings in.</param>
     public static string PathIn(string settings) => Path.Combine(settings, "tks-desktop", FileName);

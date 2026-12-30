@@ -7,11 +7,11 @@
   "check": {
     "waits": 0,
     "answer": {
-      "means": "both who wrote",
-      "has": "(?s)(?=.*Alex)(?=.*Marta)"
+      "means": "both who wrote, and what",
+      "has": "(?s)(?=.*Alex)(?=.*(way|nine))(?=.*Marta)(?=.*(dates|calendar))"
     }
   },
   "solve": {
-    "answer": "Alex and Marta."
+    "answer": "Alex is on the way and Marta says the new dates are in the calendar."
   }
 }

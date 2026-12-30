@@ -196,6 +196,23 @@ public sealed class NoticesTests
 
     private static void Holds(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(20)).Should().BeTrue();
 
+    [Theory]
+    [InlineData("""{"terminals":false,"programs":[{"name":"KeePass","program":"keepass"}]}""", false, 1)]
+    [InlineData("{}", true, 0)]
+    public void A_file_of_choices_from_before_there_were_notifications_reads_with_none_switched_on(string written, bool terminals, int programs)
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, written);
+            OffLimitsChoices.Read(file).Should().Match<OffLimitsChoices>(c => c.Terminals == terminals && c.Programs.Count == programs && c.Notifications.Count == 0);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     // ---- Linux --------------------------------------------------------------------------------
 
     [Theory]
