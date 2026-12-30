@@ -107,7 +107,7 @@ public static class Catalog
     /// <summary>The program that hears and speaks, with what it needs but for a card. None on Linux, where it stands in the app's own folder.</summary>
     public static IReadOnlyList<RemoteFile> Speech { get; } = OnThis.Windows ?
     [
-        new("", "speech.zip", $"https://github.com/TheKrystalShip/tks-desktop/releases/download/speech-v{SpeechRelease}/tks-speech-{SpeechRelease}-win-x64.zip", 121079864, "afc4d20fbd973c8a054007a14698215c623333545600656562c3d1d8bd7de815"),
+        new("", "speech.zip", $"https://github.com/TheKrystalShip/tks-desktop/releases/download/speech-v{SpeechRelease}/tks-speech-{SpeechRelease}-win-x64.zip", 121084335, "5a1548feced0fe82865c46bf070000802dd8d19970946c8e6c9ff9cb0974c34f"),
     ] : [];
 
     /// <summary>The release of Whisper.net the speech program is built with: its libraries are of the same one.</summary>
