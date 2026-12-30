@@ -11,7 +11,7 @@ public="$(openssl pkey -in "$key" -pubout -outform DER | base64 -w0)"
 git show "$tag:src/Desktop/App/Updates.cs" | grep -qF "$public" || stop "This key is not the one the apps of $tag know."
 
 for _ in {1..30}; do
-    run="$(gh run list -R "$hub" -w release -b "$tag" -L 1 --json databaseId -q '.[0].databaseId')"; [[ -n "$run" ]] && break; sleep 2
+    run="$(gh run list -R "$hub" -w release -b "$tag" -L 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"; [[ -n "$run" ]] && break; sleep 2
 done
 gh run watch "${run:?GitHub has not started the build}" -R "$hub" --exit-status >/dev/null || stop "It failed: gh run view $run -R $hub --log-failed"
 # What GitHub says of the release has to be what the release says of itself.

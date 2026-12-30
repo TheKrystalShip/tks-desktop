@@ -44,15 +44,15 @@ internal sealed partial class DesktopApp
         _window.Do(() =>
         {
             Log($"First start: {_card?.Name ?? "no graphics card"}, {_card?.Gigabytes ?? 0} GB, driver {_card?.Driver ?? 0}");
-            // The person has pressed Download before, and it goes on by itself.
-            if (_remembered.Folder is not null && CanBegin)
+            // The person has pressed Download before, and it goes on by itself. So it does when a newer version needs something more, whether or not the other computer is on just now.
+            if (_remembered.Folder is not null && _selection.CanAnswer)
                 _downloads.Get(_selection.Missing(), _selection);
             OpenSettings();
         });
     }
 
     // Somebody is there to answer once everything is got.
-    private bool CanBegin => _selection.Local ? !_selection.Cardless : _selection.Remote is not null && _reached is { Asking: false, Found: null or { Computer: not null } };
+    private bool CanBegin => _selection.CanAnswer && (_selection.Remote is null || _reached is { Asking: false, Found: null or { Computer: not null } });
 
     private void Download()
     {

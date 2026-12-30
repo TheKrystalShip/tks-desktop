@@ -10,12 +10,14 @@ version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$voice/src/Daemon/tks-
 git -C "$voice" fetch -q origin
 git -C "$voice" merge-base --is-ancestor "$head" origin/main || stop "tks-voice's last commit is not on GitHub: push its main first."
 if ! gh release view "$tag" -R "$hub" >/dev/null 2>&1; then
-    [[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]] || stop "$tag is on GitHub and has no release: look at its run, gh run list -R $hub -w speech"
-    sed -i "s/^VOICE=.*/VOICE=$head/" deploy/windows/parts.env
-    git diff --quiet || git commit -qm "Speech $version: the commit it is built from" -- deploy/windows/parts.env
-    git tag -a "$tag" -m "tks-desktop $tag"; git push -q origin "$tag"
+    # Interrupted while it waited, it goes on from there.
+    if [[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+        sed -i "s/^VOICE=.*/VOICE=$head/" deploy/windows/parts.env
+        git diff --quiet || git commit -qm "Speech $version: the commit it is built from" -- deploy/windows/parts.env
+        git tag -a "$tag" -m "tks-desktop $tag"; git push -q origin "$tag"
+    fi
     for _ in {1..30}; do
-        run="$(gh run list -R "$hub" -w speech -b "$tag" -L 1 --json databaseId -q '.[0].databaseId')"; [[ -n "$run" ]] && break; sleep 2
+        run="$(gh run list -R "$hub" -w speech -b "$tag" -L 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"; [[ -n "$run" ]] && break; sleep 2
     done
     gh run watch "${run:?GitHub has not started it}" -R "$hub" --exit-status >/dev/null || stop "It failed: gh run view $run -R $hub --log-failed"
 fi

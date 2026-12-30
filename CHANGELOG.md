@@ -5,6 +5,7 @@
 - **On Windows it updates itself.** Under *About* in the settings one button checks for a newer version, gets it, and restarts into it. It checks by itself as the app opens and every hour, which can be switched off, and never restarts by itself. An update that is ready when the app is closed is installed as it opens the next time, and one that was cut off, by a power cut for one, is done again.
 - **Only what we signed is taken.** Each version carries a signature made with a key that is not on GitHub.
 - **The setup program is 38 MB, where it was 284.** What hears and speaks is a download of the first start, as the models are, and an update gets it again only when it has changed.
+- What a newer version needs is got by itself when it opens, also while another company's agent answers. There the page of the first start came up, and its button did nothing.
 - Settings that do not read are kept beside the new ones, in place of being written over.
 
 ## 0.47.0

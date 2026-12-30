@@ -131,6 +131,9 @@ public sealed record Selection(string Folder, string Model, string Hearing, stri
     /// <summary>Everything is there, and somebody who answers.</summary>
     public bool IsReady => Missing().Count == 0 && (Online != OtherComputer.Id || Other is not null);
 
+    /// <summary>Somebody can answer once everything is got.</summary>
+    public bool CanAnswer => Local ? !Cardless : Agent is not null || Remote is not null;
+
     /// <summary>What is still to be got before this can run, the small parts first.</summary>
     public IReadOnlyList<Part> Missing()
     {

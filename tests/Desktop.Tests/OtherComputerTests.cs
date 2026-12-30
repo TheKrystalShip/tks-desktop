@@ -128,6 +128,9 @@ public sealed class OtherComputerTests
             StackPlan.For("app", "kept", "self", SettingsFile.Defaults, first, "own", "").Environment["Speech__UseGpu"].Should().Be("false");
         }
 
+        (Here with { Cardless = true }).CanAnswer.Should().BeFalse();
+        new[] { Here, Here with { Online = "claude-code", Cardless = true }, Here with { Online = OtherComputer.Id, Other = There } }.Should().OnlyContain(s => s.CanAnswer, "what is missing after an update is got whoever answers");
+
         var kept = (Here with { Online = OtherComputer.Id, Other = There }).In(new Remembered());
         Selection.Of(kept, Card, "models").Remote.Should().Be(There);
         Selection.Of(kept with { Other = null }, Card, "models").Local.Should().BeTrue("there is a card, and nobody to ask");
