@@ -15,8 +15,10 @@ const page = await browser.newPage();
 const told = [];
 await page.exposeFunction("tellCheck", (message) => { told.push({ at: Date.now(), ...message }); });
 await page.addInitScript(() => {
+  const listeners = [];
   // The app that holds the page, and a microphone that hears what the check plays into it.
-  window.chrome = { webview: { postMessage: (m) => window.tellCheck(m), addEventListener() {}, removeEventListener() {} } };
+  window.chrome = { webview: { postMessage: (m) => window.tellCheck(m), addEventListener: (_, heard) => { listeners.push(heard); }, removeEventListener() {} } };
+  window.toPage = (data) => listeners.forEach((heard) => heard({ data }));
   const audio = new AudioContext(), microphone = audio.createMediaStreamDestination();
   navigator.mediaDevices.getUserMedia = async () => {
     await audio.resume();
@@ -57,7 +59,9 @@ const answered = async (words, expected) => {
 };
 
 let failed = 0;
+const only = process.env.CHECKS_ONLY;
 const step = async (name, run) => {
+  if (only && !name.includes(only) && name !== "the page listens") return;
   try { console.log(`✓ ${name}: ${await run()}`); }
   catch (e) { failed++; console.log(`✗ ${name}: ${e.message}`); }
 };
@@ -66,6 +70,26 @@ await page.goto(front);
 await step("the page listens", async () => { await until("it listens", () => state().state === "listening"); return "ready"; });
 await step("a question is answered aloud", () => answered("What is the capital of France?", /Paris/));
 await step("the assistant uses its tool", () => answered("Whose computer is this? Please look it up.", /what_time/));
+await step("it thinks first when it is to, and the card has what it thought", async () => {
+  // As the settings page stores it, and as the app says where the mouse is.
+  const thinks = (on) => page.evaluate((think) => {
+    const key = "tks-desktop:choices";
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || "{}"), think }));
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  }, on);
+  await thinks(true);
+  await wait(500);
+  await say("Is an apple cheaper for forty cents or in a bag of four for one euro fifty?");
+  await page.evaluate(() => window.toPage({ kind: "point", over: "bubble" }));
+  await until("the thought is seen as it is written", () => page.locator(".thoughts__live").isVisible());
+  await until("the answer is spoken", () => talks(), 60000);
+  await until("the answer comes to its end", () => !talks(1500), 60000);
+  await page.locator(".thoughts__fold").click();
+  const [line, all] = [await page.locator(".thoughts__fold").innerText(), await page.locator(".thoughts__all").innerText()];
+  await page.evaluate(() => window.toPage({ kind: "point", over: "" }));
+  await thinks(false);
+  return `"${line}", ${all.length} characters`;
+});
 await step("talking over it silences it", async () => {
   await say("Tell me a long story about a lighthouse keeper.");
   await until("the story is told", () => talks());

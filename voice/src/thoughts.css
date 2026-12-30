@@ -1,0 +1,87 @@
+/* ---- what it thinks: the word beside the bubble, the last lines in the card while it goes on, and all of it when the person opens it ---- */
+.side .side__words--thinks {
+  color: var(--fg-2);
+  animation: thinks 2.4s ease-in-out infinite;
+}
+
+@keyframes thinks {
+  50% { opacity: 0.55; }
+}
+
+.thoughts { padding: 6px 14px var(--s-3); }
+.exchange__parts + .thoughts { padding-top: 0; }
+
+.thoughts__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.thoughts__head > svg { flex: none; color: var(--fg-3); }
+.thoughts__time { color: var(--fg-3); }
+
+/* Five lines, of which the last always shows. */
+.thoughts__live {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 90px;
+  margin: var(--s-1) 0 0 21px;
+  overflow: hidden;
+}
+
+.thoughts__live--more { mask-image: linear-gradient(to bottom, transparent 0, black 40px); }
+
+.thoughts__live > p,
+.thoughts__all > p {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.thoughts__fold {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 14px 2px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  text-align: left;
+}
+
+.exchange .thoughts__fold[aria-expanded] { background: none; }
+.thoughts__fold > svg { flex: none; }
+
+.thoughts__all {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 252px;
+  margin: var(--s-1) 14px var(--s-3) 35px;
+  overflow: hidden;
+  scroll-behavior: smooth;
+
+  --before: 0px;
+  --after: 0px;
+
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--before), black calc(100% - var(--after)), transparent 100%);
+}
+
+.thoughts__all > p { flex: none; }
+.thoughts__all--before { --before: 36px; }
+.thoughts__all--after { --after: 36px; }
+.thoughts__arrows { display: flex; margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .side .side__words--thinks { animation: none; }
+  .thoughts__all { scroll-behavior: auto; }
+}

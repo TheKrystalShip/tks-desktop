@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0
+
+- **It shows that it thinks.** After two seconds the word stands beside the bubble, also between two steps, where the step before stood until the next one.
+- **What it thinks can be read:** pointing at the bubble shows the last lines as they are written, and how long it has thought. Afterwards one line above the answer opens all of it, also after a stop, and *Copy* takes it. None of it is read aloud.
+- **Claude Code tells its thoughts too,** in Anthropic's summary. A service that keeps them to itself has the word and the seconds.
+- **The card below the bubble is not cut off.** Of what is waited for it has as many rows as fit, and the rest behind *All*. A captured picture is smaller beside them.
+
 ## 0.45.2
 
 - **It is called TKS Desktop,** in its menu, its settings, its shortcuts and its setup program. An installation is updated in place, with its settings and models as they are.

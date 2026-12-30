@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The app's voice page, talked to: the page in a browser with a harness, a front and the speech daemon of this machine, and a microphone that
-# hears what the check says. It asks aloud, talks over an answer, mutes and unmutes by voice, and starts the harness again under the page.
+# hears what the check says. It asks aloud, has it think first, talks over an answer, mutes and unmutes by voice, and starts the harness again under the page.
 #   run.sh        needs a model server (Llm__Endpoint, its key in TKS_SUITE_MODEL_KEY_FILE), the speech daemon (Speech__SocketPath) and the page built (voice/)
+# CHECKS_ONLY=<words of a step's name> tries that one alone.
 # What it does not try is Windows: the web view, the bubble and a real microphone.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$here/../.."; assistant="${ASSISTANT_REPO:-$repo/../tks-assistant}"

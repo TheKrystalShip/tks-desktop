@@ -30,11 +30,11 @@ function Row({ row, hot, onStop, onAgain, onOpen }) {
 
 /**
  * The two parts of the card below the bubble that tell of what is waited for.
- * @param {{ rows: ReturnType<typeof import("./waits.js").rowsOf>, hot: number, waits: ReturnType<typeof import("./waits.js").createWaits>, onAll: () => void }} props
+ * @param {{ rows: ReturnType<typeof import("./waits.js").rowsOf>, most?: number, hot: number, waits: ReturnType<typeof import("./waits.js").createWaits>, onAll: () => void }} props `most`: how many of what is waited for there is room for
  */
-export function Waits({ rows, hot, waits, onAll }) {
+export function Waits({ rows, most = MOST, hot, waits, onAll }) {
   const { ended, waiting } = rows;
-  const shown = waiting.slice(0, MOST);
+  const shown = waiting.slice(0, most);
   // The app tells which cross the mouse is on by its place among them.
   let cross = 0;
   const list = (/** @type {import("./waits.js").Wait[]} */ all) => all.map((row) => {

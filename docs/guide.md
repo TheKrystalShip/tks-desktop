@@ -16,7 +16,8 @@ It is seen as the speaking bubble, at the top of the first monitor in the middle
 
 - **The words beside the bubble** are the person's on its left, as they are spoken, gray while they may still change, and in the end as they were heard, and the assistant's on its right: the step it is at and the window it names for it, one segment for each part of its own
   to-do list, and then the sentence it is saying. They come and go by themselves. A side is seen through while the mouse is on it, every click goes through it, and no screenshot has it.
-- **Pointing at the bubble** shows the last exchange below it, with a button to copy the answer; while the assistant works, the parts of the job and the keys that stop it.
+- **Pointing at the bubble** shows the last exchange below it, with a button to copy the answer; while the assistant works, the parts of the job, what it thinks as it thinks it, and the keys that stop it.
+- **It says that it thinks** once that takes more than two seconds. Afterwards *Thought for 12 s* above the answer opens what it thought; two arrows move a long one. None of it is read aloud. Gemma thinks first where that is switched on in the settings, and a service as it does by itself. One that keeps its thoughts to itself, as Codex does, has the word and the time alone.
 - **The speaker at the bubble's foot**, there while it is pointed at, takes the assistant's voice away and brings it back, as *Quiet* and *Speak* do. What it answers is written beside the bubble meanwhile. It stays silent, over a restart too, and the crossed speaker stays with it.
 - **The stop at the other foot**, there while something is at work or being said, does what two presses of Escape do.
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*

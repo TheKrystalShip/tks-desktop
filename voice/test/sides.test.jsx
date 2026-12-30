@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { createExchange, END_MS, READ_MS, SAID_MS } from "../src/exchange.js";
+import { createExchange, END_MS, lasting, READ_MS, SAID_MS, THINK_MS } from "../src/exchange.js";
 import { Sides } from "../src/Sides.jsx";
 
 let told;
@@ -206,4 +206,73 @@ it("has a still of what was captured under the bubble until the next request, wh
 
   tell(() => { exchange.heard("Thanks.", false, "anew"); exchange.begins(); exchange.ends("You are welcome."); });
   expect(screen.queryByText("3 s, 1.8 MB")).toBeNull();
+});
+
+it("says that it thinks once that takes a while, beside what was heard, and until it does or says something", () => {
+  tell(() => { exchange.heard("Which train is best?", false, "anew"); exchange.begins(); });
+  pass(THINK_MS - 1);
+  expect(side("it")).toBe("");
+  pass(1);
+  expect([side("you"), side("it")]).toEqual(["Which train is best?", "Thinking"]);
+
+  tell(() => exchange.does({ label: "Open Trains", at: "" }, []));
+  expect(side("it")).toBe("Open Trains");
+  // The step is over: it stands until the next thought is a long one.
+  tell(() => exchange.does(null, []));
+  expect(side("it")).toBe("Open Trains");
+  pass(THINK_MS);
+  expect(side("it")).toBe("Thinking");
+  tell(() => { exchange.does(null, [], "The 11:05."); exchange.says("The 11:05."); });
+  pass(THINK_MS);
+  expect(side("it")).toBe("The 11:05.");
+});
+
+it("shows whoever points at it the thought as it is written, and how long it takes", () => {
+  tell(() => { exchange.heard("Which train is best?", false, "anew"); exchange.begins(); exchange.does(null, [], "", "Six trains"); });
+  toPage({ kind: "point", over: "bubble" });
+  expect(document.querySelector(".thoughts").textContent).toBe("ThinkingSix trains");
+  pass(3000);
+  tell(() => exchange.does(null, [], "", "Six trains on Saturday."));
+  expect(document.querySelector(".thoughts").textContent).toBe("Thinking · 3 sSix trains on Saturday.");
+  // The turn's thoughts are one text: the next one begins where this one ended.
+  tell(() => { exchange.does({ label: "Open Trains", at: "" }, CALENDAR, "", "Six trains on Saturday."); });
+  expect(document.querySelector(".thoughts")).toBeNull();
+  tell(() => { exchange.does(null, CALENDAR, "", "Six trains on Saturday."); exchange.does(null, CALENDAR, "", "Six trains on Saturday.One is direct."); });
+  expect(document.querySelector(".thoughts").textContent).toBe("ThinkingOne is direct.");
+  expect(screen.getByText("Calendar")).toBeTruthy();
+});
+
+it("keeps the thoughts behind one line above the answer, which opens and copies them, until the next request", () => {
+  tell(() => { exchange.heard("Which train is best?", false, "anew"); exchange.begins(); exchange.does(null, [], "", "Six trains."); });
+  pass(4000);
+  tell(() => { exchange.does({ label: "Open Trains", at: "" }, [], "", "Six trains."); exchange.does(null, [], "", "Six trains."); });
+  pass(5000);
+  tell(() => { exchange.does(null, [], "", "Six trains.One is direct."); exchange.does(null, [], "The 11:05.", "Six trains.One is direct."); exchange.ends("The 11:05."); });
+  toPage({ kind: "point", over: "bubble" });
+  expect(screen.queryByText("Six trains.")).toBeNull();
+  act(() => screen.getByRole("button", { name: "Thought for 9 s" }).click());
+  expect([...document.querySelectorAll(".thoughts__all p")].map((p) => p.textContent)).toEqual(["Six trains.", "One is direct."]);
+  expect(screen.queryByText("The 11:05.")).toBeNull();
+  act(() => screen.getByRole("button", { name: "Copy" }).click());
+  expect(told).toContainEqual({ kind: "copy", text: "Six trains.\n\nOne is direct." });
+  act(() => screen.getByRole("button", { name: "Thought for 9 s" }).click());
+  expect(screen.getByText("The 11:05.")).toBeTruthy();
+
+  act(() => screen.getByRole("button", { name: "Thought for 9 s" }).click());
+  tell(() => { exchange.begins(); exchange.ends("Yes."); });
+  expect(screen.getByText("Yes.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Thought for/ })).toBeNull();
+});
+
+it("keeps what it thought when it is stopped", () => {
+  tell(() => { exchange.heard("Which train is best?", false, "anew"); exchange.begins(); exchange.does(null, [], "", "I close this window."); });
+  pass(2000);
+  tell(() => exchange.stopped());
+  pass(10_000);
+  toPage({ kind: "point", over: "bubble" });
+  expect(screen.getByRole("button", { name: "Thought for 2 s" })).toBeTruthy();
+});
+
+it("writes how long something lasted in seconds, and from a minute on in minutes", () => {
+  expect([1, 59, 60, 80].map(lasting)).toEqual(["1 s", "59 s", "1 min", "1 min 20 s"]);
 });

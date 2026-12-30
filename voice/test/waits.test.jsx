@@ -102,6 +102,16 @@ it("lists what the app gets itself, whose cross ends the download, and leads to 
   expect(told).toContainEqual({ kind: "act", text: "waiting" });
 });
 
+it("has as many rows as the window has room for, and the rest behind the button that counts them", () => {
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function tall() { return 200 + 100 * this.querySelectorAll(".wait").length; });
+  vi.stubGlobal("innerHeight", 420);
+  stand(zip(), film, bread);
+  point("bubble");
+  expect(rows()).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+  height.mockRestore();
+});
+
 it("tells what went another way, and lets a wait that ran out begin again", () => {
   expect(rowOf(zip({ progress: far({ state: "still" }) }))).toMatchObject({ state: "odd", how: "Edge · 1.2 GB so far · Stands still" });
   expect(rowOf(zip({ endedAt: NOW.toISOString(), endedBecause: "woke", progress: far({ state: "lost", detail: "Cancelled, or it failed" }) }))).toMatchObject({ state: "odd", act: null });

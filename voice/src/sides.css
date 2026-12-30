@@ -145,6 +145,9 @@ body {
   border-radius: var(--r-sm);
 }
 
+/* With something waited for below it. */
+.exchange__still--small { height: 96px; }
+
 .exchange__still img {
   display: block;
   width: 100%;

@@ -165,8 +165,8 @@ export function Voice({ client, app }) {
             messages = applyMessage(messages, message);
             at = windowOf(message) ?? at;
             const answer = messages.findLast((m) => m.role === "assistant");
-            exchange.does(stepOf(answer, at), answer?.todos || NO_PARTS);
             const wrote = answer?.content || "";
+            exchange.does(stepOf(answer, at), answer?.todos || NO_PARTS, wrote, answer?.thinking);
             if (wrote !== written.current && hushed()) exchange.writes(wrote);
             written.current = wrote;
           }
