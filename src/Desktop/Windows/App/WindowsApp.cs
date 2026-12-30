@@ -13,7 +13,7 @@ internal static class WindowsApp
 
     // It shows how far it is and has nothing to press. By the last argument it starts the app when it is done (deploy/windows/setup.iss).
     private static void Install(string setup) =>
-        Process.Start(new ProcessStartInfo(setup, "/SILENT /SUPPRESSMSGBOXES /NORESTART /STARTAPP=1") { WorkingDirectory = Path.GetDirectoryName(setup) })?.Dispose();
+        Process.Start(new ProcessStartInfo(setup, "/SILENT /SUPPRESSMSGBOXES /NOCANCEL /NORESTART /STARTAPP=1") { WorkingDirectory = Path.GetDirectoryName(setup) })?.Dispose();
 
     // By this name the installer knows that the app runs.
     private static Mutex? Alone()

@@ -100,11 +100,17 @@ public sealed class Updates(HttpClient http, string folder, Version here, Func<R
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Nothing was left whole. What there is of a setup program is gone on from.
+            // None is whole. What there is of its setup program is gone on from.
             return null;
         }
 
-        Try(() => Directory.Delete(folder, recursive: true));
+        Try(() =>
+        {
+            // The setup program that starts this version may still be ending. It goes first, so that what tells of it is there until it is gone.
+            foreach (var setup in Directory.GetFiles(folder, "*.exe"))
+                System.IO.File.Delete(setup);
+            Directory.Delete(folder, recursive: true);
+        });
         return null;
     }
 
