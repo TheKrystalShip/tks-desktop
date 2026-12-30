@@ -1,7 +1,9 @@
 import React from "react";
-import { Button, Icon, Kbd, SegmentBar, Spinner, TaskList, useResolvedTheme, useStore } from "@thekrystalship/krystal";
+import { Button, Icon, Kbd, SegmentBar, Spinner, TaskList, createStore, useResolvedTheme, useStore } from "@thekrystalship/krystal";
 import { renderMarkdown } from "@thekrystalship/krystal-chat";
 import { wordsOf } from "./exchange.js";
+import { rowsOf } from "./waits.js";
+import { Waits } from "./Waits.jsx";
 import "./sides.css";
 
 // How long the card stays once the mouse is on neither the bubble nor the card, in milliseconds: the way between them.
@@ -20,15 +22,20 @@ const box = (/** @type {Element | null} */ el) => {
  * The words beside the bubble: the person's on its left, the assistant's on its right, and the last exchange in a card below it
  * while the person points at it. The bubble is the app's own window (`src/Desktop/Bubble`), over the middle of this page.
  * No mouse reaches this page: the app tells where the person's is, and is told what stands where.
- * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean, hidden?: boolean, saying?: boolean, quiet?: boolean, onQuiet?: () => void }} props
+ * @param {{ exchange: ReturnType<typeof import("./exchange.js").createExchange>, app: ReturnType<typeof import("./appLink.js").appLink>, muted: boolean, waits?: ReturnType<typeof import("./waits.js").createWaits>, hidden?: boolean, saying?: boolean, quiet?: boolean, onQuiet?: () => void }} props
  */
-export function Sides({ exchange, app, muted, hidden = false, saying = false, quiet = false, onQuiet }) {
+const NOTHING = createStore({ monitors: [], gets: [], unseen: [], stopped: [] });
+
+export function Sides({ exchange, app, waits, muted, hidden = false, saying = false, quiet = false, onQuiet }) {
   const now = useStore(exchange, (s) => s);
   // Without the words the bubble stands alone, whatever goes on.
   const shown = !hidden;
   const theme = useResolvedTheme();
   const [over, setOver] = React.useState("");
   const [open, setOpen] = React.useState(false);
+  const [hot, setHot] = React.useState(-1);
+  const standing = useStore(/** @type {any} */ (waits || NOTHING), (s) => s);
+  const waiting = React.useMemo(() => rowsOf(standing), [standing]);
   const [copied, setCopied] = React.useState(false);
   const left = React.useRef(/** @type {HTMLDivElement | null} */ (null));
   const right = React.useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -38,7 +45,7 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
   const accent = React.useRef(/** @type {HTMLSpanElement | null} */ (null));
 
   React.useEffect(() => app.listen((message) => {
-    if (message.kind === "point") setOver(message.over);
+    if (message.kind === "point") { setOver(message.over); setHot(message.row ?? -1); }
     // The app takes the press, as no click reaches a window that lets the mouse through.
     if (message.kind === "press") document.elementFromPoint(message.x, message.y)?.closest("button")?.click();
   }), [app]);
@@ -46,9 +53,9 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
   const pointed = ["bubble", "card", "voice", "stop"].includes(over);
   React.useEffect(() => {
     if (pointed) { setOpen(true); return undefined; }
-    const timer = setTimeout(() => { setOpen(false); setCopied(false); }, CLOSING_MS);
+    const timer = setTimeout(() => { setOpen(false); setCopied(false); waits?.seen(); }, CLOSING_MS);
     return () => clearTimeout(timer);
-  }, [pointed]);
+  }, [pointed, waits]);
 
   // The bubble takes the palette's accent, in whatever form the palette writes it.
   React.useEffect(() => {
@@ -59,7 +66,11 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
   const you = muted || !shown ? "" : now.you;
   const { cannot } = now;
   const busy = shown && open && !cannot ? now.busy : null;
-  const showsCard = !cannot && !busy && shown && open && !!now.asked && (now.working || !!now.answer);
+  const last = !!now.asked && (now.working || !!now.answer);
+  // What ended while the person was away stands in place of the last exchange, which told of it.
+  const [ended, waited] = [waiting.ended.length > 0, waiting.waiting.length > 0];
+  const showsLast = last && !ended;
+  const showsCard = !cannot && !busy && shown && open && (showsLast || ended || waited);
   const end = shown && !cannot ? now.end : null;
   const says = shown && !cannot && !end && now.say;
   const step = shown && !end && !says && now.working ? now.step : null;
@@ -69,12 +80,14 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
   const showsStop = open && (now.working || saying);
 
   React.useLayoutEffect(() => {
-    const tell = () => app.tell({ kind: "shown", sides: [...box(left.current), ...box(right.current)], card: box(card.current)[0] || null, voice: box(voice.current)[0] || null, stop: box(stop.current)[0] || null });
+    const tell = () => app.tell({ kind: "shown", sides: [...box(left.current), ...box(right.current)], card: box(card.current)[0] || null, voice: box(voice.current)[0] || null, stop: box(stop.current)[0] || null,
+      crosses: [...(card.current?.querySelectorAll("[data-cross]") || [])].flatMap(box) });
     tell();
     const watch = new ResizeObserver(tell);
     [left, right, card].forEach((r) => r.current && watch.observe(r.current));
     return () => watch.disconnect();
-  }, [app, you, end, says, step, parts, showsCard, cannot, busy, now.answer, now.records, now.captured, theme, showsVoice, showsStop]);
+  }, [app, you, end, says, step, parts, showsCard, cannot, busy, now.answer, now.records, now.captured, theme, showsVoice, showsStop, waiting]);
+  React.useEffect(() => { app.tell({ kind: "waits", count: waiting.count }); }, [app, waiting.count]);
 
   const acts = (/** @type {{ id: string, label: string }[]} */ list) => (
     <footer className="exchange__foot exchange__acts">
@@ -99,6 +112,7 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
           <div className="side__line">
             {end?.kind === "failed" && <span className="side__mark side__mark--failed"><Icon name="circle-alert" size={14} /></span>}
             {end?.kind === "stopped" && <span className="side__mark"><Icon name="square" size={14} /></span>}
+            {says && now.over && <span className="side__mark side__mark--over"><Icon name="check" size={14} strokeWidth={2.5} /></span>}
             {step && !now.records && <span className="side__mark side__mark--working"><Spinner size={14} /></span>}
             {step && now.records && <span className="side__records" />}
             <p className="side__words">{end ? end.words : says || (now.records ? "Recording" : step?.label)}{step?.at && !now.records && <span className="side__at"> · {step.at}</span>}</p>
@@ -108,6 +122,8 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
           )}
         </div>
       )}
+      {ended ? <span className="waiting waiting--over"><Icon name="check" size={13} strokeWidth={3} /></span>
+        : waiting.count > 0 && <span className="waiting">{waiting.count}</span>}
       {showsVoice && (
         <Button ref={voice} variant="bare" className={"foot foot--voice" + (quiet ? " foot--off" : "")} aria-label={quiet ? "Speak" : "Quiet"} aria-pressed={quiet} onClick={onQuiet}>
           <span className="foot__mark"><Icon name={quiet ? "volume-x" : "volume-2"} size={14} /></span>
@@ -134,8 +150,8 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
       )}
       {showsCard && (
         <section ref={card} className="exchange" aria-label="The last exchange">
-          <p className="exchange__asked">{now.asked}</p>
-          {now.working ? (
+          {showsLast && <p className="exchange__asked">{now.asked}</p>}
+          {!showsLast ? null : now.working ? (
             <>
               <TaskList size="sm" className="exchange__parts" items={parts.length
                 ? parts.map((p, i) => ({ key: i, label: p.content, status: TASK[p.status] || "pending" }))
@@ -160,6 +176,7 @@ export function Sides({ exchange, app, muted, hidden = false, saying = false, qu
               </footer>
             </>
           )}
+          {waits && <Waits rows={waiting} hot={hot} waits={waits} onAll={() => app.tell({ kind: "act", text: "waiting" })} />}
         </section>
       )}
     </main>

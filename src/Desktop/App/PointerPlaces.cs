@@ -25,8 +25,18 @@ public enum PointerOver
 /// <summary>Where the bubble and the words around it are on the desktop, in its pixels.</summary>
 /// <param name="Voice">The speaker, with some room around it: the bubble lies behind both, and a press beside them is one on the microphone.</param>
 /// <param name="Stop">The stop, the same.</param>
-public sealed record PointerPlaces(BubbleSpot? Bubble, IReadOnlyList<Area> Sides, Area Card, Area Voice = default, Area Stop = default)
+/// <param name="Crosses">Those of the card that end a wait, in their order.</param>
+public sealed record PointerPlaces(BubbleSpot? Bubble, IReadOnlyList<Area> Sides, Area Card, Area Voice = default, Area Stop = default, IReadOnlyList<Area>? Crosses = null)
 {
+    /// <summary>Which cross of the card is at a place; none is -1.</summary>
+    public int CrossAt(int x, int y)
+    {
+        for (var i = 0; i < (Crosses?.Count ?? 0); i++)
+            if (Crosses![i].Contains(x, y))
+                return i;
+        return -1;
+    }
+
     public PointerOver At(int x, int y) =>
         Voice.Contains(x, y) ? PointerOver.Voice
         : Stop.Contains(x, y) ? PointerOver.Stop

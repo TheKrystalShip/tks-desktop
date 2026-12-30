@@ -34,6 +34,7 @@ internal static class WindowsDesktop
             Video = new Videos(),
             Outline = new OutlineWindows(),
             Bin = new Bin(names),
+            GoingOn = Waits.Of(windows),
             Holds = [windows, clipboard, names],
         };
     }

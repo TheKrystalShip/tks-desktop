@@ -55,7 +55,7 @@ beforeEach(() => {
       { kind: "audiooutput", deviceId: "h", label: "Headphones" }],
   } }));
 });
-afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000, think: false, quiet: false, said: {} }); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ microphone: "", speaker: "", words: true, pause: 2000, think: false, quiet: false, said: {}, aloud: true }); vi.unstubAllGlobals(); });
 
 it("offers each microphone once, with the one of Windows first, and keeps what is chosen", async () => {
   await shown();
@@ -136,7 +136,7 @@ it("follows what the other page of the app has chosen", async () => {
   followChoices();
   window.localStorage.setItem("tks-desktop:choices", JSON.stringify({ words: false }));
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "tks-desktop:choices" })); });
-  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000, quiet: false, said: {}, think: false });
+  expect(choices.getState()).toEqual({ microphone: "", speaker: "", words: false, pause: 2000, quiet: false, said: {}, aloud: true, think: false });
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "krystal:theme", newValue: "nord" })); });
   expect(document.documentElement.dataset.theme).toBe("nord");
 });

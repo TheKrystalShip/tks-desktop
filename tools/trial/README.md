@@ -38,6 +38,7 @@ A file of `tasks/<system>`, named for the task:
 | `check.answer` | what the answer `has` to say or may not (`hasNot`), and what that `means` |
 | `remembers` | the lines the person's memory holds as the task begins; it holds no other |
 | `learns` | what is to stand in a line that was saved after the answer (`has`), and what that `means` |
+| `wakes` | the seconds within which something it was asked to wait for begins a turn by itself; the machine and the answer are judged after that turn. `check.waits` is how many things it waits for before, and `check.meanwhile` what may not be so yet |
 | `solve` | the scripts (`run`) that do the task and the `answer` that goes with it, for `--prove` |
 
 - **The scripts run in the signed-in session**, PowerShell on Windows and bash on Linux, with the functions of `prelude`. `reset` runs before every

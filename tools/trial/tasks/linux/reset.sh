@@ -9,4 +9,5 @@ rm -rf ~/.local/share/Mousepad ~/shopping* "${docs:?}"/* # the editor offers the
 printf 'Rent 640\nFood 310\n' > "$docs/budget-2026.txt"
 printf 'Dear Ana,\nThe keys are under the mat.\n' > "$docs/letter to Ana.txt"
 echo 'Valid until March 2031.' > "$docs/boiler warranty.txt"
+mkdir -p ~/Downloads && find ~/Downloads -mindepth 1 -delete
 tell reset

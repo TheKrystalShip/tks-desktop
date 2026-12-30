@@ -1,9 +1,10 @@
 """The trial's own web site: pages that stay as they are, and a list of what was done on them. The pages stand in site/.
 
 GET /<page>    a page of site/, for what stands under it too: /music/liked is music.html
+GET /slow/<seconds>/<name>   a file of 30 MB that takes so long to come, as a download
 POST /told     writes down a line, as the pages do when something is chosen or sent; "reset" empties the list
 GET /told      the lines"""
-import http.server, pathlib, threading
+import http.server, pathlib, threading, time, urllib.parse
 
 PAGES = pathlib.Path(__file__).parent / 'site'
 
@@ -32,10 +33,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == '/told':
             with self.server.gate:
                 return self.answer(200, '\n'.join(self.server.told).encode(), 'text/plain')
+        if self.path.startswith('/slow/'):
+            return self.slow(*self.path.split('/')[2:4])
         page = PAGES / (self.path.strip('/').split('/')[0] + '.html')
         if page.parent != PAGES or not page.is_file():
             return self.answer(404, b'There is no such page.', 'text/plain')
         self.answer(200, page.read_bytes(), 'text/html')
+
+    def slow(self, seconds, name):
+        parts, part = int(seconds) * 5, b'x' * (30_000_000 // (int(seconds) * 5))
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Disposition', f'attachment; filename="{urllib.parse.unquote(name)}"')
+        self.send_header('Content-Length', str(parts * len(part)))
+        self.end_headers()
+        try:
+            for _ in range(parts):
+                self.wfile.write(part)
+                time.sleep(0.2)
+        except OSError:
+            pass  # the browser was closed
 
     def do_POST(self):
         line = self.rfile.read(int(self.headers.get('Content-Length', 0))).decode()

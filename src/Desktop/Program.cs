@@ -1,6 +1,7 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
+using TheKrystalShip.Agent.Contracts;
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop;
 using TheKrystalShip.Desktop.App;
@@ -13,6 +14,7 @@ using TheKrystalShip.Desktop.Pages;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
 using TheKrystalShip.Desktop.Tools;
+using TheKrystalShip.Desktop.Waiting;
 using TheKrystalShip.Desktop.Windows.App;
 
 if (args is [StackPlan.RemoveRole])
@@ -72,7 +74,8 @@ if (offLimits.Tools.FirstOrDefault(name => host.Tools.All(t => t.ProtocolTool.Na
     return 1;
 }
 
-var services = new ToolServices(host, hands);
+var underWay = new UnderWay(platform.GoingOn, clock);
+var services = new ToolServices(host, hands, underWay);
 var options = new McpServerOptions
 {
     ServerInfo = new Implementation { Name = "tks-desktop", Version = typeof(DesktopSettings).Assembly.GetName().Version!.ToString(3) },
@@ -84,12 +87,20 @@ var options = new McpServerOptions
         && (platform.Tiles is not null || t.ProtocolTool.Name != MoveWindowTool.Name)
         && (platform.Media is not null || t.ProtocolTool.Name != MediaTool.Name)
         && (captures is not null || t.ProtocolTool.Name != CaptureTool.Name)
-        && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name))],
+        && (clipboard is not null || t.ProtocolTool.Name != PasteTool.Name)
+        && (platform.GoingOn.Count > 0 || t.ProtocolTool.Name != UnderWayTool.Name))],
 };
 // What took this many actions once is worth a line of the person's memory: the way there is shorter the next time.
 const int learnsAfter = 3;
-options.DeclareAgent(new AgentSettings { Beside = offLimits.Tools.Contains(WhatIsOpenTool.Name) ? null : WhatIsOpenTool.Name, LearnsAfter = learnsAfter });
+options.DeclareAgent(new AgentSettings
+{
+    Beside = offLimits.Tools.Contains(WhatIsOpenTool.Name) ? null : WhatIsOpenTool.Name, LearnsAfter = learnsAfter,
+    // Nothing on this computer asks the person whether it may, a wait they asked for least of all.
+    Permissions = [new PermissionRule { Permission = "monitor", Pattern = "*", Action = PermissionActions.Allow }],
+});
 options.OnTurnEnded(ended => work.Ended(ended.TurnId));
 await using var server = McpServer.Create(new StdioServerTransport("tks-desktop"), options, serviceProvider: services);
+// The system says that a download or a game may be finished: what waits for it looks at once.
+underWay.Stirred += () => _ = server.LookAgainAsync();
 await server.RunAsync();
 return 0;

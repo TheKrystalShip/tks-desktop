@@ -6,7 +6,8 @@ public sealed class StoppedException(string message) : OperationCanceledExceptio
 /// <summary>
 /// The gate every input to the computer passes, and what the person closes with two presses of Escape. Closing it cuts what
 /// is being done at once and refuses everything asked before that moment. It is never opened again by a call: only what
-/// the person asks afterwards passes, and nothing passes that no person asked for.
+/// the person asks afterwards passes, and nothing passes that no person asked for. What they asked to be done once something is over
+/// passes then, unless they pulled the stop since and have asked for nothing new.
 /// </summary>
 /// <remarks>
 /// It asks nothing of the model or the harness. A pass is checked and the input sent under one lock, so once
@@ -18,7 +19,12 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
     public const string StoppedText = "The person stopped you with the emergency stop. Nothing more is done. Do not go on: wait for what they ask next.";
 
     private readonly Lock _hands = new();
+    /// <summary>What the model reads when what it waited for has come, and the person has stopped it meanwhile.</summary>
+    public const string StoppedSince = "The person pressed the emergency stop after they asked for this, so it was not done. Tell them what is over, and that you did not do the rest because they had stopped you.";
+
     private long _pulledAt = clock.GetUtcNow().UtcTicks;
+    // When the person pulled it last, and when they last asked for something: a wait they set before this program began still stands.
+    private long _stoppedAt, _askedAt;
     private volatile bool _heard;
     private CancellationTokenSource _running = new();
 
@@ -35,21 +41,24 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
         {
             _heard = value;
             if (!value)
-                Cut();
+                Cut(byPerson: false);
         }
     }
 
     /// <summary>Stops everything asked until now, and lets go of every key and button held.</summary>
     public void Pull()
     {
-        Cut();
+        Cut(byPerson: true);
         Pulled?.Invoke();
     }
 
-    private void Cut()
+    private void Cut(bool byPerson)
     {
         // The mark is set before the lock is waited for, so an input that has yet to be sent already finds it.
-        Interlocked.Exchange(ref _pulledAt, clock.GetUtcNow().UtcTicks);
+        var now = clock.GetUtcNow().UtcTicks;
+        Interlocked.Exchange(ref _pulledAt, now);
+        if (byPerson)
+            Interlocked.Exchange(ref _stoppedAt, now);
         CancellationTokenSource running;
         lock (_hands)
         {
@@ -63,19 +72,27 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
 
     /// <summary>
     /// The pass of a call whose turn began at <paramref name="began"/>, which holds until the next pull. A turn begun before
-    /// the last pull, or before this program started, gets none; nor does one no person started.
+    /// the last pull, or before this program started, gets none; nor does one no person started, but for one that does what they asked for at
+    /// <paramref name="asked"/> to be done now.
     /// </summary>
     /// <exception cref="StoppedException">The call may not act.</exception>
-    public Pass Enter(DateTimeOffset? began, bool attended)
+    public Pass Enter(DateTimeOffset? began, bool attended, DateTimeOffset? asked = null)
     {
         lock (_hands)
         {
-            if (!attended)
+            if (!attended && asked is { } then)
+            {
+                if (Interlocked.Read(ref _stoppedAt) is > 0 and var stopped && Math.Max(then.UtcTicks, _askedAt) <= stopped)
+                    throw new StoppedException(StoppedSince);
+            }
+            else if (!attended)
                 throw new StoppedException("This computer is only used when a person asks for it, and nobody started this. Nothing was done.");
             if (began is not { } at)
                 throw new StoppedException("The request does not say when it was asked, so it cannot be told from one that was stopped. Nothing was done.");
             var pass = new Pass(this, at.UtcTicks, _running.Token);
             Check(pass);
+            if (attended)
+                _askedAt = Math.Max(_askedAt, pass.Began);
             return pass;
         }
     }

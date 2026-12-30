@@ -107,6 +107,9 @@ internal interface IPerson
 
     /// <summary>Shows a file in its folder.</summary>
     void Show(string file);
+
+    /// <summary>How long nobody has used the mouse or the keyboard.</summary>
+    TimeSpan Still();
 }
 
 /// <summary>What the computer has for a model.</summary>
@@ -160,10 +163,10 @@ internal sealed record AppParts : IDisposable
     public required IBubbleSurface Bubble { get; init; }
 
     /// <summary>
-    /// Hears the person's own mouse at the bubble and the words, never the agent's, and takes their press there before a window under them has it: told what the mouse is on each
-    /// time that changes, and of a press, whether it was the right button's, and where.
+    /// Hears the person's own mouse at the bubble and the words, never the agent's, and takes their press there before a window under them has it: told what the mouse is on, and on which
+    /// cross of the card, each time that changes, and of a press, whether it was the right button's, and where.
     /// </summary>
-    public required Func<Func<PointerPlaces>, Action<PointerOver>, Action<PointerOver, bool, int, int>, IDisposable> WatchMouse { get; init; }
+    public required Func<Func<PointerPlaces>, Action<PointerOver, int>, Action<PointerOver, bool, int, int>, IDisposable> WatchMouse { get; init; }
 
     /// <summary>Hears the person's double Escape.</summary>
     public required Func<EmergencyStop, IDisposable> WatchKeys { get; init; }

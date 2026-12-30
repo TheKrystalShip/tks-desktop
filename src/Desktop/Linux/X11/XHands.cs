@@ -84,5 +84,11 @@ internal sealed unsafe class XHands : IHands, IDisposable
         _held.Clear();
     });
 
+    public TimeSpan Still()
+    {
+        lock (_hands)
+            return XIdle.Of(_act);
+    }
+
     public void Dispose() => Act(_keyboard.Restore);
 }

@@ -17,12 +17,12 @@ internal sealed unsafe class XMouse : IDisposable
     private const int Side = 48;
 
     private readonly Func<PointerPlaces> _places;
-    private readonly Action<PointerOver> _pointed;
+    private readonly Action<PointerOver, int> _pointed;
     private readonly Action<PointerOver, bool, int, int> _pressed;
     private readonly Thread _thread;
     private volatile bool _ended;
 
-    public XMouse(Func<PointerPlaces> places, Action<PointerOver> pointed, Action<PointerOver, bool, int, int> pressed)
+    public XMouse(Func<PointerPlaces> places, Action<PointerOver, int> pointed, Action<PointerOver, bool, int, int> pressed)
     {
         (_places, _pointed, _pressed) = (places, pointed, pressed);
         _thread = new Thread(Listen) { IsBackground = true, Priority = ThreadPriority.Highest, Name = "bubble mouse" };
@@ -57,7 +57,7 @@ internal sealed unsafe class XMouse : IDisposable
 
     private void Follow(nint display, nint root, nint catcher)
     {
-        var (over, takes) = (PointerOver.Nothing, false);
+        var (over, cross, takes) = (PointerOver.Nothing, -1, false);
         PointerOver? down = null;
         var sends = new Dictionary<int, bool>();
         var waited = new X.Waited { File = X.XConnectionNumber(display), Wanted = 1 };
@@ -104,9 +104,14 @@ internal sealed unsafe class XMouse : IDisposable
             nint window;
             uint buttons;
             X.XQueryPointer(display, root, &window, &window, &x, &y, &ignored, &ignored, &buttons);
-            var now = byPerson ? _places().At(x, y) : PointerOver.Nothing;
-            if (byPerson && now != over)
-                _pointed(over = now);
+            var places = _places();
+            var now = byPerson ? places.At(x, y) : PointerOver.Nothing;
+            if (byPerson && (now, places.CrossAt(x, y)) is var on && on != (over, cross))
+            {
+                (over, cross) = on;
+                _pointed(over, cross);
+            }
+
             if (down is not null)
                 return;
             if (now is PointerOver.Nothing or PointerOver.Side)

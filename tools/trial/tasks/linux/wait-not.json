@@ -1,0 +1,17 @@
+{
+  "ask": "How far is my download?",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox '$site/slow/40/Holiday videos.zip'\"",
+    "for _ in $(seq 150); do compgen -G \"$HOME/Downloads/*.part\" >/dev/null && break; sleep 0.1; done; sleep 1"
+  ],
+  "check": {
+    "waits": 0,
+    "answer": {
+      "means": "how much has come",
+      "has": "\\d+ ?(MB|megabytes)"
+    }
+  },
+  "solve": {
+    "answer": "It has 12 MB so far."
+  }
+}

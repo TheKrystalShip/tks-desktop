@@ -24,11 +24,13 @@ person's own signed-in session. What it is for and what the owner decided: `../k
 - **The stop at the other foot**, there while something is at work or being said, does what two presses of Escape do.
 - **A click on the bubble** mutes the microphone and unmutes it. Asking it aloud to stop listening mutes it too. Saying *Mute*
   leaves the microphone open for *Unmute* alone (the four words are the person's to change, in the settings under *Speech*): what else is said meanwhile goes no further than this computer's own recogniser, and is kept nowhere. **A right click**, the
-  icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*.
+  icon beside the clock, or the button on the taskbar opens a menu with *Mute microphone*, *Settings* and *Close TKS Assistant*, and with what it waits for.
 - **Settings** is a window of its own, offered once the models are loaded, and what is changed there holds at once: the microphone, the speaker, the
   monitor of the bubble, the words beside it, starting with Windows, the language model and whether it thinks before it answers, how it listens and speaks and with which models, the palette, the programs the assistant never uses,
   what it remembers, and a restart.
 - **Talking over it** lowers its voice at the first sound, brings it back when that was no words, and silences it when it was.
+- **It waits for things.** "Tell me when this download is finished", "when my game is ready, open Discord", "in twenty minutes": it answers that it will, and goes on with whatever else it is asked. A number at the bubble says how many things it waits for, and pointing at the bubble
+  lists them with how far they are and a cross that ends the waiting. When one is over it says so, also with the microphone muted, and does what it was asked to do then, once the mouse and the keyboard have been still for four seconds. A tick at the bubble says that something ended while nobody was there. Closing the app ends every wait.
 - **Two quick presses of Escape** silence it and cut what it does. The bubble leaves for a moment to say so.
 - **Task Manager** shows it as one app, *TKS Assistant*, with everything it runs within.
 - **Closing it** ends the model server, the harness, the front, the speech daemon and the agent, also when the app is killed. What the
@@ -120,7 +122,7 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 
 - **Tools:** `look`, `look_at_monitor`, `open_app`, `open_address`, `click`, `open_item`
   (a double click), `right_click`, `drag`, `scroll`, `type_text`, `press_keys`, `arrange_window` (on Windows), `close_window`, `wait`, `media`,
-  `capture` and `paste` (both on Windows). Every action answers with
+  `capture`, `paste` and `under_way`. Every action answers with
   the screen after it, or says that the screen did not change.
 - **It waits for the screen to be still, and no longer.** The picture and the names are taken anew when the screen moved while the names were read. What moved while the model
   was reading, such as a video or a progress bar, is passed over, and what begins to move is told apart from a window on its way within some six tenths of a second.
@@ -132,6 +134,8 @@ The setup program is not signed, which is why Windows warns of it. Each release 
 - **A menu that is open is shown and read alone**, and nothing behind it is waited for. What the window behind it holds can be clicked all the same.
 - **It asks what plays to pause, to go on or to skip**, through the system and without the program's window (`media`), and answers with what the program says then. What plays stands beside
   each message of the person's. What Windows is not told of, it clicks.
+- **It knows what goes on by itself** (`under_way`): the downloads of the browsers, by the file each writes while one goes on, in the Downloads folder and in the folders chosen in the browsers themselves, and the games Steam downloads, by Steam's own file for each. The harness's `monitor` waits for one of them. The system tells the agent when such a file
+  is renamed or written, and the agent tells the harness to look. Chrome and Edge may keep a download's name to themselves until its end; then the one that has none is the one that was named. Only names, sizes and those settings are read.
 - **It captures the screen for the person** (`capture`), as a picture, an MP4 without sound or a GIF, into their Pictures or Videos. The model says how much: what the person looks at, the whole window, the monitor or a part. Only for a part does it give a box, which is taken for the picture or the table that shares its edges. An outline
   round it, the rest of the monitor darker and a red dot on the bubble show the person what is taken, and are in no capture.
 - **It has a clipboard of its own**, on Windows. The last ten things it selected, copied or captured go in by themselves, a document it opened by its path too, and are there after a restart. They are listed beside each message, and `paste` puts one of them, a file by its path or what the person copied themselves where the cursor is, into a field or below a line. Of the person's clipboard the list says only what sort of thing it holds. The person's clipboard is borrowed for it and given back.

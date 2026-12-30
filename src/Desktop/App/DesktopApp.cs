@@ -121,7 +121,7 @@ internal sealed partial class DesktopApp : IDisposable
         _mouse = parts.WatchMouse(
             // A menu may lie over the words, and has the press then.
             () => _choosing ? Nowhere : _places with { Bubble = _bubble.Spot },
-            over => _window.Do(() => Say(ToPage.Point(over))),
+            (over, cross) => _window.Do(() => Say(ToPage.Point(over, cross))),
             (on, right, x, y) => _window.Do(() => Pressed(on, right, x, y)));
         _window.Menu = Menu;
         _downloads = new Downloads(new Fetch(Remote), DownloadsChanged);
@@ -219,7 +219,8 @@ internal sealed partial class DesktopApp : IDisposable
     // Where the words are on the desktop, for the mouse.
     private void Place() => _places = new PointerPlaces(
         null, [.. (_shown?.Sides ?? []).Select(s => PointerPlaces.OnDesktop(s, _page.Area, _page.Scale))], PointerPlaces.OnDesktop(_shown?.Card, _page.Area, _page.Scale),
-        PointerPlaces.OnDesktop(_shown?.Voice, _page.Area, _page.Scale), PointerPlaces.OnDesktop(_shown?.Stop, _page.Area, _page.Scale));
+        PointerPlaces.OnDesktop(_shown?.Voice, _page.Area, _page.Scale), PointerPlaces.OnDesktop(_shown?.Stop, _page.Area, _page.Scale),
+        [.. (_shown?.Crosses ?? []).Select(c => PointerPlaces.OnDesktop(c, _page.Area, _page.Scale))]);
 
     private void Pressed(PointerOver on, bool right, int x, int y)
     {
@@ -357,7 +358,13 @@ internal sealed partial class DesktopApp : IDisposable
                 _ = SayWhyAsync();
                 break;
             case "act":
-                _window.Do(() => Act(told.Text));
+                _window.Do(() => Act(told.Text, told.Place));
+                break;
+            case "waits":
+                _waits = told.Count;
+                break;
+            case "over":
+                Say(ToPage.Away(_parts.Person.Still() > Gone));
                 break;
             case "state":
                 var first = _standing is null;
@@ -397,6 +404,12 @@ internal sealed partial class DesktopApp : IDisposable
         Pose();
     }
 
+    // How many things are waited for, as the page tells.
+    private int _waits;
+
+    /// <summary>Somebody who has touched nothing for so long is taken to be away from the computer.</summary>
+    private static readonly TimeSpan Gone = TimeSpan.FromMinutes(1);
+
     private void Hush()
     {
         Log("The person pulled the emergency stop");
@@ -414,20 +427,20 @@ internal sealed partial class DesktopApp : IDisposable
         _choosing = true;
         // The words are over every other window, the menu too.
         Say(ToPage.Point(PointerOver.Nothing));
-        var chosen = _window.Choose((_muted ? "Unmute microphone" : "Mute microphone", true), ("Settings", _up || _first), ("", true), ("Close " + Title, true));
-        _choosing = false;
-        switch (chosen)
+        var items = new List<(string Text, bool Usable, Action? Does)>
         {
-            case 0:
-                Mute(!_muted);
-                break;
-            case 1:
-                OpenSettings();
-                break;
-            case 3:
-                _window.Quit();
-                break;
-        }
+            (_muted ? "Unmute microphone" : "Mute microphone", true, () => Mute(!_muted)),
+            ("Settings", _up || _first, () => OpenSettings()),
+            ("", true, null),
+            // A conversation ends with the app, and what it waits for with it.
+            ("Close " + Title + (_waits == 0 ? "" : $" (ends {_waits} {(_waits == 1 ? "wait" : "waits")})"), true, _window.Quit),
+        };
+        if (_waits > 0)
+            items.InsertRange(0, [($"Waiting for {_waits}", _up, () => OpenSettings("waiting")), ("", true, null)]);
+        var chosen = _window.Choose([.. items.Select(i => (i.Text, i.Usable))]);
+        _choosing = false;
+        if (chosen >= 0)
+            items[chosen].Does?.Invoke();
     }
 
     // ---- the settings -------------------------------------------------------------------------
@@ -501,6 +514,9 @@ internal sealed partial class DesktopApp : IDisposable
             case "removeProgram":
                 Choices().Without(asked.Program ?? "").Write(ChoicesFile);
                 break;
+            case "showFile" or "playGame" when asked.Value is { } place:
+                OpenWaited(place);
+                return;
             case "openLogs":
                 _parts.Person.Open(Logs);
                 return;

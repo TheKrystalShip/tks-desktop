@@ -11,7 +11,7 @@ namespace TheKrystalShip.Desktop.Windows.App;
 [SupportedOSPlatform("windows10.0.19041")]
 internal sealed unsafe class SettingsWindow : ISettingsWindow
 {
-    private const int Width = 850, Height = 680;
+    private const int Width = 900, Height = 680;
     // Krystal Blue Dark's canvas, until the page draws its own palette's.
     private const uint Ground = 0x140F0BFF;
 

@@ -64,6 +64,13 @@ internal static class X11Checks
             }
         });
 
+        var (home, settings) = (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+        await DownloadChecks.RunAsync(b,
+        [
+            new("Firefox", "/usr/bin/firefox", "firefox", new[] { Path.Combine(settings, "mozilla/firefox"), Path.Combine(home, ".mozilla/firefox") }.FirstOrDefault(Directory.Exists) ?? ""),
+            new("Chromium", "/usr/bin/chromium", "chromium", Path.Combine(settings, "chromium")),
+        ], Path.Combine(home, "Downloads"));
+
         await b.Check("every window", async () =>
         {
             // i3 says nothing of some of these in its own lists.

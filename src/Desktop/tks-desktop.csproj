@@ -12,7 +12,7 @@
     <RootNamespace>TheKrystalShip.Desktop</RootNamespace>
     <AssemblyName>tks-desktop</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Version>0.41.0</Version>
+    <Version>0.42.0</Version>
     <!-- What Task Manager calls the program. -->
     <AssemblyTitle>TKS Assistant</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -42,7 +42,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.13.0" />
+    <PackageReference Include="TheKrystalShip.Agent.Mcp.Core" Version="1.15.0" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <!-- The D-Bus of Linux, by which programs tell what stands in them and what they play. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />

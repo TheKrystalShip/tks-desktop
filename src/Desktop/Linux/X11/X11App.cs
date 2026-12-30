@@ -30,7 +30,11 @@ internal static class X11App
             WatchMouse = (places, pointed, pressed) => new XMouse(places, pointed, pressed),
             WatchKeys = stop => new XWatch(stop),
             GiveStop = StopSocket.Give,
-            Person = new Person(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? ""),
+            Person = new Person(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "", () =>
+            {
+                lock (eyes.Gate)
+                    return XIdle.Of(eyes.Display);
+            }),
             Machine = new Machine(),
             Secrets = new Secrets(),
             Tether = () => new Tether(),

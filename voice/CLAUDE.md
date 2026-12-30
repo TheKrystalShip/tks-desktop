@@ -9,6 +9,7 @@ what the page tells the app. `settings.html` is the settings window (`src/settin
   done with them, and a word that two readings in a row have is shown as certain (`sure`); `heard` tells what it came to, also when that is nothing.
 - **Why the assistant cannot answer is the app's to say** (`cannot`): a failed request is told to it (`failed`), and it answers in every case, also when the request failed by itself. Without that answer nothing is said at all.
 - **Whoever answers is one `Provider`** (`src/settings/Answers.jsx`), this computer too, and `Entry` knows no other difference between them. A new agent needs nothing here. What one reports is a row by what it is: a choice, a switch or a measure.
+- **`waits.js` makes a row of what is waited for,** for the card below the bubble and for the settings alike. The harness tells how each stands (`monitors.updated`); the page asks the app only whether the person is there (`over`, answered with `away`).
 - **What is shown is only what is known.** There is no bar without the assistant's own list, no window without one that the step names, and no
   sentence without its words, which come with the sound (`onSentence`).
 - **The page's own pixels are what it is laid out in,** with the bubble's box over its middle: `sides.css`. It is drawn in the tokens of the palette

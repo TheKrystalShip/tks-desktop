@@ -4,6 +4,7 @@ using TheKrystalShip.Desktop.Clipboards;
 using TheKrystalShip.Desktop.Linux;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
+using TheKrystalShip.Desktop.Waiting;
 using TheKrystalShip.Desktop.Windows;
 
 namespace TheKrystalShip.Desktop;
@@ -53,6 +54,9 @@ public sealed record Platform : IDisposable
 
     public IBin? Bin { get; init; }
 
+    /// <summary>What goes on by itself on the computer and can be waited for.</summary>
+    public IReadOnlyList<IGoingOn> GoingOn { get; init; } = [];
+
     /// <summary>What the parts hold between them, let go of in this order.</summary>
     public IReadOnlyList<IDisposable> Holds { get; init; } = [];
 
@@ -71,7 +75,7 @@ public sealed record Platform : IDisposable
     public string Told()
     {
         var missing = ((string, object?)[])
-            [("bubble", Bubble), ("names", Names), ("arranging", Arranger ?? (object?)Tiles), ("clipboard", Clipboard), ("media", Media), ("video", Video), ("outline", Outline), ("recycle bin", Bin)];
+            [("bubble", Bubble), ("names", Names), ("arranging", Arranger ?? (object?)Tiles), ("clipboard", Clipboard), ("media", Media), ("video", Video), ("outline", Outline), ("recycle bin", Bin), ("waiting", GoingOn.Count > 0 ? GoingOn : null)];
         var without = string.Join(", ", missing.Where(m => m.Item2 is null).Select(m => m.Item1));
         return $"The desktop is {Name}{(without.Length == 0 ? "" : $", without: {without}")}.";
     }

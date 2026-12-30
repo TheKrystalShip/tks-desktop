@@ -93,3 +93,8 @@ of its position up to half a second late, with half-way values in between.
   window's class. One program may need both. `names` match any part of the name asked for, so a short one refuses others.
 - **The group with a `title` knows the assistant's own chat by that page's title,** which is `Assistant` in
   `../tks-assistant/page/index.html`. If the page is renamed there and not here, the agent can write to itself.
+
+## What it does by itself
+
+- **A turn nobody started may act only on what the person asked for in advance** (`CallMeta.AskedAt`), and `EmergencyStop.Enter` decides that. `Operator.RunAsync` has such a turn wait until the person's hands are still, before its first call.
+- **`under_way` answers with `WithProgress`,** by which the harness's monitor knows when it is over. A thing keeps its id from the first look on (`Again`), however its file is called meanwhile. A name that fits nothing is an error, or a wait would be made for nothing.

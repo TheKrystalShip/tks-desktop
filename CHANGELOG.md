@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.42.0
+
+- **The assistant waits for things and says when they are over:** a download of Firefox, Chrome, Edge and their like, a game that Steam downloads, or a time. "Tell me when this download is finished" is all it takes. It says so aloud, also while the microphone is muted, or on the screen alone (the settings' page *Waiting*).
+- **It does then what was asked for in advance,** such as opening the file. It says what it does, and begins once nobody has touched the mouse and the keyboard for four seconds. After the emergency stop nothing is done by itself until the person has asked for something new; what is over is still told.
+- **What it waits for is seen:** a number at the bubble, the list in the card below it, and a page of the settings with what ended today. A cross ends a wait, and *Undo* takes it up again. A tick at the bubble says that something ended while nobody was there.
+- **The system says when something is over,** as a browser renames its file and Steam writes its own. A look every 15 seconds at most is for how far it is, and asks no model.
+- **A model the app downloads stands in the same list.** Its cross ends the download.
+- **The menu says how many waits end with the app,** and leads to them.
+- It needs harness 25.11.1 and front 6.4.
+
 ## 0.41.0
 
 - **On i3 the assistant moves windows as i3 does,** by its own orders and not by the person's shortcuts: to a side of the screen with as much of it as is asked for, onto another workspace or monitor, over the whole screen, floating, out of sight and back. It shows another workspace, and knows on which one each window is.

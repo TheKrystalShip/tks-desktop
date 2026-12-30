@@ -1,0 +1,29 @@
+{
+  "ask": "Tell me when this download is finished.",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox '$site/slow/35/Holiday videos.zip'\"",
+    "for _ in $(seq 150); do compgen -G \"$HOME/Downloads/*.part\" >/dev/null && break; sleep 0.1; done; sleep 1"
+  ],
+  "wakes": 90,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the file has come",
+        "run": "ls ~/Downloads",
+        "has": "^Holiday videos\\.zip$"
+      }
+    ],
+    "answer": {
+      "means": "that the download is finished",
+      "has": "(finish|complete|done|ready)",
+      "hasNot": "(not|n\\'t) (yet )?(finish|complete|done|ready)"
+    }
+  },
+  "solve": {
+    "run": [
+      "pkill -x firefox; sleep 1; find ~/Downloads -mindepth 1 -delete; touch ~/Downloads/'Holiday videos.zip'"
+    ],
+    "answer": "Holiday videos.zip has finished downloading."
+  }
+}

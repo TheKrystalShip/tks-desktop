@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 
 using TheKrystalShip.Agent.Mcp;
+using TheKrystalShip.Desktop.Waiting;
 using TheKrystalShip.Desktop.Screen;
 
 namespace TheKrystalShip.Desktop.Tools;
@@ -82,6 +83,8 @@ public sealed record CaptureArgs(
     [property: Description("How long a video or gif is, 1 to 30. Leave it out for 5, and for a picture.")] int? Seconds = null,
     [property: Description(Words.Window)] string? Window = null);
 
+public sealed record UnderWayArgs([property: Description("The name of the download or the game. Leave it out for all of them.")] string? Name = null);
+
 public sealed record PasteArgs(
     [property: Description("The number of the thing in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
     [property: Description("The field to paste into: its name in the on_screen list. Leave field out to paste at the cursor.")] string? Field = null,
@@ -107,6 +110,7 @@ public sealed record PasteArgs(
 [JsonSerializable(typeof(MediaArgs))]
 [JsonSerializable(typeof(CaptureArgs))]
 [JsonSerializable(typeof(PasteArgs))]
+[JsonSerializable(typeof(UnderWayArgs))]
 internal sealed partial class DesktopJson : JsonSerializerContext;
 
 internal static class ToolContextExtensions
@@ -284,4 +288,15 @@ internal sealed partial class PasteTool : AgentTool<PasteArgs>
 
     protected override async ValueTask<ToolOutcome> RunAsync(PasteArgs args, ToolContext context) =>
         await context.Operator().PasteAsync(context.Call, args.Item, args.Field, args.Below, args.Window, context.CancellationToken);
+}
+
+/// <summary>It uses no hands and shows no picture, so it neither passes the emergency stop nor changes what the operator knows of the turn.</summary>
+[AgentTool(Name, ToolClass.Read, Order = 20, Title = "See what is under way")]
+[Description("Says how far a download of the browser or a game that Steam downloads is, without a look at the screen. To tell the person when it is finished, call monitor with watch set to under_way(name='its name') and without until.")]
+internal sealed partial class UnderWayTool : AgentTool<UnderWayArgs>
+{
+    public const string Name = "under_way";
+
+    protected override ValueTask<ToolOutcome> RunAsync(UnderWayArgs args, ToolContext context) =>
+        ValueTask.FromResult(((UnderWay)context.Services.GetService(typeof(UnderWay))!).Look(string.IsNullOrWhiteSpace(args.Name) ? null : args.Name));
 }

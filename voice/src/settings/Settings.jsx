@@ -7,6 +7,7 @@ import { COMMANDS, plain, problemOf, wordFor } from "../spokenWords.js";
 import { choices, choose } from "../choices.js";
 import { First } from "./First.jsx";
 import { Answers } from "./Answers.jsx";
+import { Waiting } from "./Waiting.jsx";
 import { Files } from "./Files.jsx";
 import { SpeechModels } from "./Models.jsx";
 import { useDevices, useMicrophoneLevel } from "./useDevices.js";
@@ -228,6 +229,7 @@ export function Settings({ app, client }) {
         <Tab value="theme" icon="palette">Theme</Tab>
         <Tab value="programs" icon="app-window">Programs</Tab>
         <Tab value="files" icon="folder">Files</Tab>
+        <Tab value="waiting" icon="hourglass">Waiting</Tab>
         <Tab value="memory" icon="brain">Memory</Tab>
         <Tab value="about" icon="info">About</Tab>
       </TabList>
@@ -237,6 +239,7 @@ export function Settings({ app, client }) {
       <TabPanel value="theme"><ThemePicker /></TabPanel>
       <TabPanel value="programs"><Programs app={app} told={told} /></TabPanel>
       <TabPanel value="files"><Files app={app} files={told.files} models={told.models} /></TabPanel>
+      <TabPanel value="waiting"><Waiting app={app} client={client} /></TabPanel>
       <TabPanel value="memory"><AssistantMemory client={client} editing={editing} onEdit={setEditing} /></TabPanel>
       <TabPanel value="about"><About app={app} told={told} /></TabPanel>
     </Tabs>

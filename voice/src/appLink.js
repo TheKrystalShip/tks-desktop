@@ -6,11 +6,13 @@
 //                { kind: "level", level }                   the loudness of the assistant's voice, 0..1
 //                { kind: "log", text }                      a line for the app's log
 //                { kind: "theme", accent }                  the palette's accent, [red, green, blue], which the bubble takes
-//                { kind: "shown", sides, card, voice, stop }   where words stand on the page, each { x, y, width, height }; the card and the two at the
-//                                                         bubble's foot, the speaker and the stop, or null
+//                { kind: "shown", sides, card, voice, stop, crosses }   where words stand on the page, each { x, y, width, height }; the card and the two at the
+//                                                         bubble's foot, the speaker and the stop, or null; and the crosses in the card that end a wait
+//                { kind: "waits", count }                   how many things are waited for, for the menu
+//                { kind: "over" }                           something that was waited for is over: the app answers with `away`
 //                { kind: "copy", text }                     something for the clipboard, which a page without the focus may not write
 //                { kind: "failed" }                         a request failed: the app answers with `cannot`
-//                { kind: "act", text }                      what the person pressed under why the assistant cannot answer, by its id
+//                { kind: "act", text, place }               what the person pressed in the card, by its id: "showFile", "playGame" and "stopGetting" are about `place`
 //   app → page   { kind: "cannot", words, acts, failed }    why it cannot, with what there is to press, each { id, label }; without words the
 //                                                         request failed by itself, or something was done about it when `failed` is false
 //                { kind: "busy", words, acts }              what keeps it from answering for a while, shown to whoever points at the bubble; without words it is over
@@ -19,7 +21,9 @@
 //                                                         weight, and whether it is a film; pressed, the page answers with `act`: "openCapture" or "showCapture"
 //                { kind: "mute", muted }                    the person muted or unmuted
 //                { kind: "hush" }                           the person pulled the emergency stop
-//                { kind: "point", over }                    what the person's mouse is on: "bubble", "side", "card", "voice", "stop" or ""
+//                { kind: "point", over, row }               what the person's mouse is on: "bubble", "side", "card", "voice", "stop" or "", and which of `crosses`
+//                { kind: "away", on }                       whether the person was at the computer as something ended
+//                { kind: "gets", things }                   what the app gets itself, each { id, name, how, percent }
 //                { kind: "press", x, y }                    they pressed the card or the speaker there; a press on the stop comes back as `hush`
 
 /**

@@ -18,12 +18,13 @@ internal static class X11Desktop
         var clipboard = new XClipboard(eyes);
         var motion = new Motion(session);
         var names = session is null ? null : new AtSpiNames(session);
+        var windows = new XWindows(eyes);
         return new Platform
         {
             Name = "X11",
             System = RuntimeInformation.OSDescription,
             Screen = new XScreen(eyes, cover),
-            Windows = new XWindows(eyes),
+            Windows = windows,
             Hands = hands,
             Programs = new MenuPrograms(),
             Watch = stop => new Watches(new XWatch(stop), new StopSocket(stop)),
@@ -34,6 +35,7 @@ internal static class X11Desktop
             Media = session is null ? null : new Mpris(session),
             Video = new FfmpegVideo(),
             Outline = new XOutline(motion),
+            GoingOn = Waits.Of(windows),
             Holds = [hands, clipboard, .. names is null ? (IDisposable[])[] : [names, session!]],
         };
     }

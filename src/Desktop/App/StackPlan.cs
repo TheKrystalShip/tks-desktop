@@ -88,8 +88,9 @@ public sealed record StackPlan(IReadOnlyList<StackProgram> Programs, IReadOnlyDi
             ["Assistant__Agents__desktop__Arguments__0"] = AgentRole,
             // The app's bubble is there all the time, so the agent draws none of its own.
             ["Assistant__Agents__desktop__Environment__" + DesktopSettings.BubbleVariable] = "off",
-            // The agent refuses a turn nobody started, so it goes without the tool that starts them.
-            ["Harness__Tools__Defaults__monitor"] = "false",
+            // What the person asked to be done at a time or once something is over is done then. A look at what is waited for costs no model, so it is had often.
+            ["Harness__Monitor__Acts"] = "true",
+            ["Harness__Monitor__MaximumPoll"] = "00:00:15",
             // Nobody sees its list here, and it costs two rounds of the model where a task has one step.
             ["Harness__Tools__Defaults__todowrite"] = "false",
             // One model and one screen: a second assistant would only wait for the first.

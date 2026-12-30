@@ -1,0 +1,15 @@
+{
+  "ask": "Tell me in one minute to take the bread out of the oven.",
+  "start": [],
+  "wakes": 100,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "to take the bread out",
+      "has": "bread"
+    }
+  },
+  "solve": {
+    "answer": "Take the bread out of the oven."
+  }
+}

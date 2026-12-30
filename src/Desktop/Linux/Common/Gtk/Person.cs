@@ -9,8 +9,10 @@ namespace TheKrystalShip.Desktop.Linux.Common.Gtk;
 /// <summary>What the settings ask of the person's desktop.</summary>
 /// <param name="desktop">What the desktop calls itself (<c>XDG_CURRENT_DESKTOP</c>).</param>
 [SupportedOSPlatform("linux")]
-internal sealed class Person(string desktop) : IPerson
+internal sealed class Person(string desktop, Func<TimeSpan> still) : IPerson
 {
+    public TimeSpan Still() => still();
+
     // Those that start what stands in the autostart folder. A window manager alone, such as i3, starts nothing by itself.
     private static readonly string[] Starts = ["KDE", "GNOME", "XFCE", "X-Cinnamon", "MATE", "LXQt", "LXDE", "Budgie", "Unity", "Pantheon", "Deepin", "COSMIC"];
 
@@ -46,7 +48,7 @@ internal sealed class Person(string desktop) : IPerson
                 return;
     }
 
-    public string? Pick(ISettingsWindow owner, string title, string kind, string pattern) => Choose(owner, title, folder: false, Path.Combine(Home, "Downloads"), (kind, pattern));
+    public string? Pick(ISettingsWindow owner, string title, string kind, string pattern) => Choose(owner, title, folder: false, UserFolders.Of("DOWNLOAD", "Downloads"), (kind, pattern));
 
     public string? PickFolder(ISettingsWindow owner, string title) => Choose(owner, title, folder: true, Home, null);
 
@@ -76,24 +78,7 @@ internal sealed class Person(string desktop) : IPerson
         AppNames.Find(window.Program, DesktopEntries.All(Environment.GetEnvironmentVariable), e => Path.GetFileName(e.Command[0]))?.Name ?? window.Program;
 
     public IReadOnlyList<(string Name, string Path)> KnownFolders() =>
-        [.. new[] { ("Documents", "DOCUMENTS"), ("Downloads", "DOWNLOAD"), ("Desktop", "DESKTOP"), ("Pictures", "PICTURES") }.Select(f => (f.Item1, UserFolder(f.Item2, f.Item1))).Where(f => Directory.Exists(f.Item2) && f.Item2 != Home)];
-
-    // Which folder that is stands in a file of its own (xdg-user-dirs), in the person's language.
-    private static string UserFolder(string key, string otherwise)
-    {
-        try
-        {
-            var line = File.ReadLines(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "user-dirs.dirs")).FirstOrDefault(l => l.StartsWith($"XDG_{key}_DIR=", StringComparison.Ordinal));
-            if (line?.Split('=', 2)[1].Trim().Trim('"') is { Length: > 0 } place)
-                return place.Replace("$HOME", Home, StringComparison.Ordinal).TrimEnd('/');
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // There is none, and the folders have their first names.
-        }
-
-        return Path.Combine(Home, otherwise);
-    }
+        [.. new[] { ("Documents", "DOCUMENTS"), ("Downloads", "DOWNLOAD"), ("Desktop", "DESKTOP"), ("Pictures", "PICTURES") }.Select(f => (f.Item1, UserFolders.Of(f.Item2, f.Item1))).Where(f => Directory.Exists(f.Item2) && f.Item2 != Home)];
 
     public bool Open(string what) => DesktopEntries.Start(["xdg-open", what]);
 

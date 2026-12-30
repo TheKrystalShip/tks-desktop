@@ -15,10 +15,14 @@ namespace TheKrystalShip.Desktop.App;
 /// <param name="Card">Where the last exchange stands on it, while it shows.</param>
 /// <param name="Voice">Where the speaker at the bubble's foot does.</param>
 /// <param name="Stop">Where the stop does.</param>
+/// <param name="Crosses">Where those of the card stand that end a wait.</param>
+/// <param name="Count">How many things are waited for.</param>
+/// <param name="Place">What was pressed is about: a file, a game's address, or what the app gets.</param>
 public sealed record FromPage(
     string Kind, string? State = null, bool Muted = false, bool Talking = false, double Level = 0, string? Text = null,
     IReadOnlyList<byte>? Accent = null, IReadOnlyList<PagePlace>? Sides = null, PagePlace? Card = null,
-    bool Working = false, bool Saying = false, bool Stuck = false, PagePlace? Voice = null, PagePlace? Stop = null);
+    bool Working = false, bool Saying = false, bool Stuck = false, PagePlace? Voice = null, PagePlace? Stop = null,
+    IReadOnlyList<PagePlace>? Crosses = null, int Count = 0, string? Place = null);
 
 /// <summary>A place on the page, in its own pixels.</summary>
 public sealed record PagePlace(double X, double Y, double Width, double Height);
@@ -26,15 +30,15 @@ public sealed record PagePlace(double X, double Y, double Width, double Height);
 /// <summary>What the app tells the voice page.</summary>
 public sealed record ToPage(
     string Kind, bool Muted = false, string? Over = null, double? X = null, double? Y = null, string? Words = null, IReadOnlyList<PageAct>? Acts = null, bool? Failed = null,
-    bool? On = null, string? Still = null, string? Detail = null)
+    bool? On = null, string? Still = null, string? Detail = null, int? Row = null, IReadOnlyList<Getting>? Things = null)
 {
     /// <summary>The person pulled the emergency stop: what is being said is no longer wanted either.</summary>
     public static readonly ToPage Hush = new("hush");
 
     public static ToPage Mute(bool muted) => new("mute", muted);
 
-    /// <summary>What the person's mouse is on now.</summary>
-    public static ToPage Point(PointerOver over) => new("point", Over: over switch
+    /// <summary>What the person's mouse is on now, and which cross of the card.</summary>
+    public static ToPage Point(PointerOver over, int cross = -1) => new("point", Row: cross < 0 ? null : cross, Over: over switch
     {
         PointerOver.Bubble => "bubble",
         PointerOver.Side => "side",
@@ -65,8 +69,25 @@ public sealed record ToPage(
             Detail: told.Seconds is { } seconds ? $"{Math.Max(1, (int)Math.Round(seconds))} s, {weight}" : weight, On: told.Seconds is not null);
     }
 
+    /// <summary>Whether nobody was at the computer as something that was waited for ended.</summary>
+    public static ToPage Away(bool on) => new("away", On: on);
+
+    /// <summary>What the app gets itself now.</summary>
+    public static ToPage Gets(DownloadStanding standing) => new("gets", Things: standing.Running ? [.. standing.Parts.Where(p => !p.Done).Select(Getting.Of)] : []);
+
     /// <summary>Something was done about why it did not answer.</summary>
     public static readonly ToPage Can = new("cannot");
+}
+
+/// <summary>Something the app gets itself, as a row of what is waited for.</summary>
+public sealed record Getting(string Id, string Name, string How, int Percent)
+{
+    public static Getting Of(PartStanding part)
+    {
+        var large = part.Bytes >= 1_000_000_000;
+        string Size(long bytes) => large ? (bytes / 1e9).ToString("0.0", CultureInfo.InvariantCulture) : (bytes / 1_000_000).ToString(CultureInfo.InvariantCulture);
+        return new(part.Id, part.Name, $"TKS Assistant · {Size(part.Got)} of {Size(part.Bytes)} {(large ? "GB" : "MB")}", (int)(part.Got * 100 / Math.Max(1, part.Bytes)));
+    }
 }
 
 /// <summary>What the front answers of its health: whether the harness holds the agent.</summary>

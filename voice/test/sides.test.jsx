@@ -146,7 +146,7 @@ it("has the speaker and the stop at the bubble's foot for whoever points at it, 
   expect([button("Quiet"), button("Stop")]).toEqual([null, null]);
   toPage({ kind: "point", over: "bubble" });
   expect(button("Quiet")).not.toBeNull();
-  expect(Object.keys(told.findLast((m) => m.kind === "shown"))).toEqual(["kind", "sides", "card", "voice", "stop"]);
+  expect(Object.keys(told.findLast((m) => m.kind === "shown"))).toEqual(["kind", "sides", "card", "voice", "stop", "crosses"]);
   toPage({ kind: "point", over: "stop" });
   expect(button("Stop").className).toContain("foot--hot");
   tell(() => exchange.ends("Done."));

@@ -15,10 +15,11 @@ const KEY = "tks-desktop:choices";
  * @property {number} pause how long the person may stop within a sentence before it is taken as said, in milliseconds
  * @property {boolean} quiet whether the assistant is silent: it writes, and says nothing
  * @property {import("./spokenWords.js").Said} said the person's own words for what they say to the microphone and the voice
+ * @property {boolean} aloud whether it says aloud that something it waited for is over
  * @property {boolean} think whether the assistant thinks before it answers
  */
 /** @type {Choices} */
-const FIRST = { microphone: "", speaker: "", words: true, pause: 2000, quiet: false, said: {}, think: false };
+const FIRST = { microphone: "", speaker: "", words: true, pause: 2000, quiet: false, said: {}, aloud: true, think: false };
 
 const kept = () => {
   try { return { ...FIRST, ...JSON.parse(window.localStorage.getItem(KEY) || "{}") }; } catch { return FIRST; }

@@ -10,7 +10,7 @@ namespace TheKrystalShip.Desktop.Linux.Common.Gtk;
 [SupportedOSPlatform("linux")]
 internal sealed unsafe class GtkSettings : ISettingsWindow
 {
-    private const int Width = 850, Height = 680;
+    private const int Width = 900, Height = 680;
 
     // Krystal Blue Dark's canvas, until the page draws its own palette's.
     private static readonly G.Colour Ground = new() { Red = 0x0B / 255.0, Green = 0x0F / 255.0, Blue = 0x14 / 255.0, Alpha = 1 };

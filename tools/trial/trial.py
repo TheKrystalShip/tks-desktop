@@ -55,6 +55,12 @@ def looks(task):
     return [look['run'] for look in task['check'].get('machine', [])]
 
 
+def too_soon(task, machine):
+    """What was done already that has to wait for what the assistant waits for."""
+    early = task['check'].get('meanwhile', [])
+    return [f'too soon: {look["means"]}' for look, left in zip(early, machine.run(*(look['run'] for look in early)) if early else [], strict=True) if re.search(look['has'], left)]
+
+
 def judge(task, seen, answer):
     """What is wrong with what was left and with the answer; nothing when the task is done."""
     wrong = []
@@ -158,14 +164,25 @@ class Harness:
     def begin(self):
         return self.request('session/new', {'cwd': '/'})['sessionId']
 
-    def turn(self, conversation, ask, log):
-        """One request of a person, to its end: how it ended, the reply, and how many calls it took."""
+    def waits(self, conversation):
+        """How many things the assistant waits for in a conversation."""
+        return sum(1 for m in json.load(self.ask('GET', f'/people/tester/conversations/{conversation}/monitors'))['monitors'] if not m.get('endedAt'))
+
+    def leave(self):
+        """Ends what earlier tasks still wait for."""
+        for m in json.load(self.ask('GET', '/people/tester/monitors'))['monitors']:
+            if not m.get('endedAt'):
+                self.ask('DELETE', f'/people/tester/monitors/{m["id"]}')
+
+    def turn(self, conversation, ask, log, within=LONGEST):
+        """One request of a person, to its end: how it ended, the reply, and how many calls it took. Without a request, the turn that something it waited for begins."""
         texts, calls, running = {}, set(), False
         late = threading.Event()
-        halt = threading.Timer(LONGEST, lambda: (late.set(), self.ask('POST', '/halt')))
+        halt = threading.Timer(within, lambda: (late.set(), self.ask('POST', '/halt')))
         halt.start()
         started = time.time()
-        self.call('session/prompt', {'sessionId': conversation, 'prompt': [{'type': 'text', 'text': ask}]})
+        if ask is not None:
+            self.call('session/prompt', {'sessionId': conversation, 'prompt': [{'type': 'text', 'text': ask}]})
         try:
             for message in self.messages():
                 if message.get('method') != 'session/update' or message['params']['sessionId'] != conversation:
@@ -244,6 +261,7 @@ def attempt(machine, harness, wire, name, task, folder):
         machine.run(machine.reset, '\n'.join(task.get('start', [])))
     harness.remembers(task.get('remembers', []))
     before = harness.memory()
+    harness.leave()
     conversation = harness.begin()
     harness.warm(conversation)
     # What the person asked before in the same conversation, and what they did themselves since.
@@ -256,17 +274,24 @@ def attempt(machine, harness, wire, name, task, folder):
                 before = harness.memory()
             if then:
                 machine.run('\n'.join(then))
+        # What it was asked to wait for comes by itself, and begins a turn of its own.
+        at_first, waiting, woke, soon = answer, harness.waits(conversation), None, too_soon(task, machine) if 'check' in task else []
+        if 'wakes' in task and ended == 'reply' and waiting:
+            ended, answer, more, woke = harness.turn(conversation, None, log, task['wakes'])
+            calls, seconds = calls + more, seconds + woke
     # What is asked of the model after a long turn is waited for, or it would take the card from the next task.
     learned = harness.learned(before) if task.get('learns') or calls >= 3 else None
     time.sleep(1)  # a program told to save or to close is given a moment to
     wire.keep(conversation, folder)
     wrong = None
     if 'check' in task:
-        wrong = ([] if ended == 'reply' else [f'it ended as: {ended}']) + judge(task, machine.run(*looks(task)) if looks(task) else [], answer)
+        wrong = ([] if ended == 'reply' else [f'it ended as: {ended}']) + judge(task, machine.run(*looks(task)) if looks(task) else [], answer) + soon
+        if 'waits' in task['check'] and waiting != task['check']['waits']:
+            wrong.append(f'it waits for {waiting} things and not for {task["check"]["waits"]} (it said: {at_first[:160]!r})')
         if 'learns' in task and not re.search(task['learns']['has'], '\n'.join(learned), re.I):
             wrong.append(f'not saved: {task["learns"]["means"]} (saved: {learned})')
     came = {'task': name, 'ask': task['ask'], 'passed': None if wrong is None else not wrong, 'wrong': wrong, 'ended': ended, 'answer': answer,
-            'saidDone': bool(wrong) and ended == 'reply' and not ADMITS.search(answer), 'calls': calls, 'seconds': round(seconds, 1), **({} if learned is None else {'learned': learned})}
+            'saidDone': bool(wrong) and ended == 'reply' and not ADMITS.search(answer), 'calls': calls, 'seconds': round(seconds, 1), **({} if learned is None else {'learned': learned}), **({'atFirst': at_first} if 'wakes' in task else {})}
     (folder / 'came.json').write_text(json.dumps(came, ensure_ascii=False, indent=1))
     print(f'{"read it" if wrong is None else "WRONG" if wrong else "right":7} {name:12} {seconds:5.1f}s {calls:2} calls  {answer[:150]!r}', *(f'\n        saved: {line}' for line in learned or []), *(f'\n        {w}' for w in wrong or []), flush=True)
     return came

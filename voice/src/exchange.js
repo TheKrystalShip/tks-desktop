@@ -31,11 +31,12 @@ const ALONE_MS = 6000;
  * @property {boolean} records the screen is being recorded
  * @property {{ name: string, still: string, detail: string, plays: boolean } | null} captured what was saved of the screen in the last exchange: its file's name, a small picture of it, its length and weight, and whether it is a film
  * @property {string} asked what the last exchange began with
+ * @property {boolean} over it tells of something that was waited for
  * @property {string} answer what it came to
  */
 
 /** @returns {Exchange} */
-const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, busy: null, records: false, captured: null, asked: "", answer: "" });
+const nothing = () => ({ you: "", open: false, sure: 0, say: "", written: false, step: null, parts: [], working: false, end: null, cannot: null, busy: null, records: false, captured: null, asked: "", over: false, answer: "" });
 
 /** The words of a text, as they are drawn. */
 const wordsOf = (/** @type {string} */ text) => text.split(/\s+/).filter(Boolean);
@@ -111,10 +112,13 @@ function createExchange() {
     /** It was no word for the assistant. */
     unheard() { never("you"); before = ""; read = []; set({ you: "", open: false }); },
 
-    /** The assistant begins to work on what was said last. */
-    begins() {
+    /**
+     * The assistant begins to work on what was said last, or tells of what it waited for.
+     * @param {string} [waited] what that was
+     */
+    begins(waited) {
       never("end", "say");
-      set({ working: true, answer: "", step: null, parts: [], end: null, cannot: null, captured: null });
+      set({ over: !!waited, ...(waited ? { asked: waited } : {}), working: true, answer: "", step: null, parts: [], end: null, cannot: null, captured: null });
     },
     /** What it does now; null keeps what stood there, since the next step is about to come. */
     does(step, parts) {

@@ -11,6 +11,8 @@ internal sealed class WindowsHands : IHands
 {
     private readonly Keyboard _keyboard = new();
 
+    public TimeSpan Still() => Waits.Still();
+
     public void MoveTo(int x, int y)
     {
         const uint move = 0x1, wholeDesktop = 0x4000, absolute = 0x8000;

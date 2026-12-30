@@ -94,6 +94,7 @@ internal sealed partial class DesktopApp
         var standing = _downloads.Standing;
         if (standing.Problem is { } problem)
             Log("The download stopped: " + problem);
+        Say(ToPage.Gets(standing));
         if (_first)
         {
             if (standing is { Running: false, Problem: null, Parts.Count: > 0 } && standing.Parts.All(p => p.Done))

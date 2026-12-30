@@ -77,6 +77,14 @@ internal static class WindowsChecks
 
     private static async Task RunAsync(Bench b)
     {
+        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        await DownloadChecks.RunAsync(b,
+        [
+            new("Edge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "msedge", Path.Combine(data, @"Microsoft\Edge\User Data")),
+            new("Chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome", Path.Combine(data, @"Google\Chrome\User Data")),
+            new("Firefox", @"C:\Program Files\Mozilla Firefox\firefox.exe", "firefox", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Mozilla\Firefox\Profiles")),
+        ], Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+
         await b.Check("file explorer", async () =>
         {
             var file = Path.Combine(b.Folder, "double-click-me.txt");

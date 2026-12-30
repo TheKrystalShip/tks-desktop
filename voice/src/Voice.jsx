@@ -7,6 +7,7 @@ import { choices, choose, withPause } from "./choices.js";
 import { createExchange } from "./exchange.js";
 import { Sides } from "./Sides.jsx";
 import { phrasesOf } from "./spokenWords.js";
+import { createWaits } from "./waits.js";
 
 // How often the loudness of the assistant's voice is told while it plays, and how long after a failure to open the session
 // it is tried again, in milliseconds.
@@ -44,7 +45,8 @@ const windowOf = (message) => {
 export function Voice({ client, app }) {
   const [conversationId] = React.useState(chatUid);
   const [exchange] = React.useState(createExchange);
-  const { microphone, speaker, words, pause, think, quiet, said } = useStore(choices, (s) => s);
+  const [waits] = React.useState(() => createWaits({ client, app, conversationId }));
+  const { microphone, speaker, words, pause, think, quiet, said, aloud } = useStore(choices, (s) => s);
   const [saying, setSaying] = React.useState(false);
   const [talking, setTalking] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
@@ -55,6 +57,8 @@ export function Voice({ client, app }) {
   // Silent, the assistant writes and says nothing; what it has written of the running turn, for the moment that is asked.
   const silent = React.useRef(quiet);
   silent.current = quiet;
+  const tells = React.useRef(aloud);
+  tells.current = aloud;
   const written = React.useRef("");
   // The press on Mute, for what is written above the session that holds it.
   const muteRef = React.useRef((/** @type {boolean} */ _on) => {});
@@ -122,8 +126,10 @@ export function Voice({ client, app }) {
   const muted = voice.muted !== null;
   const closed = voice.muted === "press";
 
-  // Each turn of the conversation is followed as it begins, and its answer spoken as it is written.
-  const follow = async (turnId) => {
+  // Each turn of the conversation is followed as it begins, and its answer spoken as it is written. One that nobody started tells of what was
+  // waited for, and is only written where the person chose that.
+  const follow = async (turnId, waited) => {
+    const hushed = () => silent.current || (!!waited && !tells.current);
     if (following.current) following.current.abort();
     const mine = new AbortController();
     following.current = mine;
@@ -138,7 +144,7 @@ export function Voice({ client, app }) {
     };
     spoken.current = null;
     written.current = "";
-    exchange.begins();
+    exchange.begins(waited);
     let heard = false;
     let at = "";
     // The turn as the chat reads one: its answer, and what it asks beside it.
@@ -150,7 +156,7 @@ export function Voice({ client, app }) {
           const sound = soundOf(message);
           if (sound) {
             heard = true;
-            if (silent.current) return;
+            if (hushed()) return;
             spoken.current ??= voiceOf();
             setSaying(true);
             spoken.current.push(sound);
@@ -161,7 +167,7 @@ export function Voice({ client, app }) {
             const answer = messages.findLast((m) => m.role === "assistant");
             exchange.does(stepOf(answer, at), answer?.todos || NO_PARTS);
             const wrote = answer?.content || "";
-            if (wrote !== written.current && silent.current) exchange.writes(wrote);
+            if (wrote !== written.current && hushed()) exchange.writes(wrote);
             written.current = wrote;
           }
         },
@@ -172,7 +178,7 @@ export function Voice({ client, app }) {
       const question = spokenQuestion(messages.filter((m) => m.role === "question").flatMap((m) => m.questions));
       answer.current = said.content || question;
       exchange.ends(answer.current);
-      if (silent.current) exchange.wrote();
+      if (hushed()) exchange.wrote();
       if (!heard && question) say(question);
     } catch (e) {
       if (mine.signal.aborted) return;
@@ -200,7 +206,8 @@ export function Voice({ client, app }) {
     enabled: true,
     onEvent: (e) => {
       if (voice.handleEvent(e)) return;
-      if (e.type === "turn.started" && e.conversationId === conversationId) follow(e.turnId);
+      if (waits.handles(e)) return;
+      if (e.type === "turn.started" && e.conversationId === conversationId) follow(e.turnId, e.unattended ? e.source?.title || "Something is over" : undefined);
     },
     // The assistant may have started again meanwhile, and then the session is gone.
     onResync: voice.refresh,
@@ -248,6 +255,8 @@ export function Voice({ client, app }) {
   React.useEffect(() => app.listen((message) => {
     if (message.kind === "hush") { hush(); stopped(); }
     if (message.kind === "busy") exchange.busy(message.words ? { words: message.words, acts: message.acts || [] } : null);
+    if (message.kind === "away") waits.away(!!message.on);
+    if (message.kind === "gets") waits.gets(message.things || []);
     if (message.kind === "records") exchange.records(!!message.on);
     if (message.kind === "captured") exchange.captured({ name: message.words, still: message.still, detail: message.detail, plays: !!message.on });
     if (message.kind === "cannot") {
@@ -259,7 +268,8 @@ export function Voice({ client, app }) {
       if (message.muted) setTalking(false);
       muteRef.current(message.muted);
     }
-  }), [app, exchange, stopped]);
+  }), [app, exchange, stopped, waits]);
+  React.useEffect(() => { waits.begin(); }, [waits]);
 
   React.useEffect(() => { app.tell({ kind: "state", state, muted, talking: talking && !muted, working, saying, stuck: !!cannot }); }, [app, state, muted, talking, working, saying, cannot]);
   const detects = !!voice.mic.activity;
@@ -275,5 +285,5 @@ export function Voice({ client, app }) {
 
   React.useEffect(() => () => exchange.close(), [exchange]);
 
-  return <Sides exchange={exchange} app={app} muted={muted} hidden={!words} saying={saying} quiet={quiet} onQuiet={() => choose({ quiet: !silent.current })} />;
+  return <Sides exchange={exchange} app={app} waits={waits} muted={muted} hidden={!words} saying={saying} quiet={quiet} onQuiet={() => choose({ quiet: !silent.current })} />;
 }

@@ -458,6 +458,11 @@ internal sealed class FakeDesktop : IScreen, IWindows, IHands, IPrograms, INames
 
     IReadOnlyList<string> IHands.Held() => Holds();
 
+    /// <summary>How long nobody has touched the mouse or the keyboard, asked for each time.</summary>
+    public Func<TimeSpan> Untouched { get; set; } = () => TimeSpan.FromHours(1);
+
+    TimeSpan IHands.Still() => Untouched();
+
     public void ReleaseAll()
     {
         lock (_gate)

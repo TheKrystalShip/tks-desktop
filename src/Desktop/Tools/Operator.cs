@@ -1292,6 +1292,23 @@ public sealed partial class Operator(
 
     // ---- how a call runs -----------------------------------------------------------------------
 
+    /// <summary>How long the person's hands have to be still before something is done that they did not ask for just now.</summary>
+    internal static readonly TimeSpan StillFor = TimeSpan.FromSeconds(4);
+
+    // Within the time a call has.
+    private static readonly TimeSpan MostPatience = TimeSpan.FromSeconds(40);
+
+    private async Task<bool> LeftAloneAsync(CancellationToken cancellationToken)
+    {
+        for (var until = clock.GetUtcNow() + MostPatience; ; await Task.Delay(TimeSpan.FromMilliseconds(250), clock, cancellationToken))
+        {
+            if (desktop.Hands.Still() >= StillFor)
+                return true;
+            if (clock.GetUtcNow() >= until)
+                return false;
+        }
+    }
+
     // One call at a time, past the emergency stop. The stop's own words end the turn; anything else not done is the model's to read.
     private async Task<ToolOutcome> RunAsync(
         CallMeta call, CancellationToken cancellationToken, Func<EmergencyStop.Pass, CancellationToken, Task<ToolOutcome>> tool)
@@ -1299,8 +1316,11 @@ public sealed partial class Operator(
         await _one.WaitAsync(cancellationToken);
         try
         {
-            var pass = stop.Enter(call.TurnStartedAt, call.Attended);
+            var pass = stop.Enter(call.TurnStartedAt, call.Attended, call.AskedAt);
             using var either = CancellationTokenSource.CreateLinkedTokenSource(pass.Stopped, cancellationToken);
+            // Nobody told it to begin just now, and two would type at once.
+            if (!call.Attended && _turn != call.TurnId && !await LeftAloneAsync(either.Token))
+                return ToolOutcome.Error("The person is using the mouse or the keyboard, so nothing was done yet. Call the same tool again: it waits until they stop.");
             if (clock.GetUtcNow() - _answered >= OneStep)
                 _unread = false;
             if (_turn != call.TurnId)

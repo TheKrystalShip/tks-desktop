@@ -17,19 +17,19 @@ internal sealed unsafe class BubbleMouse : IDisposable
     private static BubbleMouse? s_one;
 
     private readonly Func<PointerPlaces> _places;
-    private readonly Action<PointerOver> _pointed;
+    private readonly Action<PointerOver, int> _pointed;
     private readonly Action<PointerOver, bool, int, int> _pressed;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _started = new();
     private uint _threadId;
     private uint _taken;
     private PointerOver _pressedOn;
-    private PointerOver _over;
+    private (PointerOver, int) _over = (PointerOver.Nothing, -1);
 
     /// <param name="places">Where the bubble and the words are now.</param>
-    /// <param name="pointed">Told what the mouse is on, each time it is on something else.</param>
+    /// <param name="pointed">Told what the mouse is on, and on which cross of the card, each time it is on something else.</param>
     /// <param name="pressed">Told of a press on the bubble or the card, whether it was the right button's, and where.</param>
-    public BubbleMouse(Func<PointerPlaces> places, Action<PointerOver> pointed, Action<PointerOver, bool, int, int> pressed)
+    public BubbleMouse(Func<PointerPlaces> places, Action<PointerOver, int> pointed, Action<PointerOver, bool, int, int> pressed)
     {
         (_places, _pointed, _pressed) = (places, pointed, pressed);
         s_one = this;
@@ -67,8 +67,14 @@ internal sealed unsafe class BubbleMouse : IDisposable
             return false;
         if (message == moved)
         {
-            if (_places().At(mouse.At.X, mouse.At.Y) is var over && over != _over)
-                _pointed(_over = over);
+            var places = _places();
+            var (on, cross) = (places.At(mouse.At.X, mouse.At.Y), places.CrossAt(mouse.At.X, mouse.At.Y));
+            if ((on, cross) != _over)
+            {
+                _over = (on, cross);
+                _pointed(on, cross);
+            }
+
             return false;
         }
 
@@ -76,10 +82,10 @@ internal sealed unsafe class BubbleMouse : IDisposable
             return false;
         if (message is leftDown or rightDown)
         {
-            var on = _places().At(mouse.At.X, mouse.At.Y);
-            if (on is PointerOver.Nothing or PointerOver.Side)
+            var pressed = _places().At(mouse.At.X, mouse.At.Y);
+            if (pressed is PointerOver.Nothing or PointerOver.Side)
                 return false;
-            (_taken, _pressedOn) = (message + 1, on);
+            (_taken, _pressedOn) = (message + 1, pressed);
             return true;
         }
 

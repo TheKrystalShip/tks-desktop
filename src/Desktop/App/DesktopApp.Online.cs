@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
@@ -204,7 +205,7 @@ internal sealed partial class DesktopApp
     }
 
     // What the person pressed under why it cannot answer.
-    private void Act(string? id)
+    private void Act(string? id, string? place = null)
     {
         switch (id)
         {
@@ -226,6 +227,15 @@ internal sealed partial class DesktopApp
             case PageAct.StopIndexing:
                 _ = AskHarnessAsync(HttpMethod.Delete, "/knowledge/index");
                 break;
+            case PageAct.ShowFile or PageAct.PlayGame when place is not null:
+                OpenWaited(place);
+                break;
+            case PageAct.StopGetting when place is not null:
+                GiveUp(place);
+                break;
+            case PageAct.Waiting:
+                OpenSettings("waiting");
+                break;
             case PageAct.Models:
                 OpenSettings("model");
                 break;
@@ -236,6 +246,20 @@ internal sealed partial class DesktopApp
 
         TellSettings();
     }
+
+    // What came of something that was waited for. The page names it, so it is only shown in its folder, and of addresses only Steam's own of a game is opened.
+    private void OpenWaited(string place)
+    {
+        if (SteamGame().IsMatch(place))
+            _parts.Person.Open(place);
+        else if (File.Exists(place))
+            _parts.Person.Show(place);
+        else
+            Log("What was waited for is not there any more");
+    }
+
+    [GeneratedRegex(@"^steam://rungameid/\d+$")]
+    private static partial Regex SteamGame();
 
     // ---- picked ---------------------------------------------------------------------------------
 

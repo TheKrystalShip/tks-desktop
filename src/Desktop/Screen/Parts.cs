@@ -166,6 +166,9 @@ public interface IHands
 
     /// <summary>Releases every key and button this program holds down.</summary>
     void ReleaseAll();
+
+    /// <summary>How long nobody has used the mouse or the keyboard, this program among them.</summary>
+    TimeSpan Still();
 }
 
 /// <summary>The programs of the computer, and the opening of things.</summary>

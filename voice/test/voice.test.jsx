@@ -57,7 +57,7 @@ beforeEach(() => {
   vi.spyOn(chatAudio, "duck").mockImplementation(() => {});
   vi.spyOn(chatAudio, "restore").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); choose({ quiet: false, said: {} }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); choose({ quiet: false, said: {}, aloud: true }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("listens from the start, in a session that speaks", async () => {
   const client = await begun();
@@ -221,4 +221,27 @@ it("opens its session anew with the words the person chose", async () => {
   act(() => choose({ said: { mute: "Cover your ears", quiet: "Shush" } }));
   await waitFor(() => expect(client.openVoice).toHaveBeenCalledTimes(2));
   expect(client.openVoice.mock.calls[1][0].words).toMatchObject({ mute: ["Cover your ears"], quiet: ["Shush"] });
+});
+
+it("writes what it waited for in place of saying it, where the person has it on the screen alone", async () => {
+  const client = await begun();
+  const { conversationId } = client.openVoice.mock.calls[0][0];
+  const wake = async (turnId) => {
+    await client.emit({ type: "turn.started", turnId, conversationId, unattended: true, source: { kind: "monitor", title: "The download" } });
+    await client.tell(turnId, assistantSays(turnId).wrote("It is finished."));
+  };
+  const written = () => document.querySelector(".side--written")?.textContent;
+
+  await wake("t1");
+  expect(written()).toBeUndefined();
+  await client.turn("t1", assistantSays("t1").ended());
+
+  act(() => choose({ aloud: false }));
+  await wake("t2");
+  expect(written()).toBe("It is finished.");
+  await client.turn("t2", assistantSays("t2").ended());
+
+  await client.emit({ type: "turn.started", turnId: "t3", conversationId });
+  await client.tell("t3", assistantSays("t3").wrote("You asked for this."));
+  expect(written()).not.toBe("You asked for this.");
 });

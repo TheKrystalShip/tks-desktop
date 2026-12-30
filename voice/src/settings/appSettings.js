@@ -30,6 +30,7 @@ import { createStore } from "@thekrystalship/krystal";
 //                { kind: "index" | "stopIndexing" }          has everything indexed that waits, with the model got first where it is not there
 //                { kind: "finding", id } | { kind: "ownFinding" }   the model that finds files; what was indexed with another is indexed again
 //                { kind: "filesMatch", number }            how near a file has to come to be used unasked, in percent
+//                { kind: "showFile" | "playGame", value }  what came of something that was waited for: a file's path, or Steam's address of a game
 //                { kind: "openLogs" | "openMicrophone" | "restart" }
 
 /** @typedef {{ name: string, program: string }} Program */

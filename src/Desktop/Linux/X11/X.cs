@@ -154,6 +154,18 @@ internal static unsafe partial class X
     [LibraryImport(Fixes)] public static partial nint XFixesCreateRegion(nint display, nint rectangles, int count);
     [LibraryImport(Fixes)] public static partial void XFixesSetWindowShapeRegion(nint display, nint window, int kind, int x, int y, nint region);
     [LibraryImport(Fixes)] public static partial void XFixesDestroyRegion(nint display, nint region);
+    /// <summary>A number of the server's: its low half stands after its high one.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SyncValue { public int High; public uint Low; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SystemCounter { public nint Name; public nint Counter; public SyncValue Step; }
+
+    [LibraryImport(Shape)] public static partial int XSyncQueryExtension(nint display, out int events, out int errors);
+    [LibraryImport(Shape)] public static partial int XSyncInitialize(nint display, out int major, out int minor);
+    [LibraryImport(Shape)] public static partial SystemCounter* XSyncListSystemCounters(nint display, out int count);
+    [LibraryImport(Shape)] public static partial void XSyncFreeSystemCounterList(SystemCounter* counters);
+    [LibraryImport(Shape)] public static partial int XSyncQueryCounter(nint display, nint counter, out SyncValue value);
     [LibraryImport(Shape)] public static partial void XShapeCombineMask(nint display, nint window, int kind, int x, int y, nint mask, int operation);
 
     [LibraryImport(X11)] public static partial int XRestackWindows(nint display, nint* windows, int count);
