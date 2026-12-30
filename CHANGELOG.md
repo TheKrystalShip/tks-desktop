@@ -8,7 +8,7 @@
 - **The system says when something is over,** as a browser renames its file and Steam writes its own. A look every 15 seconds at most is for how far it is, and asks no model.
 - **A model the app downloads stands in the same list.** Its cross ends the download.
 - **The menu says how many waits end with the app,** and leads to them.
-- It needs harness 25.11.1 and front 6.4.
+- It needs harness 25.11.2 and front 6.4.
 
 ## 0.41.0
 
