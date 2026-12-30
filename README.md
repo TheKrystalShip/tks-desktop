@@ -59,15 +59,6 @@ It reads these from the system itself, so it doesn't have to watch your screen o
 Point at the bubble to see what it's waiting for. One click ends a wait.
 
 ### "Who messaged me?"
-> "Who messaged me while I was away?"
->
-> "Did Alex say anything about tonight?"
->
-> "Tell me every time Nora writes."
-
-It can remember a day of notifications and answer questions about them. Every program is off until you switch it on. They're kept in memory only, and gone when you close the app.
-
-### "Tell Jake I'll be on after dinner"
 > **You:** "Who messaged me?"
 >
 > **Assistant:** "Jake asks if you'll be on later tonight."
@@ -76,11 +67,13 @@ It can remember a day of notifications and answer questions about them. Every pr
 >
 > **Assistant:** "I told Jake you'll be on after dinner."
 
-Answer your messages from the couch or the kitchen, with just your headset on. It opens the chat the message came from, types your words, sends them and tells you what it sent. Then it puts your window back in front, so you'll hear about the next message too.
+Hear your messages and answer them from the couch or the kitchen, with just your headset on. There's nothing to connect and no account to link: it uses the messaging apps you already have. Your computer just has to be on and unlocked.
 
-**It goes to the right person, or it isn't sent.** Before it types anything, it checks whose chat is open. If it isn't sure, it sends nothing and says so. If two people fit, it asks which one you mean.
-
-There's nothing to connect and no account to link: it uses the messaging app you already have. Your computer just has to be on and unlocked.
+- **Ask about any of them.** "Did Alex say anything about tonight?" It can remember a day of notifications.
+- **Or let it tell you.** "Tell me every time Nora writes."
+- **Answer out loud.** It opens the chat the message came from, types your words, sends them and tells you what it sent. Then it puts your window back in front, so you'll hear about the next message too.
+- **It goes to the right person, or it isn't sent.** Before it types anything, it checks whose chat is open. If it isn't sure, it sends nothing and says so. If two people fit, it asks which one you mean.
+- **You choose what it hears.** Every program is off until you switch it on. Notifications are kept in memory only, and gone when you close the app.
 
 ### "Where was that file?"
 > "When does my car insurance end?"
