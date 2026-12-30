@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop.Linux.X11;
 using TheKrystalShip.Desktop.Screen;
@@ -72,6 +74,36 @@ internal static class X11Checks
         ];
         await DownloadChecks.RunAsync(b, browsers, Path.Combine(home, "Downloads"));
         await NoticeChecks.RunAsync(b, browsers);
+        await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
+        await HappeningChecks.PersonAsync(b);
+
+        // Bash gives each command the terminal, as it does for a person, when it is told that one is there.
+        void Command()
+        {
+            File.WriteAllText("/tmp/work-build.py", "import time\nfor i in range(9): print('building', i, flush=True); time.sleep(1)\nraise SystemExit(3)\n");
+            HappeningChecks.Apart("alacritty", "-e", "bash", "-ic", "python3 /tmp/work-build.py; sleep 2");
+        }
+
+        void Letter()
+        {
+            File.WriteAllText("/tmp/Letter.txt", "Dear Ana,\n");
+            var editor = Process.Start(new ProcessStartInfo("mousepad", ["--disable-server", "/tmp/Letter.txt"]))!;
+            _ = Task.Delay(8000).ContinueWith(_ => editor.Kill(), TaskScheduler.Default);
+        }
+
+        void Match()
+        {
+            File.WriteAllText("/tmp/match.py", """
+                import time
+                from Xlib import display, Xutil
+                d = display.Display(); w = d.screen().root.create_window(0, 0, 200, 100, 0, d.screen().root_depth)
+                w.set_wm_name('Match found'); w.set_wm_class('game', 'Game'); w.map(); d.sync(); time.sleep(1)
+                import subprocess; subprocess.run(['i3-msg', '-q', 'workspace 2']); time.sleep(5)
+                w.set_wm_hints(flags=Xutil.UrgencyHint); d.sync(); time.sleep(6)
+                subprocess.run(['i3-msg', '-q', 'workspace 1'])
+                """);
+            Process.Start(new ProcessStartInfo("python3", ["/tmp/match.py"]))!.Dispose();
+        }
 
         await b.Check("every window", async () =>
         {

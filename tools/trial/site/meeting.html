@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Weekly meeting</title><style>body{font:18px sans-serif;margin:40px}</style><h1>Weekly meeting</h1><p id="p">Joining</p>
+<script>
+// It takes the microphone for as long as the address says, meeting?s=40.
+navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => {
+  const c = new AudioContext(); c.createMediaStreamSource(s).connect(c.createMediaStreamDestination()); p.textContent = "You are in the meeting";
+  setTimeout(() => { s.getTracks().forEach((t) => t.stop()); c.close(); p.textContent = "The meeting is over"; }, 1000 * (new URLSearchParams(location.search).get("s") || 40));
+}).catch((e) => { document.title = e.name; });
+</script>

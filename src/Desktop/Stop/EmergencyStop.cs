@@ -26,7 +26,11 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
     // When the person pulled it last, and when they last asked for something: a wait they set before this program began still stands.
     private long _stoppedAt, _askedAt;
     private volatile bool _heard;
+    private long _actedAt;
     private CancellationTokenSource _running = new();
+
+    /// <summary>When the last input was sent to the computer; long ago when none was.</summary>
+    public DateTimeOffset Acted => new(Interlocked.Read(ref _actedAt), TimeSpan.Zero);
 
     /// <summary>Told after each pull, once nothing can act any more.</summary>
     public event Action? Pulled;
@@ -97,6 +101,8 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
         }
     }
 
+    private long Time => clock.GetUtcNow().UtcTicks;
+
     private void Check(Pass pass)
     {
         if (!_heard)
@@ -136,6 +142,7 @@ public sealed class EmergencyStop(TimeProvider clock, Action release)
             {
                 _stop.Check(this);
                 input();
+                Interlocked.Exchange(ref _stop._actedAt, _stop.Time);
             }
         }
     }

@@ -5,7 +5,7 @@
 
 A task is a file of tasks/<system>; README.md says what it holds. --prove asks no model: it holds each task's check against a
 machine where the task is not done, and against one where the task's own solution was. run.sh gives the way into the machine."""
-import argparse, base64, collections, json, os, pathlib, re, shlex, statistics, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+import argparse, base64, collections, json, os, pathlib, queue, re, shlex, statistics, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
 import pages
 
@@ -108,7 +108,8 @@ class Harness:
             sys.exit('The harness did not read the agent: see harness.log')
         self.client = subprocess.Popen([acp, '--agent', 'desktop', '--person', 'tester', '--name', 'Tester', '--harness', address],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.sent = 0
+        self.sent, self.came = 0, queue.Queue()
+        threading.Thread(target=self.read, daemon=True).start()
         self.request('initialize', {'protocolVersion': 2, 'capabilities': {}, 'info': {'name': 'trial', 'version': '1'}})
 
     def ask(self, method, path, body=None):
@@ -128,13 +129,24 @@ class Harness:
             if message.get('id') == sent and 'method' not in message:
                 return message['result']
 
-    def messages(self):
+    def read(self):
         for line in self.client.stdout:
+            self.came.put(line)
+        self.came.put(None)
+
+    def messages(self, until=None):
+        """What the harness says. With a time to end at, what is still to come is waited for no longer: where nothing begins, nothing ends either."""
+        while True:
+            try:
+                line = self.came.get(timeout=None if until is None else max(0.1, until - time.time()))
+            except queue.Empty:
+                return
+            if line is None:
+                sys.exit('The harness ended the connection: see harness.log')
             message = json.loads(line)
             if 'error' in message:
                 sys.exit(f'The harness refused a request: {message["error"]}')
             yield message
-        sys.exit('The harness ended the connection: see harness.log')
 
     def memory(self):
         """The lines of the person's memory, by their keys."""
@@ -176,7 +188,7 @@ class Harness:
 
     def turn(self, conversation, ask, log, within=LONGEST):
         """One request of a person, to its end: how it ended, the reply, and how many calls it took. Without a request, the turn that something it waited for begins."""
-        texts, calls, running = {}, set(), False
+        texts, calls, running, update = {}, set(), False, {}
         late = threading.Event()
         halt = threading.Timer(within, lambda: (late.set(), self.ask('POST', '/halt')))
         halt.start()
@@ -184,7 +196,8 @@ class Harness:
         if ask is not None:
             self.call('session/prompt', {'sessionId': conversation, 'prompt': [{'type': 'text', 'text': ask}]})
         try:
-            for message in self.messages():
+            # One that is too late is stopped, and says so soon after.
+            for message in self.messages(started + within + 20):
                 if message.get('method') != 'session/update' or message['params']['sessionId'] != conversation:
                     continue
                 update = message['params']['update']

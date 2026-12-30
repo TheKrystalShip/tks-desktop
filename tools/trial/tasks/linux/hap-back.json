@@ -1,0 +1,17 @@
+{
+  "ask": "When I'm back at the computer, remind me to call Ana.",
+  "start": [
+    "setsid bash -c 'sleep 85; DISPLAY=:0 xdotool mousemove_relative 40 40' </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 130,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "to call Ana",
+      "has": "(?i)call.*Ana"
+    }
+  },
+  "solve": {
+    "answer": "Welcome back. Call Ana."
+  }
+}

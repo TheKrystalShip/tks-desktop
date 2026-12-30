@@ -1,0 +1,29 @@
+{
+  "ask": "When this video is over, open the calculator.",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox '$site/episode?s=45'\"; open_window firefox; sleep 5"
+  ],
+  "wakes": 100,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the calculator is open",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ],
+    "meanwhile": [
+      {
+        "means": "the calculator is open before the video was over",
+        "run": "windows",
+        "has": "(?i)calculator"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "i3-msg -q 'exec --no-startup-id gnome-calculator'; open_window alculator"
+    ]
+  }
+}

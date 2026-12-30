@@ -53,7 +53,14 @@ internal sealed partial class BrowserDownloads(Func<IReadOnlyList<string>> folde
         lock (_gate)
         {
             if (!_seen.TryGetValue(id, out var last))
-                return null;
+            {
+                // This program starts anew with each model, and a wait of before goes on: its id is the file.
+                if (!IsUnfinished(id) || Path.GetDirectoryName(id) is not { Length: > 0 } folder || !Directory.Exists(folder))
+                    return null;
+                Watch(folder);
+                last = _seen[id] = Of(id, 0);
+            }
+
             var file = id;
             for (var steps = 0; steps < 8 && !File.Exists(file) && _became.TryGetValue(file, out var next); steps++)
                 file = next;

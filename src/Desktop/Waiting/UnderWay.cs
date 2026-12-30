@@ -41,8 +41,9 @@ public interface IGoingOn
 /// What goes on by itself on the computer and how far it is, for the assistant that waits for it. The model names a thing as the person did, and which one
 /// that is, is found here; from then on it is known by its id.
 /// </summary>
+/// <param name="happenings">What happens by itself and is over in a moment.</param>
 /// <param name="messages">The notifications, which are waited for in the same way.</param>
-public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, Messages? messages = null)
+public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, Messages? messages = null, Happenings? happenings = null) : IDisposable
 {
     /// <summary>How long something may stand still before that is told.</summary>
     public static readonly TimeSpan Still = TimeSpan.FromMinutes(10);
@@ -51,7 +52,8 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
     private const char Between = '\n';
 
     // What it says where it finds nothing.
-    private string Sees => "Only the downloads of a browser and the games Steam downloads can be watched here." + (messages is { There: true } ? " For messages and notifications call it with what set to message." : "");
+    private string Sees => "Only the downloads of a browser and the games Steam downloads can be watched here." + (messages is { There: true } ? " For messages and notifications call it with what set to message." : "")
+        + (happenings is not null ? $" For what else happens on the computer set what to one of these: {string.Join(", ", Happenings.Kinds)}." : "");
 
     // What a person says of a thing beside its name.
     private static readonly HashSet<string> Filler = new(StringComparer.OrdinalIgnoreCase)
@@ -73,6 +75,8 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
                 sort.Stirred += value;
             if (messages is not null)
                 messages.Stirred += value;
+            if (happenings is not null)
+                happenings.Stirred += value;
         }
 
         remove
@@ -81,6 +85,8 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
                 sort.Stirred -= value;
             if (messages is not null)
                 messages.Stirred -= value;
+            if (happenings is not null)
+                happenings.Stirred -= value;
         }
     }
 
@@ -90,6 +96,14 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
     {
         if (messages is not null && (Messages.Is(name) || what?.Trim().StartsWith(Messages.Kind, StringComparison.OrdinalIgnoreCase) == true || what?.Contains("notification", StringComparison.OrdinalIgnoreCase) == true))
             return messages.Look(name);
+        if (happenings is not null)
+        {
+            if (Happenings.Is(name))
+                return happenings.Since(name!);
+            if (Happenings.KindOf(what) is { } kind)
+                return happenings.Look(kind, name);
+        }
+
         lock (_gate)
         {
             if (name is not null && Known(name) is { } known)
@@ -101,6 +115,8 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
             return meant.Count > 0 ? Told(meant) : ToolOutcome.Error($"There is no \"{ComputerState.Plain(name!)}\" under way. Under way now:\n{string.Join('\n', now.Select(g => "- " + Line(g)))}\n{Sees}");
         }
     }
+
+    public void Dispose() => happenings?.Dispose();
 
     // The things of a name that this answered with before.
     private List<Going>? Known(string name)
@@ -140,7 +156,7 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock, 
     // Beside one that goes on, one that rests is not what is waited for.
     private static List<Going> Moving(List<Going> all) => all.Exists(g => !g.Rests) ? all.FindAll(g => !g.Rests) : all;
 
-    private static List<string> Words(string text) => [.. new string([.. text.Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+    private static List<string> Words(string text) => Said.Split(text);
 
     private string? NameOf(Going g) => g.Name ?? _called.GetValueOrDefault(g.Id);
 

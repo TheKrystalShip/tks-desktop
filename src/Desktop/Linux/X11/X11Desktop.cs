@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 using TheKrystalShip.Desktop.Linux.Common;
+using TheKrystalShip.Desktop.Waiting;
 
 namespace TheKrystalShip.Desktop.Linux.X11;
 
@@ -19,6 +20,7 @@ internal static class X11Desktop
         var motion = new Motion(session);
         var names = session is null ? null : new AtSpiNames(session);
         var windows = new XWindows(eyes);
+        var runs = new ProcRuns();
         return new Platform
         {
             Name = "X11",
@@ -36,6 +38,7 @@ internal static class X11Desktop
             Video = new FfmpegVideo(),
             Outline = new XOutline(motion),
             GoingOn = Waits.Of(windows),
+            Signs = new Signs { Runs = runs, Calls = PulseCalls.There ? new PulseCalls(runs) : null, Attention = new XAttention(eyes, windows) },
             Notices = session is null ? null : () => new NoticeBus(session),
             Holds = [hands, clipboard, .. names is null ? (IDisposable[])[] : [names, session!]],
         };

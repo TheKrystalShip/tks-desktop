@@ -8,6 +8,9 @@ works from one that does, and no finer difference.
 
 | Date | Agent | Harness | What was tried | Right | By task | Folder |
 |---|---|---|---|---|---|---|
+| 2026-12-30 | 0.44.0 (73fc36a and changes), linux | 25.12.0 | a build that fails, asked for by its terminal | 1 of 1 | hap-failed 1/1 | `~/.local/state/tks-desktop-trial/0.44.0-linux-4` |
+| 2026-12-30 | 0.44.0 (73fc36a and changes), linux | 25.12.0 | what happens by itself: windows, videos, a build that fails, a program that does not run | 3 of 4 | hap-closes 1/1, hap-failed 0/1, hap-none 1/1, hap-video 1/1 | `~/.local/state/tks-desktop-trial/0.44.0-linux-3` |
+| 2026-12-30 | 0.44.0 (73fc36a and changes), linux | 25.12.0 | what happens by itself: programs, windows, videos, calls, the person back | 1 of 1 | hap-back 1/1 | `~/.local/state/tks-desktop-trial/0.44.0-linux-1` |
 | 2026-12-30 | 0.43.0 (00c40ee), linux | 25.12.0 | messages: the answer to who wrote says what each wrote | 2 of 2 | note-off 1/1, note-who 1/1 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes-5` |
 | 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: what is said of a program that is off, after the answer names those it sees | 2 of 2 | note-off 1/1, note-who 1/1 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes-2` |
 | 2026-12-30 | 0.43.0 (4f85098 and changes), linux | 25.12.0 | messages: asked about, waited for, and what is done then | 9 of 10; 1 said done and not | note-each 2/2, note-off 1/2, note-then 2/2, note-wait 2/2, note-who 2/2 | `~/.local/state/tks-desktop-trial/0.43.0-linux-notes` |

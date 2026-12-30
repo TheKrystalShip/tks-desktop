@@ -134,3 +134,10 @@ it("waits for a message as for a download, says how often one came, and opens th
   point("card", 0);
   expect(rows()[0]).toBe("Alex writesStop waiting");
 });
+
+it("has a sign for each sort of thing, and a bar only where the end of it is known", () => {
+  const of = (kind, more = {}) => rowOf(zip({ progress: far({ name: "X", kind, detail: "Y", ...more }) }));
+  expect(["command", "program", "window", "attention", "playing", "call", "person"].map((k) => of(k).icon)).toEqual(["terminal", "app-window", "app-window", "bell-ring", "circle-play", "phone", "user"]);
+  expect(of("playing", { percent: 74 }).percent).toBe(74);
+  expect(rowOf({ ...zip(), endedAt: "2026-12-30T14:36:00Z", endedBecause: "woke", progress: far({ name: "Setup closed", kind: "window", detail: "", state: "over" }) })).toMatchObject({ name: "Setup closed", act: null, state: "over" });
+});

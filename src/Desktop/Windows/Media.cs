@@ -45,6 +45,7 @@ internal static unsafe class Media
             }
 
             Release(info);
+            var (at, length) = Timeline(session, state == playing);
             // One that is stopped or has yet to load anything has nothing to be told of.
             if (state is not (playing or paused))
                 return true;
@@ -55,10 +56,30 @@ internal static unsafe class Media
                 Release(about);
             }
 
-            found.Add(new Playing(source, number, NameOf(source), title, artist, state == playing, meant, can));
+            found.Add(new Playing(source, number, NameOf(source), title, artist, state == playing, meant, can) { Position = at, Length = length });
             return true;
         });
         return found;
+    }
+
+    // How far it is, and how long. A program says the first now and then, with when it did.
+    private static (TimeSpan? At, TimeSpan? Length) Timeline(nint session, bool plays)
+    {
+        var line = Get(session, 8); // GetTimelineProperties
+        if (line == 0)
+            return (null, null);
+        long begins = 0, ends = 0, at = 0, said = 0;
+        ((delegate* unmanaged<nint, long*, int>)Call(line, 6))(line, &begins); // get_StartTime
+        ((delegate* unmanaged<nint, long*, int>)Call(line, 7))(line, &ends); // get_EndTime
+        ((delegate* unmanaged<nint, long*, int>)Call(line, 10))(line, &at); // get_Position
+        ((delegate* unmanaged<nint, long*, int>)Call(line, 11))(line, &said); // get_LastUpdatedTime
+        Release(line);
+        if (ends <= begins)
+            return (null, null);
+        var since = plays && said > 0 ? DateTimeOffset.UtcNow - DateTimeOffset.FromFileTime(said) : TimeSpan.Zero;
+        var now = TimeSpan.FromTicks(at - begins) + (since > TimeSpan.Zero && since < TimeSpan.FromDays(1) ? since : TimeSpan.Zero);
+        var length = TimeSpan.FromTicks(ends - begins);
+        return (now < length ? now : length, length);
     }
 
     /// <summary>Asks a program to do something with what plays in it; false when it is gone or says no. That it was done shows in <see cref="Now"/>.</summary>
@@ -127,5 +148,24 @@ internal static unsafe class Media
 
     // The name the Start menu has for a program, as a person says it; a browser is known to Windows by a number alone.
     private static string NameOf(string source) => s_names.GetOrAdd(source, static s =>
-        Programs.NameOf(s) is { Length: > 0 } name ? name : s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(s) : s);
+        Programs.NameOf(s) is { Length: > 0 } name ? name : s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? OfFile(Path.GetFileNameWithoutExtension(s)) : s);
+
+    // One that Windows knows by its file alone says itself what it is called.
+    private static string OfFile(string name)
+    {
+        var all = System.Diagnostics.Process.GetProcessesByName(name);
+        try
+        {
+            return all.FirstOrDefault()?.MainModule?.FileName is { } file ? OpenWindows.NameOf(file) : name;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return name;
+        }
+        finally
+        {
+            foreach (var one in all)
+                one.Dispose();
+        }
+    }
 }

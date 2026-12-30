@@ -120,7 +120,17 @@ public sealed class NoticesTests
         new UnderWay([], _clock, new Messages(null, _clock)).Look(null, "message").IsError.Should().BeTrue();
     }
 
-    // ---- waiting ------------------------------------------------------------------------------
+    [Theory]
+    [InlineData("the budget is closed", "\"the budget\"")]
+    [InlineData("the build is done", "\"the build\"")]
+    public void What_is_no_message_is_not_waited_for_as_one(string said, string thing)
+    {
+        Allow("discord");
+        _way.Look(said, "message").Should().Match<TheKrystalShip.Agent.Mcp.ToolOutcome>(o => o.IsError && o.Content.Contains("window_closes") && o.Content.Contains(thing));
+        _way.Look("Alex writes", "message").IsError.Should().BeFalse();
+    }
+
+    // ---- waiting ------------------------------------------------------------------
 
     [Fact]
     public void A_wait_is_over_with_the_next_one_of_whom_it_is_for_and_not_with_what_came_before()

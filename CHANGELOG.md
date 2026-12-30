@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.0
+
+- **It waits for what happens on the computer:** a program or a command in a terminal ends, a window opens or closes, a program wants attention, a song or a video ends, a call begins or ends, the person comes back. It tells of it aloud and does then what was asked for in advance, each time where that is asked for.
+- **A command that ends with an error is told as that,** and what was to follow it is not done.
+- **The list shows how each stands:** the build runs for four minutes, the video has twelve left, with a bar where the end is known.
+- **What cannot be waited for is said at once,** with what there is: the open windows, the commands in the terminals, what plays.
+- **A wait goes on when another model is chosen,** a download's too.
+
 ## 0.43.0
 
 - **"Who messaged me?"** The app keeps the notifications of the programs the person switches on, for a day and in memory alone, and the assistant answers out of them: who, where, when and what. "Did Alex say anything about tonight?" finds one by a person, a program or a word.

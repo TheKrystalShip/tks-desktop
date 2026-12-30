@@ -82,6 +82,19 @@ public sealed class WaitingTests : IDisposable
         way.Look("a").Progress!.Name.Should().Be("The download in Chrome");
     }
 
+    [Fact]
+    public void A_wait_of_before_this_program_began_goes_on()
+    {
+        var (going, came) = (Path.Combine(_folder, "film.zip.crdownload"), Path.Combine(_folder, "book.pdf.crdownload"));
+        File.WriteAllText(going, "half");
+        File.WriteAllText(Path.Combine(_folder, "book.pdf"), "whole");
+        using var downloads = new BrowserDownloads(() => [_folder], () => ["Chrome"], TimeProvider.System);
+
+        downloads.Of(going)!.State.Should().Be(ProgressStates.Going);
+        downloads.Of(came)!.Should().Match<Going>(g => g.State == ProgressStates.Over && g.Name == "book.pdf");
+        downloads.Of(Path.Combine(_folder, "letter.txt")).Should().BeNull();
+    }
+
     // ---- how far ------------------------------------------------------------------------------
 
     [Fact]

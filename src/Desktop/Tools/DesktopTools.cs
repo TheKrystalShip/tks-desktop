@@ -85,8 +85,8 @@ public sealed record CaptureArgs(
     [property: Description(Words.Window)] string? Window = null);
 
 public sealed record UnderWayArgs(
-    [property: Description("download, game or message. message is for messages and every other notification of a program.")] string? What = null,
-    [property: Description("The name of the download or the game. For messages: the person who wrote, the program, or a word to look for. Leave name out for all of them.")] string? Name = null);
+    [property: Description("One of: download, game, message, program_ends, window_opens, window_closes, wants_attention, playing_ends, call_begins, call_ends, person_back. message is for messages and every other notification. program_ends is for a program and for a command in a terminal. playing_ends is for music and videos. person_back is for the person themselves.")] string? What = null,
+    [property: Description("The name of the download, the game, the program, the window or what plays, as the person said it. For messages: the person who wrote, the program, or a word to look for. Leave name out when the person named nothing.")] string? Name = null);
 
 public sealed record PasteArgs(
     [property: Description("The number of the thing in <clipboard>, \"person\" for what the person copied themselves, or the full path of a file.")] string Item,
@@ -297,7 +297,7 @@ internal sealed partial class PasteTool : AgentTool<PasteArgs>
 
 /// <summary>It uses no hands and shows no picture, so it neither passes the emergency stop nor changes what the operator knows of the turn.</summary>
 [AgentTool(Name, ToolClass.Read, Order = 20, Title = "See what is under way")]
-[Description("Tells what goes on at the computer without a look at the screen: the messages and other notifications that came in the last day, and how far a download of the browser or a game of Steam is. When the person asks who wrote to them or what they missed, call this with what set to message. To tell the person when a message comes or a download is finished, call monitor with watch set to under_way(what='message', name='who writes') or under_way(what='download', name='its name'), and without until.")]
+[Description("Tells what goes on at the computer without a look at the screen: the messages and other notifications that came in the last day, and how far a download of the browser or a game of Steam is. When the person asks who wrote to them or what they missed, call this with what set to message. To tell the person when something happens, call monitor with watch set to a call of this and without until, such as under_way(what='window_closes', name='its title'), under_way(what='program_ends', name='its name') or under_way(what='message', name='who writes').")]
 internal sealed partial class UnderWayTool : AgentTool<UnderWayArgs>
 {
     public const string Name = "under_way";

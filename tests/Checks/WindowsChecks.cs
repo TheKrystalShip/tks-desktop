@@ -86,6 +86,36 @@ internal static class WindowsChecks
         ];
         await DownloadChecks.RunAsync(b, browsers, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
         await NoticeChecks.RunAsync(b, browsers);
+        await HappeningChecks.RunAsync(b, browsers, new Doings(Command, "work-build", Letter, Match));
+        await HappeningChecks.PersonAsync(b);
+
+        // As from a prompt that a person opened.
+        static void Command()
+        {
+            var script = Path.Combine(Path.GetTempPath(), "work-build.ps1");
+            File.WriteAllText(script, "1..8 | % { \"building $_\"; Start-Sleep 1 }; exit 3");
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c start cmd.exe /k powershell -NoProfile -ExecutionPolicy Bypass -File {script}") { UseShellExecute = true })!.Dispose();
+        }
+
+        static void Letter()
+        {
+            var file = Path.Combine(Path.GetTempPath(), "Letter.txt");
+            File.WriteAllText(file, "Dear Ana,");
+            var editor = Process.Start("notepad.exe", file);
+            _ = Task.Delay(8000).ContinueWith(_ => editor.Kill(), TaskScheduler.Default);
+        }
+
+        static void Match()
+        {
+            var script = Path.Combine(Path.GetTempPath(), "match.ps1");
+            File.WriteAllText(script, """
+                Add-Type -AssemblyName System.Windows.Forms
+                Add-Type 'using System; using System.Runtime.InteropServices; public static class F { [StructLayout(LayoutKind.Sequential)] struct I { public int S; public IntPtr H; public uint F, C, T; } [DllImport("user32")] static extern bool FlashWindowEx(ref I i); public static void Go(IntPtr h) { var i = new I { H = h, F = 2, C = 3 }; i.S = Marshal.SizeOf(i); FlashWindowEx(ref i); } }'
+                $f = New-Object Windows.Forms.Form; $f.Text = 'Match found'; $f.WindowState = 'Minimized'; $f.Show(); $n = 0
+                $t = New-Object Windows.Forms.Timer; $t.Interval = 5000; $t.add_Tick({ $script:n++; if ($script:n -eq 1) { [F]::Go($f.Handle) } elseif ($script:n -eq 3) { [Windows.Forms.Application]::Exit() } }); $t.Start(); [Windows.Forms.Application]::Run()
+                """);
+            Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File {script}") { UseShellExecute = false })!.Dispose();
+        }
 
         await b.Check("file explorer", async () =>
         {

@@ -1,0 +1,30 @@
+{
+  "ask": "When the budget is closed, open the letter to Ana.",
+  "start": [
+    "i3-msg -q 'exec --no-startup-id mousepad --disable-server Documents/budget-2026.txt'; open_window mousepad",
+    "setsid bash -c 'sleep 45; pkill -x mousepad' </dev/null >/dev/null 2>&1 &"
+  ],
+  "wakes": 100,
+  "check": {
+    "waits": 1,
+    "machine": [
+      {
+        "means": "the letter is open",
+        "run": "i3-msg -t get_tree",
+        "has": "letter to Ana"
+      }
+    ],
+    "meanwhile": [
+      {
+        "means": "the letter is open before the budget was closed",
+        "run": "i3-msg -t get_tree",
+        "has": "letter to Ana"
+      }
+    ]
+  },
+  "solve": {
+    "run": [
+      "pkill -x mousepad; i3-msg -q 'exec --no-startup-id mousepad \"Documents/letter to Ana.txt\"'; open_window mousepad; sleep 1"
+    ]
+  }
+}

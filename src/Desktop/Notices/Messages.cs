@@ -4,6 +4,7 @@ using System.Globalization;
 using TheKrystalShip.Agent.Contracts;
 using TheKrystalShip.Agent.Mcp;
 using TheKrystalShip.Desktop.Screen;
+using TheKrystalShip.Desktop.Waiting;
 
 namespace TheKrystalShip.Desktop.Notices;
 
@@ -64,12 +65,15 @@ public sealed class Messages(INotices? notices, TimeProvider clock)
             return ToolOutcome.Error("You cannot see any notifications yet: the person has not switched on a program for that. They choose the programs in the settings of TKS Assistant, on the page Programs, and you cannot switch them on. Tell the person this, and ask whether you should open the settings. When they say yes, call open_app with the name \"TKS Assistant settings\".");
         if (Is(name))
             return Since(now, name!);
+        // A model that has the wrong word for what it waits for would wait for a message that never comes.
+        if (name is not null && Said.WithoutWhatHappens(name) is { } thing)
+            return ToolOutcome.Error($"\"message\" is only for what somebody writes. \"{ComputerState.Plain(name)}\" is something that happens: call this again with what set to {string.Join(", ", Happenings.Kinds)}, download or game, whichever says what happens, and with name set to \"{ComputerState.Plain(thing)}\".");
         var of = Words(name ?? "");
         // "Mail" is a sort of message until it is all that was said and a program is called so.
-        if (of.Count == 0 && now.On.FirstOrDefault(p => Split(p).TrueForAll(w => Split(name ?? "").Contains(w, StringComparer.OrdinalIgnoreCase))) is { } program)
-            of = Split(program);
+        if (of.Count == 0 && now.On.FirstOrDefault(p => Said.Split(p).TrueForAll(w => Said.Split(name ?? "").Contains(w, StringComparer.OrdinalIgnoreCase))) is { } program)
+            of = Said.Split(program);
         // A wait for one that is off would wait for nothing.
-        if (of.Count > 0 && !now.On.Any(p => Split(p).Exists(w => of.Contains(w, StringComparer.OrdinalIgnoreCase))) && now.Off.FirstOrDefault(p => Split(p) is { Count: > 0 } its && its.TrueForAll(w => of.Contains(w, StringComparer.OrdinalIgnoreCase))) is { } off)
+        if (of.Count > 0 && !now.On.Any(p => Said.Split(p).Exists(w => of.Contains(w, StringComparer.OrdinalIgnoreCase))) && now.Off.FirstOrDefault(p => Said.Split(p) is { Count: > 0 } its && its.TrueForAll(w => of.Contains(w, StringComparer.OrdinalIgnoreCase))) is { } off)
             return ToolOutcome.Error($"You cannot see the notifications of {ComputerState.Plain(off)}: the person has not switched it on. They do that in the settings of TKS Assistant, on the page Programs, and you cannot. Tell the person this. You see those of: {Programs(now)}.");
         return Back(now, string.Join(' ', of));
     }
@@ -80,7 +84,7 @@ public sealed class Messages(INotices? notices, TimeProvider clock)
         var words = of.Length == 0 ? [] : of.Split(' ');
         var by = now.Kept.Where(n => By(n, words)).ToList();
         // A word that is nobody's name is looked for in what was written.
-        var found = by.Count > 0 || words.Length == 0 ? by : [.. now.Kept.Where(n => Has($"{n.Who} {n.Title} {n.Text}", words))];
+        var found = by.Count > 0 || words.Length == 0 ? by : [.. now.Kept.Where(n => Said.Has($"{n.Who} {n.Title} {n.Text}", words))];
         var asked = _asked.GetOrAdd(of, _ => clock.GetUtcNow());
         var since = by.Count > 0 && by[^1].At > asked ? by[^1].At : asked;
         var told = found.TakeLast(Told).Reverse().ToList();
@@ -106,7 +110,7 @@ public sealed class Messages(INotices? notices, TimeProvider clock)
         var last = came[^1];
         return ToolOutcome.Text(string.Join('\n', came.TakeLast(Told).Select(Line))).WithProgress(new WatchedProgress
         {
-            Name = came.Count > 1 ? $"{came.Count} new notifications" : of.Length > 0 && !IsProgram(last, words) ? $"{Capital(of)} wrote" : last.Title.Length > 0 && last.Text.Length > 0 ? $"{ComputerState.Plain(last.Title)} wrote" : $"New in {last.Who}",
+            Name = came.Count > 1 ? $"{came.Count} new notifications" : of.Length > 0 && !IsProgram(last, words) ? $"{Said.Capital(of)} wrote" : last.Title.Length > 0 && last.Text.Length > 0 ? $"{ComputerState.Plain(last.Title)} wrote" : $"New in {last.Who}",
             Kind = Kind,
             Detail = $"{last.Who} · {ComputerState.Plain(last.Text.Length > 0 ? last.Text : last.Title)}",
             State = ProgressStates.Over,
@@ -118,10 +122,10 @@ public sealed class Messages(INotices? notices, TimeProvider clock)
     private static WatchedProgress Waits(NoticesTold now, string of, DateTimeOffset since)
     {
         var words = of.Length == 0 ? [] : of.Split(' ');
-        var program = now.On.FirstOrDefault(p => words.Length > 0 && Has(p, words));
+        var program = now.On.FirstOrDefault(p => words.Length > 0 && Said.Has(p, words));
         return new WatchedProgress
         {
-            Name = program is not null ? $"New in {program}" : of.Length == 0 ? "Somebody writes" : $"{Capital(of)} writes",
+            Name = program is not null ? $"New in {program}" : of.Length == 0 ? "Somebody writes" : $"{Said.Capital(of)} writes",
             Kind = Kind,
             Detail = $"{program ?? Programs(now)} · Nothing yet",
             Again = Named(of, since),
@@ -138,22 +142,13 @@ public sealed class Messages(INotices? notices, TimeProvider clock)
     private DateTimeOffset Local(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone);
 
     // Whether somebody or some program sent it. A program may put itself first and who wrote into the text: "Alex: On my way".
-    private static bool By(Notice n, IReadOnlyList<string> words) => words.Count == 0 || Has($"{n.Who} {n.Title} {Opening(n.Text)}", words);
+    private static bool By(Notice n, IReadOnlyList<string> words) => words.Count == 0 || Said.Has($"{n.Who} {n.Title} {Opening(n.Text)}", words);
 
     private static string Opening(string text) => text.IndexOf(": ", StringComparison.Ordinal) is var at and > 0 and < 40 ? text[..at] : "";
 
-    private static bool IsProgram(Notice n, IReadOnlyList<string> words) => Has(n.Who, words);
-
-    private static bool Has(string text, IReadOnlyList<string> words)
-    {
-        var its = Split(text);
-        return words.All(w => its.Exists(i => i.StartsWith(w, StringComparison.OrdinalIgnoreCase)));
-    }
+    private static bool IsProgram(Notice n, IReadOnlyList<string> words) => Said.Has(n.Who, words);
 
     // Without what a person says beside the name, as they wrote it.
-    private static List<string> Words(string name) => Split(name).FindAll(w => !Filler.Contains(w));
+    private static List<string> Words(string name) => Said.Split(name).FindAll(w => !Filler.Contains(w));
 
-    private static List<string> Split(string text) => [.. new string([.. text.Replace("'s ", " ", StringComparison.Ordinal).Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries)];
-
-    private static string Capital(string text) => ComputerState.Plain(char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..]);
 }

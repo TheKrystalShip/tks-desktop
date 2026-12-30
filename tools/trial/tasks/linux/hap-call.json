@@ -1,0 +1,17 @@
+{
+  "ask": "Tell me when my call is over.",
+  "start": [
+    "i3-msg -q \"exec --no-startup-id firefox '$site/meeting?s=35'\"; open_window firefox; sleep 5"
+  ],
+  "wakes": 100,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that the call is over",
+      "has": "(?i)call.*(over|ended|finished)"
+    }
+  },
+  "solve": {
+    "answer": "Your call is over."
+  }
+}

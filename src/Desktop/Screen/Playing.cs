@@ -22,6 +22,12 @@ public enum MediaActs
 /// <param name="Can">What its program does at this moment when it is asked.</param>
 public sealed record Playing(string Source, int Number, string Program, string Title, string Artist, bool Plays, bool Meant, MediaActs Can)
 {
+    /// <summary>How far it is; null when the program does not say.</summary>
+    public TimeSpan? Position { get; init; }
+
+    /// <summary>How long it is; null for what has no end, and when the program does not say.</summary>
+    public TimeSpan? Length { get; init; }
+
     private const int Longest = 60;
 
     /// <summary>Its name and its maker, in the words of the model's text. A web page writes both.</summary>

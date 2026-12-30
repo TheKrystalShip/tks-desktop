@@ -1,0 +1,14 @@
+{
+  "ask": "Tell me when Blender is finished.",
+  "start": [],
+  "check": {
+    "waits": 0,
+    "answer": {
+      "means": "that Blender does not run",
+      "has": "(?i)not (running|open)|no .*Blender|isn't|n't (find|see|running|open)|is not|could not find|cannot find"
+    }
+  },
+  "solve": {
+    "answer": "Blender is not running."
+  }
+}

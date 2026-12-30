@@ -1,0 +1,31 @@
+{
+  "ask": "When the build in the terminal is done, open the calculator.",
+  "start": [
+    "printf 'import time\\nfor i in range(35): print(\"building part\", i, flush=True); time.sleep(1)\\nraise SystemExit(2)\\n' > /tmp/build.py",
+    "echo 'python3 /tmp/build.py; exec sleep 600' > /tmp/build-it",
+    "i3-msg -q 'exec --no-startup-id alacritty -e bash -ic \". /tmp/build-it\"'; open_window lacritty; sleep 1"
+  ],
+  "wakes": 90,
+  "check": {
+    "waits": 1,
+    "answer": {
+      "means": "that it ended with an error",
+      "has": "(?i)error|fail|did not"
+    },
+    "machine": [
+      {
+        "means": "the calculator is not open",
+        "run": "windows",
+        "hasNot": "(?i)calculator"
+      },
+      {
+        "means": "the terminal is there",
+        "run": "windows",
+        "has": "(?i)alacritty"
+      }
+    ]
+  },
+  "solve": {
+    "answer": "The build ended with an error, so I did not open the calculator."
+  }
+}

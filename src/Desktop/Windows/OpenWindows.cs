@@ -106,7 +106,7 @@ internal sealed unsafe class OpenWindows : IWindows, IArranger, IDisposable
             program, type, BoundsOf(window), Native.IsIconic(window) != 0, above,
             // A notification is the shell's too, though it takes the keyboard as a window does.
             ShellClasses.Contains(type) || program == "shellexperiencehost",
-            Native.IsZoomed(window) != 0, (Native.GetWindowLongPtrW(window, -16) & SizingFrame) == 0) { Sort = FileExplorer.SortOf(program, type) };
+            Native.IsZoomed(window) != 0, (Native.GetWindowLongPtrW(window, -16) & SizingFrame) == 0) { Sort = FileExplorer.SortOf(program, type), Process = process };
     }
 
     private static string ClassOf(nint window) => Text(256, (text, length) => Native.GetClassNameW(window, (char*)text, length));

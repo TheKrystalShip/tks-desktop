@@ -35,7 +35,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, '\n'.join(self.server.told).encode(), 'text/plain')
         if self.path.startswith('/slow/'):
             return self.slow(*self.path.split('/')[2:4])
-        page = PAGES / (self.path.strip('/').split('/')[0] + '.html')
+        page = PAGES / (self.path.split('?')[0].strip('/').split('/')[0] + '.html')
         if page.parent != PAGES or not page.is_file():
             return self.answer(404, b'There is no such page.', 'text/plain')
         self.answer(200, page.read_bytes(), 'text/html')

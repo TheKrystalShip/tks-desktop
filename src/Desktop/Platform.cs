@@ -58,6 +58,9 @@ public sealed record Platform : IDisposable
     /// <summary>What goes on by itself on the computer and can be waited for.</summary>
     public IReadOnlyList<IGoingOn> GoingOn { get; init; } = [];
 
+    /// <summary>What the system tells of programs that end, of calls and of windows that ask for attention.</summary>
+    public Signs Signs { get; init; } = new();
+
     /// <summary>The notifications of the system, for an agent that runs without the app.</summary>
     public Func<INoticeSource>? Notices { get; init; }
 

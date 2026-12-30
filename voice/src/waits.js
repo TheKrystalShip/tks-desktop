@@ -7,7 +7,10 @@ import { inWords, monitorStanding } from "@thekrystalship/krystal-chat";
 /** How many rows the list below the bubble has at most. */
 const MOST = 3;
 
-const ICONS = { download: "download", game: "gamepad-2", model: "box", message: "message-circle" };
+const ICONS = {
+  download: "download", game: "gamepad-2", model: "box", message: "message-circle", command: "terminal", program: "app-window", window: "app-window", attention: "bell-ring", playing: "circle-play", call: "phone",
+  person: "user",
+};
 
 /** The time of day, as the person's system writes it. */
 const clock = (/** @type {string} */ at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -50,7 +53,7 @@ function rowOf(m) {
     if (progress?.state === "lost") return { ...row, icon: "triangle-alert", how: `${at} · ${progress.detail}`, state: "odd" };
     const place = progress?.place;
     return {
-      ...row, icon: "check", how: progress ? `${at} · ${progress.detail}` : at, state: "over",
+      ...row, icon: "check", how: progress?.detail ? `${at} · ${progress.detail}` : at, state: "over",
       act: !place ? null : place.startsWith("steam:") ? { kind: "play", label: "Play", place } : place.startsWith("program:") ? { kind: "open", label: "Open", place } : { kind: "show", label: "Show in folder", place },
     };
   }

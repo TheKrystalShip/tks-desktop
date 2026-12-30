@@ -46,18 +46,23 @@ internal sealed class Mpris(Bus session) : IMedia
         var state = about.GetValueOrDefault("PlaybackStatus") is { Type: VariantValueType.String } status ? status.GetString() : "";
         if (state is not ("Playing" or "Paused"))
             return null;
-        var (title, artist) = ("", "");
+        var (title, artist, length) = ("", "", (TimeSpan?)null);
         if (about.GetValueOrDefault("Metadata") is { Type: VariantValueType.Dictionary } held)
         {
             var song = held.GetDictionary<string, VariantValue>();
             title = song.GetValueOrDefault("xesam:title") is { Type: VariantValueType.String } called ? called.GetString() : "";
+            length = At(song.GetValueOrDefault("mpris:length")) is { } whole && whole > TimeSpan.Zero ? whole : null;
             artist = song.GetValueOrDefault("xesam:artist") is { Type: VariantValueType.Array } makers ? string.Join(", ", makers.GetArray<string>()) : "";
         }
 
         bool Can(string what) => about.GetValueOrDefault(what) is { Type: VariantValueType.Bool } can && can.GetBool();
         var acts = (Can("CanPlay") ? MediaActs.Play : 0) | (Can("CanPause") ? MediaActs.Pause : 0) | (Can("CanGoNext") ? MediaActs.Next : 0) | (Can("CanGoPrevious") ? MediaActs.Previous : 0);
-        return new Playing(name, 0, identity.Length > 0 ? identity : name[Prefix.Length..], title, artist, state == "Playing", Meant: false, acts);
+        return new Playing(name, 0, identity.Length > 0 ? identity : name[Prefix.Length..], title, artist, state == "Playing", Meant: false, acts) { Position = At(about.GetValueOrDefault("Position")), Length = length };
     }
+
+    // In microseconds, as a number of either sort.
+    private static TimeSpan? At(VariantValue value) =>
+        value.Type switch { VariantValueType.Int64 => TimeSpan.FromMicroseconds(value.GetInt64()), VariantValueType.UInt64 => TimeSpan.FromMicroseconds(value.GetUInt64()), _ => null };
 
     public bool Ask(Playing playing, MediaActs act)
     {

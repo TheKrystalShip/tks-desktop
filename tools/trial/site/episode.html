@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Harbour Lights, episode 4</title>
+<style>body{font:18px sans-serif;margin:40px}</style><h1>Harbour Lights</h1><p>Episode 4</p><video id="v" controls autoplay></video>
+<script>
+// A sound that is as long as the address says, episode?s=45, so that nothing has to be kept here.
+const rate = 8000, length = rate * (new URLSearchParams(location.search).get("s") || 45), wav = new DataView(new ArrayBuffer(44 + length));
+[..."RIFF"].forEach((c, i) => wav.setUint8(i, c.charCodeAt())); wav.setUint32(4, 36 + length, true); [..."WAVEfmt "].forEach((c, i) => wav.setUint8(8 + i, c.charCodeAt()));
+wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
+[..."data"].forEach((c, i) => wav.setUint8(36 + i, c.charCodeAt())); wav.setUint32(40, length, true);
+for (let i = 0; i < length; i++) wav.setUint8(44 + i, 128 + 20 * Math.sin(i / 5));
+v.src = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+navigator.mediaSession.metadata = new MediaMetadata({ title: "Harbour Lights, episode 4" });
+v.play().catch((e) => { document.title = e.name; });
+</script>

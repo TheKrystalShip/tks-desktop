@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using TheKrystalShip.Desktop.Captures;
 using TheKrystalShip.Desktop.Screen;
 using TheKrystalShip.Desktop.Stop;
+using TheKrystalShip.Desktop.Waiting;
 
 namespace TheKrystalShip.Desktop.Windows;
 
@@ -17,6 +18,7 @@ internal static class WindowsDesktop
         var windows = new OpenWindows();
         var names = new WindowsNames();
         var clipboard = new SystemClipboard();
+        var runs = new RunningPrograms();
         return new Platform
         {
             Name = "Windows",
@@ -35,6 +37,7 @@ internal static class WindowsDesktop
             Outline = new OutlineWindows(),
             Bin = new Bin(names),
             GoingOn = Waits.Of(windows),
+            Signs = new Signs { Runs = runs, Calls = new Microphones(runs), Attention = new Flashing() },
             Notices = () => new NoticeCentre(),
             Holds = [windows, clipboard, names],
         };
