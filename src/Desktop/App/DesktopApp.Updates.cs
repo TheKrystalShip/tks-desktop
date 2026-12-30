@@ -20,6 +20,8 @@ internal sealed partial class DesktopApp
         release => app is null ? ([], new Selection(UpdateFolder, "", "", Selection.None)) : (app._selection.Wants(release.Parts), app._selection.Next(release.Version)),
         TimeProvider.System, () => app?.UpdateChanged());
 
+    private static bool IsWhole => File.Exists(Path.Combine(AppContext.BaseDirectory, Updates.Whole));
+
     private int _tellingUpdate;
 
     // Told of each piece that comes, as the downloads are (DownloadsChanged).

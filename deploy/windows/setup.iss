@@ -49,6 +49,8 @@ Name: desktop; Description: "Create a desktop shortcut"
 Name: startup; Description: "Start with Windows"; Flags: unchecked
 
 [InstallDelete]
+; It says that all of the app is there, so it goes first and comes last (CurStepChanged). Without it the app has a setup program that was cut off do its work again (src/Desktop/App/Updates.cs).
+Type: files; Name: "{app}\installed"
 ; What an older version had and this one has not would stay among the new files.
 Type: filesandordirs; Name: "{app}\harness"
 Type: filesandordirs; Name: "{app}\front"
@@ -68,6 +70,7 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Program}"; Comment: "Talk to t
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Kept}"; ValueData: """{app}\{#Program}"""; Tasks: startup; Check: IsNew
 
 [UninstallDelete]
+Type: files; Name: "{app}\installed"
 ; One that was renamed is not in the list of what was installed.
 Type: files; Name: "{autodesktop}\{#Name}.lnk"
 
@@ -146,6 +149,7 @@ begin
     Exit;
   Renamed(ExpandConstant('{autoprograms}'));
   Renamed(ExpandConstant('{autodesktop}'));
+  SaveStringToFile(ExpandConstant('{app}\installed'), '{#Version}', False);
 end;
 
 { Where Microsoft says that the runtime's version stands. }

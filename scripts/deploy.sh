@@ -57,6 +57,7 @@ foreach (\$file in @(Get-Content "\$in\send") + @(Get-Content "\$in\gone") | Whe
     }
 }
 Remove-Item -Recurse -Force \$in
+Set-Content -NoNewline "\$at\installed" 'deployed'
 \$version = (Get-Item "\$at\tks-desktop.exe").VersionInfo.ProductVersion.Split('+')[0]
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\\${id}_is1' DisplayVersion \$version
 "Updated \$at to \$version"

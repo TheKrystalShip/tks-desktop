@@ -90,16 +90,19 @@ public sealed class UpdateTests : IDisposable
         File.Exists(Path.Combine(Here.Folder, "tks-next", "1.3.0", "speech.zip")).Should().BeTrue("it is there before the version that uses it");
 
         var next = At("1.2.9");
-        next.Begin().Should().NotBeNull();
+        next.Begin(whole: true).Should().NotBeNull();
         File.ReadAllBytes(next.Take()!).Should().Equal(_setup);
 
         // The setup program was started, and the app is the old one all the same.
         var again = At("1.2.9");
-        again.Begin().Should().BeNull("an app that installs at every start never opens");
+        again.Begin(whole: true).Should().BeNull("an app that installs at every start never opens");
         again.Standing.Should().BeEquivalentTo(new { State = Updates.Ready, Problem = Updates.NotInstalled });
         again.Take().Should().NotBeNull("the person may try it again");
 
-        At("1.3.0").Begin().Should().BeNull();
+        At("1.2.9").Begin(whole: false).Should().NotBeNull("the setup was cut off, and without it the app would not open any more");
+        At("1.3.0").Begin(whole: false).Should().NotBeNull("the program was replaced already, and the rest was not");
+
+        At("1.3.0").Begin(whole: true).Should().BeNull();
         Directory.Exists(Waits).Should().BeFalse("it is here");
     }
 
@@ -137,7 +140,7 @@ public sealed class UpdateTests : IDisposable
         await File.WriteAllBytesAsync(Directory.GetFiles(Waits, "*.exe").Single(), [.. _setup.Reverse()]);
         updates.Take().Should().BeNull("it was changed on this computer after it was got");
         updates.Standing.Problem.Should().Be(Updates.NotGenuine);
-        At("1.2.9").Begin().Should().BeNull();
+        At("1.2.9").Begin(whole: true).Should().BeNull();
     }
 
     [Fact]

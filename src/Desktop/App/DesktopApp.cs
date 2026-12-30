@@ -63,7 +63,7 @@ internal sealed partial class DesktopApp : IDisposable
         if (alone is null)
             return 0;
         // What was got before the app was closed is installed before anything of it runs.
-        if (start.Install is { } install && UpdatesIn(null) is var updates && updates.Begin() is not null && updates.Take() is { } setup)
+        if (start.Install is { } install && UpdatesIn(null) is var updates && updates.Begin(IsWhole) is not null && updates.Take() is { } setup)
         {
             alone.Dispose();
             install(setup);
@@ -145,7 +145,7 @@ internal sealed partial class DesktopApp : IDisposable
         {
             _install = install;
             _updates = UpdatesIn(this);
-            _updates.Begin();
+            _updates.Begin(IsWhole);
         }
     }
 

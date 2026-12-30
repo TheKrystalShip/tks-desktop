@@ -46,6 +46,9 @@ public sealed class Updates(HttpClient http, string folder, Version here, Func<R
 
     public const string Releases = "https://github.com/TheKrystalShip/tks-desktop/releases";
 
+    /// <summary>The file in the app's folder that its setup program takes away first and puts there last (<c>deploy/windows/setup.iss</c>).</summary>
+    public const string Whole = "installed";
+
     // Written before a setup program is started: a version that is still not here after it is not tried again by itself.
     private const string Tried = "tried";
 
@@ -75,23 +78,25 @@ public sealed class Updates(HttpClient http, string folder, Version here, Func<R
     public string? Page => Standing.Version is { } version ? $"{Releases}/tag/v{version}" : null;
 
     /// <summary>
-    /// Takes up what an earlier run left: a version that is ready, and none that is here by now. Answers the setup program to start before anything else, when the version has not been tried yet.
+    /// Takes up what an earlier run left: a version that is ready, and none that is here by now. Answers the setup program to start before anything else: of a version that has not been tried
+    /// yet, or of any while the app is not whole, which is how one that was cut off is made good.
     /// </summary>
-    public string? Begin()
+    /// <param name="whole">Whether a setup program has done all of its work here (<see cref="Whole"/>).</param>
+    public string? Begin(bool whole)
     {
         if (!Directory.Exists(folder))
             return null;
         try
         {
             byte[] told = System.IO.File.ReadAllBytes(In(File)), signature = System.IO.File.ReadAllBytes(In(Signature));
-            if (Read(told, signature) is { } left && IsNewer(left))
+            if (Read(told, signature) is { } left && (IsNewer(left) || !whole && Version.TryParse(left.Version, out var cut) && cut == here))
             {
                 var tried = System.IO.File.Exists(In(Tried)) && System.IO.File.ReadAllText(In(Tried)) == left.Version;
                 (_newer, _as) = (left, (told, signature));
                 if (IsWhole(left))
                 {
                     _standing = new(Ready, left.Version, Problem: tried ? NotInstalled : null);
-                    return tried ? null : In(SetupOf(left));
+                    return tried && whole ? null : In(SetupOf(left));
                 }
 
                 _standing = new(Available, left.Version, Size(left));
