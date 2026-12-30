@@ -89,9 +89,13 @@ public sealed class UnderWay(IReadOnlyList<IGoingOn> sorts, TimeProvider clock)
 
     private List<Going> Meant(List<Going> now, string name)
     {
-        var words = Words(name).Where(w => !Filler.Contains(w)).ToList();
+        // "The Chrome download" says which program does it, and nothing of its name.
+        var who = now.Select(g => g.Who).Distinct().Where(w => Words(name).Contains(Words(w)[^1], StringComparer.OrdinalIgnoreCase)).ToList();
+        var words = Words(name).Where(w => !Filler.Contains(w) && !who.Exists(p => Words(p)[^1].Equals(w, StringComparison.OrdinalIgnoreCase))).ToList();
         if (words.Count == 0)
         {
+            if (who.Count > 0)
+                now = now.FindAll(g => who.Contains(g.Who));
             // "This download", "my game": every one of its sort, and with no word at all everything.
             var game = Words(name).Any(w => w.StartsWith("game", StringComparison.OrdinalIgnoreCase) || w.Equals("steam", StringComparison.OrdinalIgnoreCase));
             var download = !game && name.Contains("download", StringComparison.OrdinalIgnoreCase);

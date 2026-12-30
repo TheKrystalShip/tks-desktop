@@ -71,6 +71,17 @@ public sealed class WaitingTests : IDisposable
         way.Look("a").Progress!.Should().Match<WatchedProgress>(p => p.Name == "Holiday videos (1).zip" && p.State == ProgressStates.Over && p.Detail == "Finished, in Downloads");
     }
 
+    [Theory]
+    [InlineData("Chrome")]
+    [InlineData("the Chrome download")]
+    public void The_name_of_the_browser_is_not_the_name_of_what_it_downloads(string said)
+    {
+        var way = new UnderWay([new Sort(Download("a", null) with { Who = "Chrome" }, Download("b", "ubuntu.iso") with { Who = "Firefox" })], TimeProvider.System);
+
+        way.Look(said).Progress!.Should().Match<WatchedProgress>(p => p.Name == "The download in Chrome" && p.Again!["name"] == "a");
+        way.Look("a").Progress!.Name.Should().Be("The download in Chrome");
+    }
+
     // ---- how far ------------------------------------------------------------------------------
 
     [Fact]
