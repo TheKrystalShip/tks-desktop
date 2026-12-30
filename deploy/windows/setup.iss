@@ -51,6 +51,8 @@ Name: startup; Description: "Start with Windows"; Flags: unchecked
 [InstallDelete]
 ; It says that all of the app is there, so it goes first and comes last (CurStepChanged). Without it the app has a setup program that was cut off do its work again (src/Desktop/App/Updates.cs).
 Type: files; Name: "{app}\installed"
+; Files a setup that was cut off had not named yet.
+Type: files; Name: "{app}\is-*.tmp"
 ; What an older version had and this one has not would stay among the new files.
 Type: filesandordirs; Name: "{app}\harness"
 Type: filesandordirs; Name: "{app}\front"
@@ -71,6 +73,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [UninstallDelete]
 Type: files; Name: "{app}\installed"
+Type: files; Name: "{app}\is-*.tmp"
 ; One that was renamed is not in the list of what was installed.
 Type: files; Name: "{autodesktop}\{#Name}.lnk"
 
